@@ -29,7 +29,7 @@ export function MermaidFullscreen({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="inset-0 left-0 top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0"
+        className="inset-0 left-0 top-0 flex h-dvh max-h-dvh w-full max-w-none overflow-visible translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0"
       >
         <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
           <DialogTitle className="min-w-0 flex-1 truncate text-sm">{title}</DialogTitle>

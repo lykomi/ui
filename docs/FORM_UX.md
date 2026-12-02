@@ -89,6 +89,12 @@ do not put another card around every field or another form inside a form.
 The application supplies its save handlers and one outer `<form>` if needed.
 Preset layout components do not submit, fetch or store data.
 
+A dialog never grows past the viewport. `FormDialog` keeps its title and actions
+visible and scrolls only its body, at every window size; a long list inside it
+renders in page scroll mode so the body is its one vertical scroll. Do not
+re-create this sizing with `contentClassName` or `bodyClassName`; use those for
+width, padding and a body that manages its own scrolling.
+
 ## Automatic field context
 
 The selected field context uses a short leading marker beside its label. This marker
