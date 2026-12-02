@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { FormDialog } from "./form-dialog.tsx";
+import { MermaidFullscreen } from "./mermaid-fullscreen.tsx";
 
 // jsdom has no layout, so these tests pin the structural contract that keeps a
 // long dialog inside the viewport: a bounded frame, a scrolling body between a
@@ -111,6 +112,21 @@ describe("FormDialog", () => {
     const contentClasses = content?.className.split(/\s+/) ?? [];
     expect(contentClasses).toContain("grid-rows-[auto_minmax(0,1fr)]");
     expect(contentClasses).not.toContain("grid-rows-[auto_minmax(0,1fr)_auto]");
+  });
+
+  it("leaves a fullscreen dialog at the full viewport height", () => {
+    render(
+      <MermaidFullscreen title="Diagram" disabled={false}>
+        <p>Diagram</p>
+      </MermaidFullscreen>,
+    );
+    act(() => {
+      document.querySelector<HTMLButtonElement>('[aria-label="Open diagram fullscreen"]')?.click();
+    });
+
+    const classes = document.querySelector('[role="dialog"]')?.className.split(/\s+/) ?? [];
+    expect(classes).toEqual(expect.arrayContaining(["h-dvh", "max-h-dvh"]));
+    expect(classes).not.toContain("max-h-[calc(100dvh-2rem)]");
   });
 
   it("lets a caller take over the body's scrolling", () => {

@@ -127,7 +127,7 @@ export function FocusDialog({
         event.preventDefault();
         onReturnFocus();
       }}
-      className="inset-0 left-0 top-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-row gap-0 rounded-none border-0 bg-background p-0 sm:max-w-none"
+      className="inset-0 left-0 top-0 flex h-dvh max-h-dvh w-screen max-w-none overflow-visible translate-x-0 translate-y-0 flex-row gap-0 rounded-none border-0 bg-background p-0 sm:max-w-none"
     >
       {hasChat && (
         <FocusChatPane
