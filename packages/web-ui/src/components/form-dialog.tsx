@@ -39,10 +39,25 @@ export function FormDialog({
     "2xl": "max-w-3xl",
   }[size];
 
+  const hasBody = children != null;
+  // The frame is bounded by the viewport (see DialogContent). Only the body
+  // scrolls, so the title and the actions stay visible however long the
+  // content gets. Literal class strings keep them visible to Tailwind.
+  const rowsClassName = hasBody
+    ? footer
+      ? "grid-rows-[auto_minmax(0,1fr)_auto]"
+      : "grid-rows-[auto_minmax(0,1fr)]"
+    : undefined;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn("min-w-0 grid-cols-[minmax(0,1fr)] gap-6", sizeClassName, contentClassName)}
+        className={cn(
+          "min-w-0 grid-cols-[minmax(0,1fr)] gap-6 overflow-hidden",
+          rowsClassName,
+          sizeClassName,
+          contentClassName,
+        )}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -50,7 +65,14 @@ export function FormDialog({
             {description ?? "Complete the form below."}
           </DialogDescription>
         </DialogHeader>
-        {children != null ? <div className={bodyClassName}>{children}</div> : null}
+        {hasBody ? (
+          <div
+            data-slot="form-dialog-body"
+            className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", bodyClassName)}
+          >
+            {children}
+          </div>
+        ) : null}
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
       </DialogContent>
     </Dialog>
