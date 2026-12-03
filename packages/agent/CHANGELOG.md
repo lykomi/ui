@@ -1,5 +1,7 @@
 # @iloveagents/foundry-agent
 
+## 0.59.2
+
 ## 0.59.1
 
 ### Patch Changes

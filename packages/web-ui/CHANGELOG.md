@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.59.2
+
+### Patch Changes
+
+- 3880d0e: Keep dialogs inside the viewport. `DialogContent` is bounded by the window height and scrolls inside its frame. `FormDialog` scrolls only its body, so the title and actions stay visible with long content, such as a long access list, on small windows too.
+  - @lykomi/agent@0.59.2
+  - @lykomi/web-primitives@0.59.2
+
 ## 0.59.1
 
 ### Patch Changes
