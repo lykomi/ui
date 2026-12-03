@@ -43,11 +43,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@clack/prompts": "^1.2.0"
+    "@clack/prompts": "^1.9.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "tsdown": "^0.21.10",
+    "tsdown": "^0.23.7",
     "typescript": "~5.9.3",
     "vitest": "^4.1.4"
   }
