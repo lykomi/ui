@@ -245,3 +245,14 @@ it("follows the focused process when several guides are present and cleans focus
   expect(summarizeChatContext(useAppStore.getState().getAgentState()).detail).toBe("");
   expect(JSON.parse(await readContext())).toEqual({ focusedProcess: null, processes: [] });
 });
+it("gives the agent the same step note the user sees", () => {
+  render(
+    true,
+    steps.map((s) => (s.id === "docs" ? { ...s, note: "Partly assessed" } : { ...s, note: " " })),
+  );
+  const process = snapshot().meta.process as { steps: Array<Record<string, unknown>> };
+  expect(process.steps[0]).toMatchObject({ id: "docs", note: "Partly assessed" });
+  expect(process.steps.slice(1).every((step) => !("note" in step))).toBe(true);
+  const summary = summarizeChatContext(useAppStore.getState().getAgentState());
+  expect(summary.processes[0]?.selected).toContain("Partly assessed");
+});
