@@ -1,5 +1,16 @@
 # @iloveagents/foundry-web-ui
 
+## 0.60.0
+
+### Minor Changes
+
+- c845d2f: Process steps accept a short `note`, shown next to the label at every density and added to the accessible status, the process context the assistant reads, and the chat context summary. Use it when the status symbol alone would overstate the result, for example a completed AI step that could not answer every question ("Partly assessed").
+
+### Patch Changes
+
+- @lykomi/agent@0.60.0
+- @lykomi/web-primitives@0.60.0
+
 ## 0.59.2
 
 ### Patch Changes
