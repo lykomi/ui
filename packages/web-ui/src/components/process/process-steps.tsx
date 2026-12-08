@@ -28,6 +28,12 @@ export interface ProcessStep {
   optional?: boolean;
   /** Localized optionality label; defaults to Optional. */
   optionalLabel?: string;
+  /**
+   * Short qualifier shown next to the label at every density, for example
+   * "Partly assessed". Use it when the status symbol alone would overstate
+   * the result. It is part of the accessible status.
+   */
+  note?: string;
   description?: ReactNode;
   /** Explain a prerequisite or failure. Never hide this behind a tooltip. */
   message?: ReactNode;
@@ -214,7 +220,8 @@ export function ProcessSteps({
                 const optionalLabel = step.optional
                   ? (step.optionalLabel ?? "Optional")
                   : undefined;
-                const accessibleStatus = `${step.label}: ${status}${optionalLabel ? `, ${optionalLabel}` : ""}`;
+                const note = step.note?.trim() || undefined;
+                const accessibleStatus = `${step.label}: ${status}${note ? `, ${note}` : ""}${optionalLabel ? `, ${optionalLabel}` : ""}`;
                 const messageId = step.message ? `${messagePrefix}-message-${index}` : undefined;
                 const descriptionId =
                   variant === "overview" && step.description
@@ -234,6 +241,7 @@ export function ProcessSteps({
                     <span className="lykomi-process-copy">
                       <span className="lykomi-process-name">
                         <span className="lykomi-process-label">{step.label}</span>
+                        {note ? <span className="lykomi-process-note">{note}</span> : null}
                         {optionalLabel ? (
                           <span className="lykomi-process-optional">{optionalLabel}</span>
                         ) : null}

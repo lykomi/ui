@@ -70,7 +70,9 @@ Use these exact `ProcessStepStatus` values; do not infer execution state from se
 
 `selectable` explicitly permits inspection when `onStepSelect` is provided. It never means executable: a host can allow inspection of a blocked step without permitting its action. Status and `optional` never authorize navigation by themselves.
 
-Set `optional: true` independently of status. Unstarted optional steps use a dashed-circle marker in place of the pending clock or ready open circle. Running, completed, blocked, failed and skipped steps keep their status symbols. The default visible label is `Optional`; localize it using `optionalLabel`. It remains visible at compact density and is included in interactive accessible names. An optional step can still be blocked. Provide host-owned Skip/Back actions through the guidance `actions` slot: the host checks policy, persists the decision, sets `status: "skipped"`, and chooses the new `currentStepId`. There is no automatic skip, persistence or prerequisite resolution in this component. Completion accepts both `complete` and `skipped`, but neither selection nor optionality alone marks a process finished.
+Set `optional: true` independently of status. Unstarted optional steps use a dashed-circle marker in place of the pending clock or ready open circle. Running, completed, blocked, failed and skipped steps keep their status symbols. The default visible label is `Optional`; localize it using `optionalLabel`. It remains visible at compact density and is included in interactive accessible names. An optional step can still be blocked.
+
+Set `note` when the status symbol alone would overstate the result, for example a completed AI step that could not answer every question: `{ status: "complete", note: "Partly assessed" }`. The note is shown next to the label at every density, like `Optional`, and is added to the accessible status. Keep it to two or three words; put the explanation and the next action in the step's guidance. Provide host-owned Skip/Back actions through the guidance `actions` slot: the host checks policy, persists the decision, sets `status: "skipped"`, and chooses the new `currentStepId`. There is no automatic skip, persistence or prerequisite resolution in this component. Completion accepts both `complete` and `skipped`, but neither selection nor optionality alone marks a process finished.
 
 ### Shared component API for builders
 
@@ -86,7 +88,7 @@ before authoring because a host may expose an earlier version.
 `label` (default `Process progress`). Each step has a stable unique string `id`,
 string `label`, and explicit `status`: `pending`, `ready`, `running`, `complete`,
 `blocked`, `error` or `skipped`. Optional fields are `statusLabel` (localized text),
-`description`, `message`, `selectable`, `optional` and `optionalLabel`. Only explicitly selectable steps with
+`note`, `description`, `message`, `selectable`, `optional` and `optionalLabel`. Only explicitly selectable steps with
 an `onStepSelect` callback navigate; callbacks never advance actual progress.
 A non-selectable blocked step with a message exposes a focusable tooltip.
 
