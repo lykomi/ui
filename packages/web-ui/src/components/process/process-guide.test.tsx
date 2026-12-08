@@ -560,3 +560,43 @@ it("respects host-controlled compact disclosure and retains fields while folded"
   expect(host.querySelector("input")).toBe(input);
   expect(input.value).toBe("Unsaved");
 });
+it("shows a step note at compact density and adds it to the accessible status", () => {
+  act(() =>
+    root.render(
+      <ProcessGuide
+        density="compact"
+        currentStepId="analysis"
+        steps={[
+          { id: "docs", label: "Documents", status: "complete", selectable: true },
+          {
+            id: "analysis",
+            label: "Analysis",
+            status: "complete",
+            note: "Partly assessed",
+            selectable: true,
+          },
+          {
+            id: "sync",
+            label: "Sync",
+            status: "ready",
+            note: "  ",
+            optional: true,
+            selectable: true,
+          },
+        ]}
+        onStepSelect={() => {}}
+      />,
+    ),
+  );
+  const analysis = host.querySelector(
+    'button[aria-label="Analysis: Completed, Partly assessed"]',
+  ) as HTMLButtonElement;
+  expect(analysis).not.toBeNull();
+  expect(analysis.querySelector(".lykomi-process-note")?.textContent).toBe("Partly assessed");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(
+    "Analysis: Completed, Partly assessed",
+  );
+  const sync = host.querySelector('button[aria-label="Sync: Ready, Optional"]');
+  expect(sync).not.toBeNull();
+  expect(sync?.querySelector(".lykomi-process-note")).toBeNull();
+});

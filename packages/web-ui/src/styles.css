@@ -996,7 +996,8 @@ tr[data-active] > [data-pinned="cell"] {
   align-items: baseline;
   gap: calc(var(--spacing, 0.25rem) * 2);
 }
-.lykomi-process-optional {
+.lykomi-process-optional,
+.lykomi-process-note {
   color: var(--muted-foreground);
   font-size: 0.75rem;
   font-weight: 400;

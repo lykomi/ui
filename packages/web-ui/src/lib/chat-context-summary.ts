@@ -58,7 +58,10 @@ export function summarizeChatContext(state: AgentStateProjection) {
         const steps = Array.isArray(snapshot.steps) ? snapshot.steps.map(record) : [];
         const describe = (id: unknown) => {
           const step = steps.find((step) => step.id === id);
-          return step ? `${text(step.label)} (${text(step.statusLabel)})` : "None";
+          const note = text(step?.note);
+          return step
+            ? `${text(step.label)} (${text(step.statusLabel)}${note ? `, ${note}` : ""})`
+            : "None";
         };
         return {
           label: text(snapshot.label),

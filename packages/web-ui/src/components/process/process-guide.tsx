@@ -155,7 +155,7 @@ export function ProcessGuide({
       {/* Announce state changes, not whole forms or high-frequency progress updates. */}
       <span className="lykomi-process-sr" role="status" aria-atomic="true">
         {liveStep
-          ? `${liveStep.label}: ${liveStep.statusLabel ?? processStatusLabels[liveStep.status]}`
+          ? `${liveStep.label}: ${liveStep.statusLabel ?? processStatusLabels[liveStep.status]}${liveStep.note?.trim() ? `, ${liveStep.note.trim()}` : ""}`
           : ""}
       </span>
       {step ? (

@@ -31,6 +31,7 @@ export function useProcessAgentContext(
           title: step.title,
           status: step.status,
           statusLabel: step.statusLabel ?? processStatusLabels[step.status],
+          ...(step.note?.trim() ? { note: step.note.trim() } : {}),
           optional: !!step.optional,
           selectable: !!selectStep && !!step.selectable,
           ...((step.contextText?.description ??

@@ -23,6 +23,8 @@ export interface ProcessContextSnapshot {
     title?: string;
     status: ProcessStepStatus;
     statusLabel: string;
+    /** Visible qualifier shown next to the step label, for example "Partly assessed". */
+    note?: string;
     optional: boolean;
     selectable: boolean;
     description?: string;
