@@ -33,21 +33,21 @@
   "dependencies": {
     "@lykomi/agent": "workspace:^",
     "@lykomi/web-primitives": "workspace:^",
-    "three": "0.186.1"
+    "three": "0.187.0"
   },
   "peerDependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": ">=0.400.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "lucide-react": ">=1.85.0"
   },
   "devDependencies": {
-    "@types/three": "0.186.0",
-    "@types/react": "^19.2.2",
+    "@types/three": "0.187.0",
+    "@types/react": "^19.3.3",
     "@types/node": "^24.10.1",
     "jsdom": "^28.1.0",
-    "lucide-react": ">=0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "lucide-react": ">=1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "~5.9.3",
     "vitest": "^4.1.4"
   }
