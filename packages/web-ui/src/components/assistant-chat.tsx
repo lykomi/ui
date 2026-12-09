@@ -24,9 +24,6 @@ import {
 } from "@assistant-ui/react";
 import {
   ArrowUp,
-  Copy,
-  Check,
-  RefreshCw,
   PencilIcon,
   ChevronLeft,
   ChevronRight,
@@ -56,6 +53,7 @@ import {
 import { useChatBubbleStore } from "../lib/chat-bubble-store.ts";
 import { ReasoningEffortPicker } from "./reasoning-effort-picker.tsx";
 import { ChatMessageParts } from "./chat-message-parts.tsx";
+import { AssistantActionBar } from "./assistant-action-bar.tsx";
 import { LoadingIndicator, LoadingBar } from "./loading-indicator.tsx";
 import { MessageTimestamp } from "./message-timestamp.tsx";
 import { MessageError } from "./message-error.tsx";
@@ -146,10 +144,8 @@ const AssistantMessage: FC = () => {
         <MessageError />
 
         {hasParts && !running && (
-          <div className="flex items-center gap-2 mt-1">
-            <div className="flex h-8 w-[4.25rem] items-center">
-              <AssistantActionBar />
-            </div>
+          <div className="flex h-8 items-center gap-2 mt-1">
+            <AssistantActionBar />
             <BranchPicker />
             <MessageTimestamp />
           </div>
@@ -158,33 +154,6 @@ const AssistantMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
-
-const AssistantActionBar: FC = () => (
-  <ActionBarPrimitive.Root
-    hideWhenRunning
-    className={cn(
-      "pointer-events-none flex items-center gap-1 -ml-2 opacity-0 transition-opacity",
-      "group-hover:pointer-events-auto group-hover:opacity-100",
-      "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-    )}
-  >
-    <ActionBarPrimitive.Copy asChild>
-      <TooltipIconButton tooltip="Copy" size="icon">
-        <MessagePrimitive.If copied={false}>
-          <Copy className="size-4" />
-        </MessagePrimitive.If>
-        <MessagePrimitive.If copied>
-          <Check className="size-4 text-primary" />
-        </MessagePrimitive.If>
-      </TooltipIconButton>
-    </ActionBarPrimitive.Copy>
-    <ActionBarPrimitive.Reload asChild>
-      <TooltipIconButton tooltip="Refresh" size="icon">
-        <RefreshCw className="size-4" />
-      </TooltipIconButton>
-    </ActionBarPrimitive.Reload>
-  </ActionBarPrimitive.Root>
-);
 
 const EditComposer: FC = () => (
   <MessagePrimitive.Root className="w-full mb-2">

@@ -5,22 +5,10 @@ import {
   ThreadPrimitive,
   ComposerPrimitive,
   MessagePrimitive,
-  ActionBarPrimitive,
   useAuiState,
   useThreadViewport,
 } from "@assistant-ui/react";
-import {
-  Sparkles,
-  X,
-  Maximize2,
-  SquarePen,
-  ArrowUp,
-  Square,
-  ChevronDown,
-  Copy,
-  Check,
-  RefreshCw,
-} from "lucide-react";
+import { Sparkles, X, Maximize2, SquarePen, ArrowUp, Square, ChevronDown } from "lucide-react";
 import { cn } from "@lykomi/web-primitives";
 import { Button } from "@lykomi/web-primitives";
 import { TooltipIconButton } from "./tooltip-icon-button.tsx";
@@ -38,6 +26,7 @@ import {
   useComposerActionsOwnSend,
 } from "./chat-slots.tsx";
 import { ChatMessageParts } from "./chat-message-parts.tsx";
+import { AssistantActionBar } from "./assistant-action-bar.tsx";
 import { ReasoningEffortPicker } from "./reasoning-effort-picker.tsx";
 import { LoadingIndicator } from "./loading-indicator.tsx";
 import { MessageTimestamp } from "./message-timestamp.tsx";
@@ -59,30 +48,7 @@ function BubbleAssistantMessage() {
       <MessageError compact />
       {!running && (
         <div className="flex h-7 items-center gap-2 mt-1">
-          <ActionBarPrimitive.Root
-            hideWhenRunning
-            className={cn(
-              "pointer-events-none flex items-center gap-1 opacity-0 transition-opacity",
-              "group-hover:pointer-events-auto group-hover:opacity-100",
-              "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-            )}
-          >
-            <ActionBarPrimitive.Copy asChild>
-              <TooltipIconButton tooltip="Copy" size="icon" className="size-7">
-                <MessagePrimitive.If copied={false}>
-                  <Copy className="size-3" />
-                </MessagePrimitive.If>
-                <MessagePrimitive.If copied>
-                  <Check className="size-3 text-primary" />
-                </MessagePrimitive.If>
-              </TooltipIconButton>
-            </ActionBarPrimitive.Copy>
-            <ActionBarPrimitive.Reload asChild>
-              <TooltipIconButton tooltip="Retry" size="icon" className="size-7">
-                <RefreshCw className="size-3" />
-              </TooltipIconButton>
-            </ActionBarPrimitive.Reload>
-          </ActionBarPrimitive.Root>
+          <AssistantActionBar compact />
           <MessageTimestamp />
         </div>
       )}
