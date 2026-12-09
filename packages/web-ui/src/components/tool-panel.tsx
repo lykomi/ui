@@ -10,9 +10,7 @@ import {
   type ToolPanelContent,
 } from "../lib/tool-panel-store.ts";
 import { useAppStore } from "../lib/app-store.ts";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { markdownComponents } from "./markdown-text.tsx";
+import { MarkdownBody } from "./markdown-text.tsx";
 import { SelectionPopover } from "./selection-popover.tsx";
 
 /** Renders panel content using the renderer registry, then built-in markdown/text. */
@@ -35,9 +33,7 @@ export function PanelContentRenderer({ content }: { content: ToolPanelContent })
     <div className="px-6 py-4">
       {content.type === "markdown" ? (
         <div className="max-w-2xl mx-auto">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-            {content.content}
-          </ReactMarkdown>
+          <MarkdownBody text={content.content} />
         </div>
       ) : (
         <div className="whitespace-pre-wrap text-sm text-foreground max-w-2xl mx-auto">

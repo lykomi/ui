@@ -1,6 +1,7 @@
 import { ActionBarPrimitive, MessagePrimitive, useAui, useAuiState } from "@assistant-ui/react";
 import { Check, Copy, PanelRight, RefreshCw } from "lucide-react";
 import { cn } from "@lykomi/web-primitives";
+import { useChatBubbleStore } from "../lib/chat-bubble-store.ts";
 import { useToolPanelStore } from "../lib/tool-panel-store.ts";
 import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
@@ -39,14 +40,16 @@ export function AssistantActionBar({ compact = false }: { compact?: boolean }) {
           type="button"
           tooltip="Open in panel"
           className={buttonSize}
-          onClick={() =>
+          onClick={() => {
             useToolPanelStore.getState().openPanel({
               sourceId: `chat-answer:${messageId}`,
               title: "Chat answer",
               type: "markdown",
               content: aui.message.getCopyText(),
-            })
-          }
+            });
+            const { useOverlay, isWindowHosted } = useToolPanelStore.getState();
+            if (compact && useOverlay && !isWindowHosted) useChatBubbleStore.getState().close();
+          }}
         >
           <PanelRight className={iconSize} />
         </TooltipIconButton>

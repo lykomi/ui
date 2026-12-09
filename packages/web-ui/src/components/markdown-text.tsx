@@ -403,24 +403,29 @@ export function injectCitations(children: ReactNode): ReactNode {
   });
 }
 
-/* ---------- MarkdownText (chat messages) ---------- */
-
-export const MarkdownText: FC = () => {
-  const part = useMessagePartText();
+export function MarkdownBody({ text }: { text: string }) {
   // A handler can arrive after history hydration; re-evaluate the original URL.
   useStore(linkStore, (state) => state.handlers);
 
   return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={markdownComponents}
+      urlTransform={(url, key) =>
+        key === "href" && resolveHandledHref(url) ? url : defaultUrlTransform(url)
+      }
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+
+export const MarkdownText: FC = () => {
+  const part = useMessagePartText();
+
+  return (
     <MermaidStreamingContext.Provider value={part.status.type === "running"}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={markdownComponents}
-        urlTransform={(url, key) =>
-          key === "href" && resolveHandledHref(url) ? url : defaultUrlTransform(url)
-        }
-      >
-        {part.text}
-      </ReactMarkdown>
+      <MarkdownBody text={part.text} />
     </MermaidStreamingContext.Provider>
   );
 };

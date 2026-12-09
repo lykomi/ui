@@ -3,6 +3,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
+import { linkStore } from "@lykomi/agent";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -79,6 +80,8 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   useToolPanelStore.getState().closePanel();
+  useToolPanelStore.getState().updateLayout();
+  linkStore.getState().clear();
   useChatBubbleStore.getState().close();
   useAppStore.setState({ currentPage: "/" });
   Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
@@ -91,52 +94,79 @@ function openButtons() {
   );
 }
 
-it.each([false, true])("opens the selected answer in Markdown (compact: %s)", async (compact) => {
-  if (compact) {
-    useAppStore.setState({ currentPage: "/workspace" });
-    useChatBubbleStore.getState().open();
-  }
+it.each([
+  { compact: false, useOverlay: false },
+  { compact: true, useOverlay: false },
+  { compact: true, useOverlay: true },
+])(
+  "opens the selected answer (compact: $compact, overlay: $useOverlay)",
+  async ({ compact, useOverlay }) => {
+    useToolPanelStore.setState({ useOverlay });
+    const href = "document://source-1#page=315";
+    const openLink = vi.fn();
+    linkStore.getState().setHandler({
+      normalizeHref: (value) => value,
+      canHandle: (value) => value.startsWith("document://"),
+      openLink,
+    });
+    const details = `**Important** details. [Source](${href}) [Unsafe](javascript:alert%281%29)`;
 
-  const messages: ThreadMessageLike[] = [
-    { id: "question", role: "user", content: "Explain the results" },
-    {
-      id: "answer",
-      role: "assistant",
-      content: [
-        { type: "text", text: "# Summary" },
-        {
-          type: "tool-call",
-          toolName: "search",
-          toolCallId: "search",
-          args: {},
-          result: "raw result",
-        },
-        { type: "text", text: "**Important** details" },
-      ],
-    },
-    { id: "later-answer", role: "assistant", content: "Another answer" },
-  ];
-  await act(async () =>
-    root.render(<Chat compact={compact} messages={messages} isRunning={false} />),
-  );
+    if (compact) {
+      useAppStore.setState({ currentPage: "/workspace" });
+      useChatBubbleStore.getState().open();
+    }
 
-  const buttons = openButtons();
-  expect(buttons).toHaveLength(2);
-  expect(buttons[0]?.previousElementSibling?.textContent).toBe("Copy");
-  expect(useToolPanelStore.getState().isOpen).toBe(false);
+    const messages: ThreadMessageLike[] = [
+      { id: "question", role: "user", content: "Explain the results" },
+      {
+        id: "answer",
+        role: "assistant",
+        content: [
+          { type: "text", text: "# Summary" },
+          {
+            type: "tool-call",
+            toolName: "search",
+            toolCallId: "search",
+            args: {},
+            result: "raw result",
+          },
+          { type: "text", text: details },
+        ],
+      },
+      { id: "later-answer", role: "assistant", content: "Another answer" },
+    ];
+    await act(async () =>
+      root.render(<Chat compact={compact} messages={messages} isRunning={false} />),
+    );
 
-  await act(async () => buttons[0]?.click());
-  expect(useToolPanelStore.getState()).toMatchObject({
-    isOpen: true,
-    content: {
-      sourceId: "chat-answer:answer",
-      type: "markdown",
-      content: "# Summary\n\n**Important** details",
-    },
-  });
-  expect(container.querySelectorAll("h1")).toHaveLength(2);
-  expect(container.querySelectorAll("strong")).toHaveLength(2);
-});
+    const buttons = openButtons();
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]?.previousElementSibling?.textContent).toBe("Copy");
+    expect(useToolPanelStore.getState().isOpen).toBe(false);
+
+    await act(async () => buttons[0]?.click());
+    expect(useToolPanelStore.getState()).toMatchObject({
+      isOpen: true,
+      content: {
+        sourceId: "chat-answer:answer",
+        type: "markdown",
+        content: `# Summary\n\n${details}`,
+      },
+    });
+    expect(useChatBubbleStore.getState().isOpen).toBe(compact && !useOverlay);
+    const panel = container.querySelector("[data-tool-panel]");
+    expect(panel?.querySelector("h1")?.textContent).toBe("Summary");
+    expect(panel?.querySelector("strong")?.textContent).toBe("Important");
+
+    const [source, unsafe] = panel?.querySelectorAll("a") ?? [];
+    expect(source?.getAttribute("href")).toBe(href);
+    expect(unsafe?.getAttribute("href")).toBe("");
+    await act(async () =>
+      source?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+    );
+    expect(openLink).toHaveBeenCalledWith(href);
+  },
+);
 
 it.each([
   { content: "Still writing", isRunning: true },
