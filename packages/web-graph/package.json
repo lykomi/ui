@@ -52,11 +52,11 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": ">=0.400.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "lucide-react": ">=1.87.0",
     "@assistant-ui/react": "^0.15.1",
-    "zustand": "^5.0.0"
+    "zustand": "^5.1.0"
   },
   "peerDependenciesMeta": {
     "@assistant-ui/react": {
@@ -67,17 +67,17 @@
     "@lykomi/agent": "workspace:^",
     "@lykomi/web-primitives": "workspace:^",
     "@lykomi/web-ui": "workspace:^",
-    "react-force-graph-2d": "^1.29.1"
+    "react-force-graph-2d": "^1.29.3"
   },
   "devDependencies": {
     "@assistant-ui/react": "^0.15.1",
-    "@types/react": "^19.2.2",
+    "@types/react": "^19.3.3",
     "jsdom": "^28.1.0",
-    "lucide-react": ">=0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "lucide-react": ">=1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "~5.9.3",
     "vitest": "^4.1.4",
-    "zustand": "^5.0.0"
+    "zustand": "^5.1.0"
   }
 }
