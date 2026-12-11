@@ -5,6 +5,21 @@ import { Button, cn } from "@lykomi/web-primitives";
 export const DATA_TABLE_PAGE_OVERFLOW_HEIGHT = 40;
 export const DATA_TABLE_PAGE_OVERFLOW_WIDTH = 96;
 
+/**
+ * How much of the table may sit past an edge before that edge counts as
+ * overflowing, in px.
+ *
+ * `scrollWidth` and `clientWidth` are rounded separately, and borders drawn on
+ * the table's outer edge add to its scrollable width, so a table that fits
+ * routinely reports one or two px of "overflow". Treating that as hidden
+ * columns offers a "Next columns" button that scrolls by a couple of px and
+ * changes nothing a person can see. Every cell keeps its content inside a
+ * 12 px inline padding (`px-3`), so a strip narrower than that can hide
+ * padding but never content: 8 px stays clear of that padding while sitting
+ * well above the rounding and border noise.
+ */
+const DATA_TABLE_OVERFLOW_TOLERANCE = 8;
+
 /** Discoverable, keyboard-accessible navigation for a table wider than its pane. */
 export function DataTableOverflow({
   scroller,
@@ -22,8 +37,13 @@ export function DataTableOverflow({
     if (!element) return;
     const read = () => {
       const maximum = Math.max(0, element.scrollWidth - element.clientWidth);
+      // `scrollLeft` runs negative in RTL, so its magnitude is the distance
+      // from the start edge in either direction.
       const position = Math.abs(element.scrollLeft);
-      const next = { previous: position > 1, next: position < maximum - 1 };
+      const next = {
+        previous: position > DATA_TABLE_OVERFLOW_TOLERANCE,
+        next: position < maximum - DATA_TABLE_OVERFLOW_TOLERANCE,
+      };
       setEdges((current) =>
         current.previous === next.previous && current.next === next.next ? current : next,
       );
