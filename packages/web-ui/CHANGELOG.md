@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.60.1
+
+### Patch Changes
+
+- 0c275e7: Open a chat answer as formatted Markdown in the side panel from the action beside Copy.
+  - @lykomi/agent@0.60.1
+  - @lykomi/web-primitives@0.60.1
+
 ## 0.60.0
 
 ### Minor Changes
