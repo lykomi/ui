@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.60.2
+
+### Patch Changes
+
+- 458ecbc: Show standalone tool cards inline so users can find actions that need their input without opening the activity disclosure.
+  - @lykomi/agent@0.60.2
+  - @lykomi/web-primitives@0.60.2
+
 ## 0.60.1
 
 ### Patch Changes
