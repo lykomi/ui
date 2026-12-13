@@ -1,5 +1,13 @@
 # create-lykomi-app
 
+## 0.13.22
+
+### Patch Changes
+
+- Release the starter with the updated Foundry package pins:
+
+  - @lykomi/web-voice: 0.1.45 → 0.1.46
+
 ## 0.13.21
 
 ### Patch Changes
