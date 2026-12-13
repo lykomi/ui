@@ -58,8 +58,8 @@ export function RelayAnswerWatcher({ bridge }: { bridge: VoiceBridge }) {
       .join("\n");
     if (!text) return;
 
-    bridge.trackAnswer(last.id, text, last.status?.type !== "running");
-  }, [bridge, messages]);
+    bridge.trackAnswer(last.id, text, last.status?.type !== "running", userTurnId);
+  }, [bridge, messages, userTurnId]);
 
   return null;
 }
