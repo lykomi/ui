@@ -1,5 +1,14 @@
 # @iloveagents/foundry-web-voice
 
+## 0.1.47
+
+### Patch Changes
+
+- 4cbba8c: Keep relay speech from replaying a completed answer when chat history replaces its draft message ID.
+- Updated dependencies [458ecbc]
+  - @lykomi/web-ui@0.60.2
+  - @lykomi/agent@0.60.2
+
 ## 0.1.46
 
 ### Patch Changes

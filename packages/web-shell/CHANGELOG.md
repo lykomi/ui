@@ -1,5 +1,14 @@
 # @iloveagents/foundry-web-shell
 
+## 0.60.2
+
+### Patch Changes
+
+- Updated dependencies [458ecbc]
+  - @lykomi/web-ui@0.60.2
+  - @lykomi/agent@0.60.2
+  - @lykomi/web-primitives@0.60.2
+
 ## 0.60.1
 
 ### Patch Changes
