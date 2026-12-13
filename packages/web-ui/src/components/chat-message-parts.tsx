@@ -16,6 +16,7 @@ import { TurnActivity } from "./turn-activity.tsx";
  * what it learned, work, what it learned, answer.
  */
 const groupBy = groupPartByType({
+  "standalone-tool-call": [],
   "tool-call": ["group-activity", "group-tool"],
   reasoning: ["group-activity"],
 });
@@ -32,9 +33,8 @@ const groupBy = groupPartByType({
  * hand-rolling a parts config is what keeps them honest — there is now only
  * one place to drift from.
  *
- * Each stretch of machinery folds into one {@link TurnActivity} — a single
- * summary row over the cards and the thinking, collapsed; see that component
- * for why.
+ * Ordinary tool activity folds into {@link TurnActivity}. Tool UIs that opt in
+ * to standalone display stay visible at their position in the transcript.
  *
  * Reading order is CHRONOLOGICAL, throughout. It briefly was not: text
  * carried a flex `order` that floated every prose part to the bottom of the
