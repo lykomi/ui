@@ -443,6 +443,23 @@ describe("relay mode", () => {
     expect(spoken).toBe("The notice period is thirty days.");
   });
 
+  it("keeps its speech position when a stream restarts with a previously spoken prefix", async () => {
+    const controls = fakeControls();
+    const bridge = new VoiceBridge(relay());
+    await connect(bridge, controls);
+
+    bridge.trackAnswer("m1", `${FIRST} ${SECOND} More`, false);
+    bridge.handleServerEvent(responseDone);
+    bridge.handleServerEvent(responseDone);
+    expect(controls.sent.map(spokenText)).toEqual([FIRST, SECOND]);
+
+    bridge.trackAnswer("m1", FIRST.slice(0, 60), false);
+    bridge.trackAnswer("m1", `${FIRST} ${SECOND} More to say here.`, true);
+    bridge.handleServerEvent(responseDone);
+
+    expect(controls.sent.map(spokenText)).toEqual([FIRST, SECOND, "More to say here."]);
+  });
+
   it("does not speak before the transport is actually connected", async () => {
     // `helpers` exists from the first line of setup, well before connect()
     // resolves. Speaking into that window loses the utterance AND wedges the

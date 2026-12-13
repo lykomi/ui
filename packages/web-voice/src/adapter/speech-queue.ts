@@ -183,6 +183,9 @@ export class SentenceStream {
     let same = 0;
     const limit = Math.min(this.consumedText.length, cumulative.length);
     while (same < limit && this.consumedText[same] === cumulative[same]) same++;
+    // A restarted stream can first replay a shorter snapshot of the same
+    // text. Keep the watermark until it catches up or supplies changed words.
+    if (same === cumulative.length && same < this.consumed) return [];
     if (same < this.consumed) {
       // Back to the last utterance that ended at or before the divergence, so
       // speech resumes on a seam the listener already heard end. A wholesale
