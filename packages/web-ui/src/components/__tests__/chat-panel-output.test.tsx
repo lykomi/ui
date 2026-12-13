@@ -1,6 +1,7 @@
 import {
   AssistantRuntimeProvider,
   ThreadPrimitive,
+  makeAssistantToolUI,
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
@@ -20,6 +21,12 @@ vi.hoisted(() => {
   }));
 });
 
+const ConfirmationToolUI = makeAssistantToolUI({
+  toolName: "confirm_action",
+  display: "standalone",
+  render: () => <button type="button">Confirm action</button>,
+});
+
 function Transcript({ message, isRunning }: { message: ThreadMessageLike; isRunning: boolean }) {
   const runtime = useExternalStoreRuntime({
     messages: [message],
@@ -31,6 +38,7 @@ function Transcript({ message, isRunning }: { message: ThreadMessageLike; isRunn
     <MemoryRouter>
       <AssistantRuntimeProvider runtime={runtime}>
         <ClientToolExecutor />
+        <ConfirmationToolUI />
         <ThreadPrimitive.Messages components={{ AssistantMessage: ChatMessageParts }} />
       </AssistantRuntimeProvider>
     </MemoryRouter>
@@ -130,4 +138,21 @@ it("shows an output when its live tool call succeeds", async () => {
     content: "Plain text notes.",
     type: "text",
   });
+});
+
+it("keeps standalone actions visible while ordinary tool activity is collapsed", async () => {
+  await render([
+    { type: "tool-call", toolName: "ui_set_theme", args: { mode: "dark" }, result: "done" },
+    { type: "tool-call", toolName: "confirm_action", args: {}, result: "ready" },
+    { type: "text", text: "Confirm the action to continue." },
+  ]);
+
+  const disclosure = container.querySelector("[data-disclosure-trigger]");
+  expect(disclosure?.getAttribute("aria-expanded")).toBe("false");
+  expect(disclosure?.textContent).toContain("1 tool");
+  const actions = Array.from(container.querySelectorAll("button")).map((button) =>
+    button.textContent?.trim(),
+  );
+  expect(actions).toContain("Confirm action");
+  expect(container.textContent).not.toContain("Set Theme");
 });
