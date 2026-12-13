@@ -88,6 +88,8 @@ export class VoiceBridge {
   private readonly sentences = new SentenceStream();
   /** Id of the assistant message currently being spoken, so a new answer resets the stream. */
   private answerId: string | null = null;
+  private answerTurnId: string | null = null;
+  private completedSpeech: string | null = null;
   /**
    * Whether `answerId` has been spoken to the end.
    *
@@ -452,20 +454,14 @@ export class VoiceBridge {
     this.speech.cancel();
     this.sentences.reset();
     this.answerId = null;
+    this.answerTurnId = null;
+    this.completedSpeech = null;
     this.answerDone = false;
     this.hasSpokenAnswer = false;
   }
 
   // ---- relay: speak the agent's answer --------------------------------------
 
-  /**
-   * Track the assistant answer as it streams and speak it sentence by
-   * sentence. `relay` only — in `realtime` the model is already speaking.
-   *
-   * @param messageId identity of the answer; a change resets the stream
-   * @param text cumulative answer text so far (markdown)
-   * @param isComplete the turn has settled
-   */
   /**
    * Mark an answer as already-delivered, so connecting voice does not read
    * the last thing on screen back to the user. Called by the relay watcher
@@ -542,7 +538,13 @@ export class VoiceBridge {
     this.interimTimer = null;
   }
 
-  trackAnswer(messageId: string, text: string, isComplete: boolean): void {
+  /** Speak cumulative assistant text as it streams within a user turn. */
+  trackAnswer(
+    messageId: string,
+    text: string,
+    isComplete: boolean,
+    userTurnId: string | null = null,
+  ): void {
     // The watcher is mounted for the whole app lifetime, but an answer is
     // only spoken while a voice session is actually live — otherwise every
     // typed conversation would queue speech at a disconnected transport.
@@ -555,11 +557,8 @@ export class VoiceBridge {
     }
     if (messageId === this.skipAnswerId) return;
 
-    if (this.answerId !== messageId) {
-      this.answerId = messageId;
-      this.answerDone = false;
-      this.sentences.reset();
-    } else if (this.answerDone) {
+    const sameAnswer = this.answerId === messageId && this.answerTurnId === userTurnId;
+    if (sameAnswer && this.answerDone) {
       // Already spoken in full; later ticks for it carry no new words.
       return;
     }
@@ -568,10 +567,30 @@ export class VoiceBridge {
     // bracket, so it must not be held back — holding it at that point drops
     // it, since `flush()` sees only what was pushed.
     const speakable = toSpeakableText(text, { final: isComplete });
+    if (!sameAnswer) {
+      // History reconciliation can replace a finished draft with the same
+      // reply under its persisted ID. Only a settled copy in the same user
+      // turn inherits the previous answer. A new stream may be a regeneration.
+      if (
+        isComplete &&
+        userTurnId !== null &&
+        userTurnId === this.answerTurnId &&
+        speakable === this.completedSpeech
+      ) {
+        return;
+      }
+      this.answerId = messageId;
+      this.answerTurnId = userTurnId;
+      this.completedSpeech = null;
+      this.answerDone = false;
+      this.sentences.reset();
+    }
+
     const utterances = this.sentences.push(speakable);
 
     if (isComplete) {
       utterances.push(...this.sentences.flush());
+      this.completedSpeech = speakable;
       this.answerDone = true;
     }
     for (const utterance of utterances) {

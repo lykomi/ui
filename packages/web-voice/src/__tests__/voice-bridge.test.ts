@@ -518,6 +518,26 @@ describe("relay mode", () => {
     expect(controls.sent).toHaveLength(1);
   });
 
+  it("keeps the speech queue when the same finished answer gets its persisted ID", async () => {
+    const controls = fakeControls();
+    const bridge = new VoiceBridge(relay());
+    await connect(bridge, controls);
+
+    const answer = `${FIRST} ${SECOND}`;
+    bridge.trackAnswer("draft", `${FIRST} ${SECOND.slice(0, 20)}`, false, "user-1");
+    bridge.trackAnswer("draft", answer, true, "user-1");
+    bridge.trackAnswer("persisted", answer, true, "user-1");
+    bridge.handleServerEvent(responseDone);
+    bridge.handleServerEvent(responseDone);
+    expect(controls.sent.map(spokenText)).toEqual([FIRST, SECOND]);
+
+    // The same reply to another request still needs to be spoken.
+    bridge.trackAnswer("next", answer, true, "user-2");
+    bridge.handleServerEvent(responseDone);
+    bridge.handleServerEvent(responseDone);
+    expect(controls.sent.map(spokenText)).toEqual([FIRST, SECOND, FIRST, SECOND]);
+  });
+
   it("does not re-speak an answer the user interrupted", async () => {
     // After barge-in the interrupted reply is still the last message, so the
     // watcher keeps reporting it.
