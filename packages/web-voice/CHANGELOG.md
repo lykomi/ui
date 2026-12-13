@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-voice
 
+## 0.1.46
+
+### Patch Changes
+
+- 172f36f: Keep the spoken position when a restarted answer stream replays text that has already been read aloud.
+
 ## 0.1.45
 
 ### Patch Changes
