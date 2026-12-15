@@ -139,6 +139,11 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): Table<T> {
   );
   const stateRef = useRef(state);
   stateRef.current = state;
+  // The last state handed to the host. A host that commits later than the
+  // change (the URL, under a router transition) renders its old state in the
+  // meantime, and that is what `stateRef` holds then. Going back to that old
+  // value is still news to the host: its last request was the newer one.
+  const emittedRef = useRef(state);
   const tableRef = useRef<Table<T> | null>(null);
 
   const update = useCallback(
@@ -148,12 +153,13 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): Table<T> {
         typeof updater === "function"
           ? (updater as (old: DataTableState[K]) => DataTableState[K])(current[key])
           : updater;
-      if (Object.is(value, current[key])) return;
+      if (Object.is(value, current[key]) && Object.is(value, emittedRef.current[key])) return;
       const next: DataTableState = { ...current, [key]: value };
       if (PAGE_RESET_KEYS.has(key) && next.pagination.pageIndex !== 0) {
         next.pagination = { ...next.pagination, pageIndex: 0 };
       }
       stateRef.current = next;
+      emittedRef.current = next;
       // Apply to the instance now, not on the next render: a caller that
       // reads row models right after a mutation (agent tools, tests) sees
       // the new state even while the host owns it (URL, store).

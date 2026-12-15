@@ -1269,6 +1269,86 @@ describe("useDataTable + DataTable", () => {
     expect(renderedIds()).toEqual(["t1"]);
   });
 
+  describe("search box under a host that commits later than the keystroke", () => {
+    // React Router applies a navigation inside a transition, so a list whose
+    // state lives in the URL sees its own search text a render or more after
+    // the key was pressed. A box bound to that state was reset by React after
+    // every keystroke and kept only the last character typed.
+    let committed: Partial<DataTableState>;
+    let requested: DataTableState[];
+    let table!: Table<Task>;
+    const render = () =>
+      act(() => {
+        root!.render(
+          <Harness
+            state={committed}
+            onStateChange={(next) => requested.push(next)}
+            onTable={(t) => (table = t)}
+          />,
+        );
+      });
+    const commit = (state: Partial<DataTableState>) => {
+      committed = state;
+      render();
+    };
+    const box = () => container!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const setValue = (value: string) =>
+      act(() => {
+        const input = box();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          input,
+          value,
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const type = (text: string) => {
+      for (const char of text) setValue(box().value + char);
+    };
+
+    beforeEach(() => {
+      committed = {};
+      requested = [];
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+      render();
+    });
+
+    it("keeps every character typed before the host catches up", () => {
+      type("abc");
+      expect(box().value).toBe("abc");
+      expect(requested.map((s) => s.globalFilter)).toEqual(["a", "ab", "abc"]);
+      // The host catches up one step at a time: none of it is news to the box.
+      commit(requested[0]!);
+      expect(box().value).toBe("abc");
+      commit(requested[2]!);
+      expect(box().value).toBe("abc");
+      expect(table.getState().globalFilter).toBe("abc");
+    });
+
+    it("takes a change that comes from elsewhere, such as Reset or the back button", () => {
+      type("ab");
+      commit(requested.at(-1)!);
+      commit({ globalFilter: "" });
+      expect(box().value).toBe("");
+      commit({ globalFilter: "seed" });
+      expect(box().value).toBe("seed");
+    });
+
+    it("asks for the text it shows when the user takes back what the host has not seen", () => {
+      type("a");
+      // A render with the host's old state lands before the host commits "a".
+      render();
+      expect(box().value).toBe("a");
+      setValue("");
+      expect(requested.at(-1)?.globalFilter).toBe("");
+      commit(requested[0]!);
+      commit(requested.at(-1)!);
+      expect(box().value).toBe("");
+      expect(table.getState().globalFilter).toBe("");
+    });
+  });
+
   it("switches pages and groups off when the mode changes after the first render", () => {
     // TanStack merges options over the previous ones and caches a row model
     // once built: a table that rendered paged once kept paging after

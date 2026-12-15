@@ -15,9 +15,9 @@
  * with one or two facets and no actions).
  */
 import type { Table } from "@tanstack/react-table";
-import { Maximize2, Minimize2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Maximize2, Minimize2, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, Input, cn } from "@lykomi/web-primitives";
+import { Button, cn } from "@lykomi/web-primitives";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu.tsx";
 import { DataTableFacetedFilter } from "./data-table-faceted-filter.tsx";
+import { DataTableSearch } from "./data-table-search.tsx";
 import { SelectionBarSingleLine } from "./data-table-selection-bar.tsx";
 import { useDataTableFrame } from "./data-table-frame.tsx";
 import { DataTableViewOptions } from "./data-table-view-options.tsx";
@@ -163,17 +164,11 @@ export function DataTableToolbar<T>({
     return facet.title ?? (column ? columnLabel(column) : facet.columnId);
   };
   const searchNode = search ? (
-    <div className="relative min-w-0 flex-[1_1_160px] max-w-[250px]">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
-        value={(state.globalFilter as string) ?? ""}
-        onChange={(event) => table.setGlobalFilter(event.target.value)}
-        placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
-        className="h-8 w-full pl-8"
-      />
-    </div>
+    <DataTableSearch
+      value={(state.globalFilter as string | undefined) ?? ""}
+      onSearch={(value) => table.setGlobalFilter(value)}
+      placeholder={searchPlaceholder}
+    />
   ) : null;
 
   const facetNodes = shown.map((facet) => {
