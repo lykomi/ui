@@ -16,7 +16,7 @@
  */
 import type { Table } from "@tanstack/react-table";
 import { Maximize2, Minimize2, Plus, SlidersHorizontal, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button, cn } from "@lykomi/web-primitives";
 import {
   DropdownMenu,
@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu.tsx";
 import { DataTableFacetedFilter } from "./data-table-faceted-filter.tsx";
-import { DataTableSearch } from "./data-table-search.tsx";
+import { DataTableSearch, type DataTableSearchHandle } from "./data-table-search.tsx";
 import { SelectionBarSingleLine } from "./data-table-selection-bar.tsx";
 import { useDataTableFrame } from "./data-table-frame.tsx";
 import { DataTableViewOptions } from "./data-table-view-options.tsx";
@@ -127,6 +127,7 @@ export function DataTableToolbar<T>({
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen);
   const frame = useDataTableFrame();
+  const searchBox = useRef<DataTableSearchHandle>(null);
   const focusButton =
     focus && frame ? (
       <Button
@@ -165,6 +166,7 @@ export function DataTableToolbar<T>({
   };
   const searchNode = search ? (
     <DataTableSearch
+      ref={searchBox}
       value={(state.globalFilter as string | undefined) ?? ""}
       onSearch={(value) => table.setGlobalFilter(value)}
       placeholder={searchPlaceholder}
@@ -236,7 +238,9 @@ export function DataTableToolbar<T>({
       size="sm"
       onClick={() => {
         table.resetColumnFilters();
-        table.setGlobalFilter("");
+        // Through the box, so it knows the empty search is its own request.
+        if (searchBox.current) searchBox.current.set("");
+        else table.setGlobalFilter("");
         setRevealed(new Set());
       }}
     >

@@ -1369,6 +1369,19 @@ describe("useDataTable + DataTable", () => {
       expect(box().value).toBe("");
     });
 
+    it("keeps the typed text when the box loses focus before the host catches up", () => {
+      act(() => box().focus());
+      type("abc");
+      act(() => box().blur());
+      commit(requested[0]!);
+      expect(box().value).toBe("abc");
+      act(() => box().focus());
+      type("d");
+      expect(requested.at(-1)?.globalFilter).toBe("abcd");
+      commit(requested.at(-1)!);
+      expect(box().value).toBe("abcd");
+    });
+
     it("clears on Reset when the host never showed the typed text at all", () => {
       commit({ columnFilters: [{ id: "status", value: ["open"] }] });
       act(() => box().focus());
