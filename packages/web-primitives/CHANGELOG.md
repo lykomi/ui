@@ -1,5 +1,7 @@
 # @iloveagents/foundry-web-primitives
 
+## 0.60.4
+
 ## 0.60.3
 
 ## 0.60.2
