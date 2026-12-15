@@ -305,7 +305,11 @@ export function DataTable<T>({
   // The page mirror owns stickiness in that case; keep the source header in
   // normal flow so it cannot drift over rows inside the horizontal scroller.
   const sourceSticky = sticky && !(pageScrolling && !pageFits);
-  const trailingSpace = spacer || availableWidth > tableWidth;
+  // The spacer only takes the room the columns leave. Once the width is
+  // measured and the columns fill it (a growing column, the legacy fill, or a
+  // table wider than its pane), there is no trailing column: the last real one
+  // ends at the table's edge, and its resize target must stay inside it.
+  const trailingSpace = availableWidth > 0 ? availableWidth > tableWidth + 0.5 : spacer;
   const fittingLeafWidth = (header: Header<T, unknown>): number =>
     header.subHeaders.length
       ? header.subHeaders.reduce((sum, child) => sum + fittingLeafWidth(child), 0)

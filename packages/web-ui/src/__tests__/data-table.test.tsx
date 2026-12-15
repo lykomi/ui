@@ -2033,3 +2033,48 @@ it("grows only rendered columns and resets user sizing back to responsive growth
     Object.defineProperty(window, "ResizeObserver", { writable: true, value: previousRO });
   }
 });
+
+it.each([
+  [718, false],
+  [900, true],
+])(
+  "keeps the trailing spacer only where the columns leave room (pane %spx)",
+  (paneWidth, spacerExpected) => {
+    const callbacks: Array<() => void> = [];
+    const previous = window.ResizeObserver;
+    Object.defineProperty(window, "ResizeObserver", {
+      writable: true,
+      value: class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    });
+    try {
+      mount({
+        columns: [
+          { accessorKey: "title", header: "Title", size: 240, maxSize: 400, meta: { grow: 1 } },
+          { accessorKey: "status", header: "Status", size: 240 },
+          { accessorKey: "priority", header: "Priority", size: 110 },
+        ],
+      });
+      const scroller = container!.querySelector("[data-list-scroller]")!;
+      Object.defineProperty(scroller, "clientWidth", { get: () => paneWidth });
+      act(() => callbacks.forEach((callback) => callback()));
+      const spacer = container!.querySelector('thead th[aria-hidden="true"]');
+      const terminal = container!.querySelector("[data-column-resize-terminal]");
+      expect(spacer !== null).toBe(spacerExpected);
+      // A filled pane ends at the last real column: its resize target stays
+      // inside the table instead of sticking out over the edge, which made
+      // the pane scroll sideways.
+      expect(terminal?.getAttribute("aria-label") ?? null).toBe(
+        spacerExpected ? null : "Resize Priority column",
+      );
+    } finally {
+      Object.defineProperty(window, "ResizeObserver", { writable: true, value: previous });
+    }
+  },
+);
