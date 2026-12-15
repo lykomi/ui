@@ -204,18 +204,24 @@ export function useDataTable<T>(options: UseDataTableOptions<T>): Table<T> {
     getFacetedRowModel: getFacetedRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
   };
-  if (grouped) {
-    tableOptions.getGroupedRowModel = getGroupedRowModel();
-    tableOptions.getExpandedRowModel = getExpandedRowModel();
-  } else if (pageSize) {
-    tableOptions.getPaginationRowModel = getPaginationRowModel();
-  }
+  // A mode can change after the first render (a list that turns out large
+  // drops its pages; a grouping is switched off). TanStack merges new options
+  // over the old ones and caches a row model once built, so leaving a key out
+  // does not switch it off: state every mode explicitly, and turn a cached
+  // model off through its `manual*` flag.
+  const paginated = !grouped && Boolean(pageSize);
+  tableOptions.getGroupedRowModel = grouped ? getGroupedRowModel() : undefined;
+  tableOptions.getExpandedRowModel = grouped ? getExpandedRowModel() : undefined;
+  tableOptions.getPaginationRowModel = paginated ? getPaginationRowModel() : undefined;
+  tableOptions.manualGrouping = !grouped;
+  tableOptions.manualExpanding = !grouped;
+  tableOptions.manualPagination = !paginated;
   const table = useReactTable(tableOptions);
   tableRef.current = table;
 
   // A shrinking data set (or a tighter filter) can strand a later page.
   useEffect(() => {
-    if (grouped || !pageSize) return;
+    if (!paginated) return;
     const index = table.getState().pagination.pageIndex;
     const count = table.getPageCount();
     if (index > 0 && index >= count) table.setPageIndex(Math.max(0, count - 1));
