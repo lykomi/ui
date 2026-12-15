@@ -1368,6 +1368,24 @@ describe("useDataTable + DataTable", () => {
       expect(table.getState().globalFilter).toBe("");
       expect(box().value).toBe("");
     });
+
+    it("clears on Reset when the host never showed the typed text at all", () => {
+      commit({ columnFilters: [{ id: "status", value: ["open"] }] });
+      act(() => box().focus());
+      type("a");
+      const reset = Array.from(container!.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "Reset",
+      )!;
+      act(() => {
+        box().blur();
+        reset.click();
+      });
+      // "a" and the Reset reach the host together: its search text is "" before
+      // and after, and only the facet changes.
+      commit(requested.at(-1)!);
+      expect(table.getState().columnFilters).toEqual([]);
+      expect(box().value).toBe("");
+    });
   });
 
   it("switches pages and groups off when the mode changes after the first render", () => {
