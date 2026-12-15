@@ -1269,6 +1269,40 @@ describe("useDataTable + DataTable", () => {
     expect(renderedIds()).toEqual(["t1"]);
   });
 
+  it("switches pages and groups off when the mode changes after the first render", () => {
+    // TanStack merges options over the previous ones and caches a row model
+    // once built: a table that rendered paged once kept paging after
+    // `pageSize: false` (a list that turned out large and loads on scroll).
+    let table!: Table<Task>;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const render = (props: Partial<UseDataTableOptions<Task>>) =>
+      act(() => {
+        root!.render(<Harness {...props} onTable={(t) => (table = t)} />);
+      });
+    const groupRows = () => container!.querySelectorAll("tbody tr[data-group-row]").length;
+
+    render({ pageSize: 1 });
+    expect(renderedIds()).toEqual(["t1"]);
+
+    render({ pageSize: false });
+    expect(renderedIds()).toEqual(["t1", "t2", "t3", "t4"]);
+    expect(table.options.getPaginationRowModel).toBeUndefined();
+
+    render({ pageSize: 1 });
+    expect(renderedIds()).toEqual(["t1"]);
+
+    render({ pageSize: 1, groupBy: "priority" });
+    expect(groupRows()).toBe(3);
+    expect(renderedIds().sort()).toEqual(["t1", "t2", "t3", "t4"]);
+
+    render({ pageSize: false, groupBy: null });
+    expect(groupRows()).toBe(0);
+    expect(renderedIds()).toEqual(["t1", "t2", "t3", "t4"]);
+    expect(table.getRowModel().rows.every((row) => !row.getIsGrouped())).toBe(true);
+  });
+
   it("keeps pageSize when initialState carries a partial pagination and clamps a stranded page", () => {
     const h = mount({ pageSize: 1, initialState: { pagination: { pageIndex: 3 } as never } });
     expect(h.table.getState().pagination).toEqual({ pageIndex: 3, pageSize: 1 });
