@@ -1347,6 +1347,27 @@ describe("useDataTable + DataTable", () => {
       expect(box().value).toBe("");
       expect(table.getState().globalFilter).toBe("");
     });
+
+    it("hears Reset after the host skipped a request it never had to show", () => {
+      act(() => box().focus());
+      type("a");
+      setValue("");
+      // The host folds "a" and "" into no change at all: it never renders
+      // either, so "" stays among the requests the box is waiting on.
+      type("a");
+      commit(requested.at(-1)!);
+      expect(box().value).toBe("a");
+      const reset = Array.from(container!.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "Reset",
+      )!;
+      act(() => {
+        box().blur();
+        reset.click();
+      });
+      commit(requested.at(-1)!);
+      expect(table.getState().globalFilter).toBe("");
+      expect(box().value).toBe("");
+    });
   });
 
   it("switches pages and groups off when the mode changes after the first render", () => {

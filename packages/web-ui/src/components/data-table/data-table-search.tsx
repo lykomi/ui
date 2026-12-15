@@ -16,6 +16,14 @@
  * the table's in-between state, which already holds the newest keystroke. The
  * check runs after commit, never during render, so a render React throws away
  * cannot consume an echo.
+ *
+ * The list can hold requests the host never shows back: typing `a` and
+ * deleting it may reach the host as no change at all. A stale entry would make
+ * a later outside change to the same text look like an echo, so the list only
+ * lives while the user is typing and is dropped on blur (clicking Reset blurs
+ * the box first). Past that point the box simply follows the host: a request
+ * still in flight may show for a render, but the box ends on whatever the host
+ * settles on.
  */
 import { Search } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -53,6 +61,9 @@ export function DataTableSearch({ value, onSearch, placeholder }: DataTableSearc
           setDraft(next);
           pending.current.push(next);
           onSearch(next);
+        }}
+        onBlur={() => {
+          pending.current = [];
         }}
         placeholder={placeholder}
         aria-label={placeholder}
