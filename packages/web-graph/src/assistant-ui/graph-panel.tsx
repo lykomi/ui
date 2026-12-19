@@ -64,14 +64,16 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
    * by, or the same node ends up with two names and the agent discusses one
    * the user cannot see.
    */
-  const captionKeyFor = useCallback(
+  const legendFor = useCallback(
     (node: GraphNode) => {
       const legend = payload?.legend;
       const label = primaryLabel(node);
-      return legend && hasOwn(legend, label) ? legend[label]?.captionKey : undefined;
+      return legend && hasOwn(legend, label) ? legend[label] : undefined;
     },
     [payload],
   );
+
+  const captionKeyFor = useCallback((node: GraphNode) => legendFor(node)?.captionKey, [legendFor]);
 
   /**
    * Expand through the conversation, not behind it — the default.
@@ -85,10 +87,10 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
   const askAgentToExpand = useCallback(
     (node: GraphNode) => {
       submitComposerText(
-        `Expand "${resolveCaption(node, captionKeyFor(node))}" (${primaryLabel(node)}) in the graph — node id ${node.id}.`,
+        `Expand "${resolveCaption(node, captionKeyFor(node))}" (${legendFor(node)?.name || primaryLabel(node)}) in the graph — node id ${node.id}.`,
       );
     },
-    [captionKeyFor],
+    [captionKeyFor, legendFor],
   );
 
   const [expandNotice, setExpandNotice] = useState<string | null>(null);
@@ -141,6 +143,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
       view.selection,
       `graph:${content.title}`,
       view.selection ? captionKeyFor(view.selection) : undefined,
+      view.selection ? legendFor(view.selection)?.name : undefined,
     );
     return () => {
       if (graphWorkspaceStore.getState().handle === handle) {
@@ -250,11 +253,16 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
             node,
             `graph:${content.title}`,
             node ? captionKeyFor(node) : undefined,
+            node ? legendFor(node)?.name : undefined,
           );
         }}
         inspectorActions={(node) => (
           <>
-            <GraphContextPinButton node={node} captionKey={captionKeyFor(node)} />
+            <GraphContextPinButton
+              node={node}
+              typeName={legendFor(node)?.name}
+              captionKey={captionKeyFor(node)}
+            />
             {graphExpander() && (
               // Expand loads directly; the agent's view of it is one click away.
               <button

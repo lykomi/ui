@@ -21,7 +21,12 @@ import {
  */
 export const GRAPH_SELECTION_CONTEXT_KEY = "graph.selection";
 
-function contextItemFor(node: GraphNode, sourcePage: string, captionKey?: string) {
+function contextItemFor(
+  node: GraphNode,
+  sourcePage: string,
+  captionKey?: string,
+  typeName?: string,
+) {
   // Captioned with the payload\'s own `legend.captionKey`, like the canvas,
   // the expansion prompt and the client tools. Without it the chip the user
   // reads — and the `preview` the agent reads — can name the selected node
@@ -30,7 +35,7 @@ function contextItemFor(node: GraphNode, sourcePage: string, captionKey?: string
   return {
     key: GRAPH_SELECTION_CONTEXT_KEY,
     type: "ref" as const,
-    label: `${primaryLabel(node)} · ${caption}`,
+    label: `${typeName || primaryLabel(node)} · ${caption}`,
     payload: {
       kind: "ref" as const,
       refType: "graph-node",
@@ -71,6 +76,7 @@ export function syncGraphSelectionContext(
   node: GraphNode | null,
   sourcePage: string,
   captionKey?: string,
+  typeName?: string,
 ): void {
   const { setContextItem, contextItems } = useAppStore.getState();
   if (!node) {
@@ -86,7 +92,10 @@ export function syncGraphSelectionContext(
     setContextItem(GRAPH_SELECTION_CONTEXT_KEY, null);
     return;
   }
-  setContextItem(GRAPH_SELECTION_CONTEXT_KEY, contextItemFor(node, sourcePage, captionKey));
+  setContextItem(
+    GRAPH_SELECTION_CONTEXT_KEY,
+    contextItemFor(node, sourcePage, captionKey, typeName),
+  );
 }
 
 /** A user\'s pin of this exact node: promoted, so it carries no key. */
@@ -112,7 +121,9 @@ function isPinnedGraphNode(item: { key?: string; payload: unknown }, nodeId: str
 export function GraphContextPinButton({
   node,
   captionKey,
+  typeName,
 }: {
+  typeName?: string;
   node: GraphNode;
   /**
    * The payload's caption key for this node's label — the same one the canvas
@@ -138,11 +149,11 @@ export function GraphContextPinButton({
       // until they select something else. Unpinning means "stop keeping this
       // one", not "forget what I have selected", so the tracking item comes
       // back.
-      syncGraphSelectionContext(node, pinned.sourcePage ?? "", captionKey);
+      syncGraphSelectionContext(node, pinned.sourcePage ?? "", captionKey, typeName);
       return;
     }
     if (tracked) promoteContextItem(tracked.id);
-  }, [node, captionKey, pinned, tracked, promoteContextItem, removeContextItem]);
+  }, [node, captionKey, typeName, pinned, tracked, promoteContextItem, removeContextItem]);
 
   return (
     <button
