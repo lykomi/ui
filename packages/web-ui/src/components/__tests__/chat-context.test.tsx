@@ -124,3 +124,38 @@ it("uses canonical page identity instead of adding URL query parameters", () => 
   click("Keep this page in context");
   expect(useAppStore.getState().contextItems[0].payload).toMatchObject({ path: "/tasks" });
 });
+
+it("shows the live graph selection above the composer even with a window title", () => {
+  const select = (label: string) =>
+    useAppStore.getState().setContextItem("graph.selection", {
+      type: "ref",
+      label,
+      persistence: "ephemeral",
+      sourcePage: "graph:Start",
+      payload: { kind: "ref", refType: "graph-node", refId: label, preview: label },
+    });
+  useAppStore.getState().setContextItem("window", {
+    type: "ref",
+    label: "Graph — Start",
+    persistence: "ephemeral",
+    sourcePage: "/tasks",
+    payload: {
+      kind: "ref",
+      refType: "window",
+      refId: "graph",
+      meta: { visible: true, windowState: "active" },
+    },
+  });
+  select("Issue · First");
+  render();
+  const bar = container.querySelector("[data-chat-context]")!;
+  expect(bar.textContent).toContain("Issue · First");
+  expect(bar.textContent).toContain("+1");
+  act(() => {
+    select("Issue · Second");
+  });
+  expect(bar.textContent).toContain("Issue · Second");
+  expect(bar.textContent).not.toContain("First");
+  act(() => useAppStore.getState().setContextItem("graph.selection", null));
+  expect(bar.textContent).not.toContain("Second");
+});

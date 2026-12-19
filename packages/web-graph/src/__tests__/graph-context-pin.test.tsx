@@ -95,3 +95,14 @@ it("tracks a relationship with direction and properties, then clears it on desel
   syncGraphEdgeContext(null, "graph:Contract");
   expect(items().find((item) => item.key === "graph.edge-selection")).toBeUndefined();
 });
+
+it("keeps the legend name through pin and unpin", () => {
+  syncGraphSelectionContext(node, "graph:Films", "originalTitle", "Movie");
+  act(() =>
+    root.render(<GraphContextPinButton node={node} captionKey="originalTitle" typeName="Movie" />),
+  );
+  expect(tracked()?.label).toBe("Movie · Le Film");
+  click();
+  click();
+  expect(tracked()?.label).toBe("Movie · Le Film");
+});

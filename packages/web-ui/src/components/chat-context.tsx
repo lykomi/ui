@@ -21,8 +21,18 @@ export function ChatContext({ centered = false }: { centered?: boolean }) {
   const [context, setContext] = useState(readContext);
   const items = useAppStore((s) => s.contextItems);
   const { isPinned, toggle } = usePagePin();
-  const selection = items.find((item) => item.key && item.persistence === "ephemeral");
-  const detail = context.detail || selection?.label || "";
+  // A tracked graph reference changes independently of the active window.
+  // Pinned references have no key and must not mask a later selection.
+  const graphSelection = items.find(
+    (item) =>
+      item.key &&
+      item.persistence === "ephemeral" &&
+      item.payload.kind === "ref" &&
+      (item.payload.refType === "graph-node" || item.payload.refType === "graph-relationship"),
+  );
+  const selection =
+    graphSelection ?? items.find((item) => item.key && item.persistence === "ephemeral");
+  const detail = graphSelection?.label || context.detail || selection?.label || "";
   const additionalCount = items.length - (selection && detail === selection.label ? 1 : 0);
   useEffect(() => {
     let frame = 0;
@@ -98,6 +108,7 @@ export function ChatContext({ centered = false }: { centered?: boolean }) {
         <button
           type="button"
           data-chat-context
+          title={graphSelection?.label}
           data-chat-context-default={
             context.label === DEFAULT_CHAT_CONTEXT_LABEL &&
             !detail &&
@@ -113,13 +124,23 @@ export function ChatContext({ centered = false }: { centered?: boolean }) {
           className={`mb-2 flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary [@media(pointer:coarse)]:min-h-11 ${centered ? "mx-auto w-fit max-w-full" : "w-full"}`}
         >
           <Icon className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate" aria-live="polite">
-            With <span className="font-medium text-foreground">{context.label}</span>
+          <span
+            className={
+              graphSelection ? "flex min-w-0 flex-1 flex-col text-[0px]" : "min-w-0 flex-1 truncate"
+            }
+            aria-live="polite"
+          >
+            With{" "}
+            <span
+              className={graphSelection ? "truncate text-[11px]" : "font-medium text-foreground"}
+            >
+              {context.label}
+            </span>
             {detail && (
               <>
                 {" "}
                 <span aria-hidden>›</span>{" "}
-                <span className="font-medium text-foreground">{detail}</span>
+                <span className="truncate text-xs font-medium text-foreground">{detail}</span>
               </>
             )}
           </span>
