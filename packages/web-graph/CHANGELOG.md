@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.5.0
+
+### Minor Changes
+
+- 487a716: Trace paths between visible nodes, prioritizing direct knowledge links over structural shortcuts. Inspect each step with its relationship direction and change the starting point. Correct the singular match count in expansion previews.
+
 ## 0.4.2
 
 ### Patch Changes
