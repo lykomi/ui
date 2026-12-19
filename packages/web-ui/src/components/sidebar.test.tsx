@@ -14,10 +14,8 @@ vi.mock("../lib/use-new-conversation.ts", () => ({
 }));
 
 /**
- * The desktop sidebar. ``Sidebar`` mounts the mobile drawer AND the desktop
- * rail, each with its own expand/collapse state, so every structural query
- * below has to say which surface it means — an unscoped query would silently
- * read the off-canvas mobile copy (it renders first).
+ * Once opened, the mobile drawer retains its own tree. Scope desktop
+ * assertions to the rail regardless of whether the drawer has been used.
  */
 function desktopSidebar(container: HTMLElement) {
   const aside = container.querySelector<HTMLElement>('[data-sidebar-surface="desktop"]');
@@ -716,6 +714,8 @@ describe("Sidebar active state", () => {
         nested ? [{ to: "/spaces", label: "Space", icon: FolderOpen, children: [list] }] : [list],
       );
       expect(disclosure.mock.calls.some(([open]) => open === true)).toBe(false);
+      await act(async () => useSidebarStore.getState().toggleMobile());
+      expect(useSidebarStore.getState().isMobileOpen).toBe(true);
       for (const surface of container.querySelectorAll("[data-sidebar-surface]")) {
         const selected = surface.querySelector('[data-active-nav-row="true"]');
         expect(selected?.textContent).toBe("Tasks");
@@ -738,15 +738,21 @@ describe("Sidebar active state", () => {
   it("closes the mobile drawer on navigation, including repeat selection of the current address", async () => {
     window.innerWidth = 390;
     await renderWithItems([{ to: "/spaces/demo/document", label: "Document", icon: FolderOpen }]);
-    const documentLink = container.querySelector<HTMLAnchorElement>(
-      '[data-sidebar-surface="mobile"] a[href="/spaces/demo/document"]',
-    );
-    expect(documentLink).toBeTruthy();
+    const drawer = container.querySelector<HTMLElement>('[data-sidebar-surface="mobile"]')!;
+    expect(drawer.hasAttribute("inert")).toBe(true);
+    expect(drawer.childElementCount).toBe(0);
+    let firstLink: HTMLAnchorElement | null = null;
     for (let i = 0; i < 2; i++) {
       await act(async () => useSidebarStore.getState().toggleMobile());
-      expect(useSidebarStore.getState().isMobileOpen).toBe(true);
-      await act(async () => documentLink!.click());
+      expect(drawer.hasAttribute("inert")).toBe(false);
+      const link = drawer.querySelector<HTMLAnchorElement>('a[href="/spaces/demo/document"]')!;
+      expect(link).toBeTruthy();
+      if (firstLink) expect(link).toBe(firstLink);
+      firstLink = link;
+      await act(async () => link.click());
       expect(useSidebarStore.getState().isMobileOpen).toBe(false);
+      expect(drawer.hasAttribute("inert")).toBe(true);
+      expect(drawer.getAttribute("aria-hidden")).toBe("true");
     }
   });
 
@@ -1421,11 +1427,7 @@ describe("Sidebar active state", () => {
       );
     });
 
-    // Sidebar renders twice (mobile drawer + desktop rail) but only the
-    // desktop rail uses ``collapsed={true}`` — the mobile drawer always
-    // renders ``collapsed={false}``, so it doesn't emit collapsed-rail
-    // group wrappers. Grouping the matched divs by owning <aside> handles
-    // the (unlikely) case where multiple instances do contribute.
+    // Only the desktop rail uses collapsed group wrappers.
     // Filter out the outer rail container itself (which has these classes
     // but additionally carries ``py-3``).
     const wrappersByAside = new Map<Element, HTMLDivElement[]>();
