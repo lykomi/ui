@@ -2,13 +2,14 @@ import { GraphDropdown, directions } from "./graph-dropdown.tsx";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, LoaderCircle, X } from "lucide-react";
 import { expansionSlice, type ExpansionSource, type ExpansionFilter } from "./exploration.ts";
-import { resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
+import { primaryLabel, resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
 
 export function GraphExpand({
   node,
   base,
   source,
   initial,
+  captionKeys,
   onClose,
   onAdded,
 }: {
@@ -16,6 +17,7 @@ export function GraphExpand({
   base: GraphPayload;
   source: ExpansionSource;
   initial: ExpansionFilter;
+  captionKeys?: Record<string, string>;
   onClose: () => void;
   onAdded: () => void;
 }) {
@@ -50,6 +52,9 @@ export function GraphExpand({
       current = false;
     };
   }, [node, base, load, filter, retry]);
+  const legend = { ...base.legend, ...result?.legend };
+  const keys = new Map(Object.entries(legend).map(([label, hint]) => [label, hint.captionKey]));
+  for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
   const available = result && expansionSlice(result, base, node.id, filter);
   const byId = new Map(available?.nodes.map((n) => [n.id, n]));
   const groups = new Map<string, string[]>();
@@ -177,7 +182,9 @@ export function GraphExpand({
                               className="size-3 shrink-0"
                             />
                             <span className="truncate">
-                              {other ? resolveCaption(other) : e.caption || "Related"}
+                              {other
+                                ? resolveCaption(other, keys.get(primaryLabel(other)))
+                                : e.caption || "Related"}
                             </span>
                           </label>
                         );

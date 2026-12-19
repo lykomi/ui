@@ -224,3 +224,38 @@ it("reports a selected relationship hidden by a label filter", () => {
   expect(handle.current!.getViewState().selectedEdge?.id).toBe("e1");
   expect(graphViewSummary(handle.current!.getViewState(), payload).selectedEdgeHidden).toBe(true);
 });
+
+it("restores engine positions and refreshes the starting selection on merge", () => {
+  const data = {
+    ...payload,
+    meta: { expanded: "n1" },
+    nodes: [...payload.nodes, { id: "n3", caption: "Archive" }],
+    edges: [...payload.edges, { id: "e2", source: "n3", target: "n1", type: "HAS_CHILD" }],
+  };
+  const render = (graph: GraphPayload) =>
+    act(() =>
+      root.render(<GraphView key="neighbourhood" data={graph} handleRef={handle} forceTable />),
+    );
+  render(data);
+  const button = (label: string) =>
+    act(() =>
+      [...container.querySelectorAll("button")]
+        .find((b) => b.textContent?.startsWith(label))!
+        .click(),
+    );
+  const person = () => handle.current!.getViewState().nodes.find((n) => n.id === "n2");
+  const frozen = person()!;
+  Object.assign(frozen, { x: 41, y: 10, fx: 41, fy: 10 });
+  button("Structure");
+  expect(person()).toBeUndefined();
+  button("Connections");
+  expect(person()).toBe(frozen);
+  expect(person()).toMatchObject({ fx: 41, fy: 10 });
+  button("◎ Start");
+  render({
+    ...data,
+    nodes: data.nodes.map((n) => (n.id === "n1" ? { ...n, caption: "Updated film" } : n)),
+  });
+  expect(handle.current!.getViewState().selection?.caption).toBe("Updated film");
+  expect(container.querySelector("h2")?.textContent).toBe("Updated film");
+});

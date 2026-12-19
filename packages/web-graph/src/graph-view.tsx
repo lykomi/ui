@@ -260,10 +260,13 @@ export function GraphView({
   const theme = useGraphTheme(container);
   const reducedMotion = usePrefersReducedMotion();
 
+  // Reconcile once against the full payload. Exploration only changes which
+  // engine objects are drawn, so returning to a view restores its pins.
+  const fullModel = useGraphModel(data, limits);
   // An expansion replaces meta.expanded. Keep the entry point of this view.
   const [start] = useState(() => (variant === "full" ? data.meta?.expanded : undefined));
   const entryId =
-    typeof start === "string" && data.nodes.some((n) => n.id === start) ? start : undefined;
+    typeof start === "string" && fullModel.nodes.some((n) => n.id === start) ? start : undefined;
   const [perspective, setPerspective] = useState<Perspective>(() =>
     entryId && data.edges.some(isStructure) && data.edges.some((e) => !isStructure(e))
       ? "connections"
@@ -272,7 +275,7 @@ export function GraphView({
   const [direction, setDirection] = useState<Direction>("both");
   const [history, setHistory] = useState<{ ids: string[]; index: number }>({ ids: [], index: -1 });
   const [preview, setPreview] = useState<string>();
-  const focus = data.nodes.find((n) => n.id === history.ids[history.index]);
+  const focus = fullModel.nodes.find((n) => n.id === history.ids[history.index]);
   const focusId = focus?.id;
   const totals = useMemo(() => {
     const edges = focusId
@@ -303,8 +306,17 @@ export function GraphView({
       ),
     [data, entryId, focusId, perspective, direction, relation, types],
   );
-  const model = useGraphModel(filtered, limits);
-  const entry = data.nodes.find((n) => n.id === entryId);
+  const model = useMemo(() => {
+    if (filtered === data) return fullModel;
+    const ids = new Set(filtered.nodes.map((node) => node.id));
+    const edges = new Set(filtered.edges.map((edge) => edge.id));
+    return {
+      ...fullModel,
+      nodes: fullModel.nodes.filter((n) => ids.has(n.id)),
+      links: fullModel.links.filter((link) => edges.has(link.id)),
+    };
+  }, [filtered, data, fullModel]);
+  const entry = fullModel.nodes.find((n) => n.id === entryId);
   const highlights = useMemo(
     () =>
       new Set(
@@ -373,7 +385,7 @@ export function GraphView({
   }
   const requestExpand = expansionSource || onExpandNode ? expand : undefined;
   function travel(index: number) {
-    const node = data.nodes.find((n) => n.id === history.ids[index]);
+    const node = fullModel.nodes.find((n) => n.id === history.ids[index]);
     return node ? () => navigateFocus(node, index) : undefined;
   }
 
@@ -863,6 +875,7 @@ export function GraphView({
                       key={selection.node.id}
                       node={selection.node}
                       base={data}
+                      captionKeys={styling?.captionKeys}
                       initial={{
                         direction: selection.node.id === (focusId ?? entryId) ? direction : "both",
                         perspective: perspective === "all" ? "connections" : perspective,

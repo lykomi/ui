@@ -152,7 +152,11 @@ it("previews new links without applying them and navigates the focus history", a
   const add = vi.fn();
   const load = vi.fn(async () => ({
     ...payload,
-    nodes: [...payload.nodes, { id: "n3", caption: "Other film" }],
+    legend: { Film: { captionKey: "display" } },
+    nodes: [
+      ...payload.nodes,
+      { id: "n3", labels: ["Film"], properties: { name: "internal", display: "Other film" } },
+    ],
     edges: [...payload.edges, { id: "new", source: "n1", target: "n3", type: "INSPIRED" }],
   }));
   act(() => root.render(<GraphView forceTable data={payload} expansionSource={{ load, add }} />));
