@@ -38,6 +38,7 @@ export interface GraphCanvasHandle {
   /** Frame the whole graph. Padding is not a parameter: the fit has to
    *  account for the details drawer, which only the canvas knows about. */
   zoomToFit: (durationMs?: number) => void;
+  fitPath: (ids: ReadonlySet<string>) => void;
   /** Bring a node to the centre of the VISIBLE area — see `insetRight`. */
   centerOn: (nodeId: string, durationMs?: number) => void;
   /**
@@ -54,6 +55,7 @@ export interface GraphCanvasHandle {
 export interface GraphCanvasProps {
   entryId?: string;
   highlights: ReadonlySet<string>;
+  pathEdges?: ReadonlySet<string>;
   model: GraphModel;
   styleMap: GraphStyleMap;
   theme: GraphTheme;
@@ -273,6 +275,7 @@ function cohesionForce() {
 export function GraphCanvas({
   entryId,
   highlights,
+  pathEdges,
   model,
   styleMap,
   theme,
@@ -305,13 +308,15 @@ export function GraphCanvas({
    * brought the selected node clear. The drawer consumes width only.
    * Centre the graph in the remaining rectangle.
    */
-  const fit = useCallback((durationMs = 0) => {
+  const fit = useCallback((durationMs = 0, ids?: ReadonlySet<string>) => {
     const engine = engineRef.current;
     if (!engine) return;
     const inset = insetRightRef.current;
     // Framed here rather than by `zoomToFit`, which has no upper bound: the
     // fit is capped (`FIT_MAX_ZOOM`) while the zoom by hand is not.
-    const box = engine.getGraphBbox((node) => !hiddenLabelsRef.current.has(primaryLabel(node)));
+    const box = engine.getGraphBbox(
+      (node) => (!ids || ids.has(node.id)) && !hiddenLabelsRef.current.has(primaryLabel(node)),
+    );
     const { width: w, height: h } = sizeRef.current;
     if (!box || w <= 0 || h <= 0) return;
     const available = Math.max(1, w - inset);
@@ -373,6 +378,10 @@ export function GraphCanvas({
     handleRef,
     () => ({
       zoomToFit: (durationMs = 400) => fit(reducedMotion ? 0 : durationMs),
+      fitPath: (ids) => {
+        autoFitCancelledRef.current = true;
+        fit(reducedMotion ? 0 : 400, ids);
+      },
       centerOn: (nodeId, durationMs = 400) => {
         const node = model.nodes.find((candidate) => candidate.id === nodeId);
         if (!node || typeof node.x !== "number" || typeof node.y !== "number") return;
@@ -683,6 +692,7 @@ export function GraphCanvas({
             !isSelected &&
             !isHovered &&
             graphNode.id !== entryId &&
+            !(pathEdges && highlights.has(graphNode.id)) &&
             (searching ? !isMatch : highlights.size > 0 && !highlights.has(graphNode.id)),
           pinned: pinnedIds.has(graphNode.id),
           // Placement decides, and it already knows about selection, hover
@@ -698,6 +708,7 @@ export function GraphCanvas({
     [
       entryId,
       highlights,
+      pathEdges,
       styleMap,
       selection.node?.id,
       hoveredId,
@@ -716,10 +727,16 @@ export function GraphCanvas({
     [styleMap],
   );
 
+  const linkColor = (link: Pick<EngineLink, "id" | "emphasis">) => {
+    if (pathEdges) return pathEdges.has(link.id) ? theme.ring : theme.border;
+    return link.emphasis === "strong" ? theme.ring : theme.mutedForeground;
+  };
+
   const linkCanvasObject = useCallback(
     (link: PositionedLink, ctx: CanvasRenderingContext2D, globalScale: number) => {
       // Only worth drawing while the graph is sparse enough to read.
-      if (model.links.length > 300) return;
+      if (pathEdges && !pathEdges.has((link as EngineLink).id)) return;
+      if (model.links.length > 300 && !pathEdges) return;
       if (!captioned.has(`${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`)) return;
       paintEdgeLabel(
         link,
@@ -730,7 +747,7 @@ export function GraphCanvas({
         (link as EngineLink).emphasis,
       );
     },
-    [model.links.length, theme, captioned],
+    [model.links.length, theme, captioned, pathEdges],
   );
 
   /**
@@ -803,14 +820,16 @@ export function GraphCanvas({
       // accent, thicker and with a larger arrow; structure (`muted`) recedes.
       // border is too faint to follow across a canvas; mutedForeground reads
       // as a line without competing with the nodes.
-      linkColor={(link) => (link.emphasis === "strong" ? theme.ring : theme.mutedForeground)}
+      linkColor={linkColor}
       linkLineDash={(link) => (isStructure(link as unknown as GraphEdge) ? [4, 4] : null)}
-      linkWidth={(link) => EDGE_WIDTH[link.emphasis ?? "normal"]}
-      linkDirectionalArrowLength={(link) => EDGE_ARROW[link.emphasis ?? "normal"]}
-      linkDirectionalArrowRelPos={1}
-      linkDirectionalArrowColor={(link) =>
-        link.emphasis === "strong" ? theme.ring : theme.mutedForeground
+      linkWidth={(link) =>
+        pathEdges ? (pathEdges.has(link.id) ? 2.5 : 0.6) : EDGE_WIDTH[link.emphasis ?? "normal"]
       }
+      linkDirectionalArrowLength={(link) =>
+        pathEdges ? (pathEdges.has(link.id) ? 6 : 0) : EDGE_ARROW[link.emphasis ?? "normal"]
+      }
+      linkDirectionalArrowRelPos={1}
+      linkDirectionalArrowColor={linkColor}
       d3VelocityDecay={0.32}
       // Every way a label can move — the layout settling, a pan, a zoom, or the
       // user dragging one node — shows up as a rendered frame, and nothing else

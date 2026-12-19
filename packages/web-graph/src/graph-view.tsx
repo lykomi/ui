@@ -1,3 +1,6 @@
+import { Route } from "lucide-react";
+import { GraphPathBar } from "./graph-path-bar.tsx";
+import { tracePath } from "./graph-path.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { GraphPerspectives } from "./graph-perspectives.tsx";
 import { GraphExpand } from "./graph-expand.tsx";
@@ -346,7 +349,22 @@ export function GraphView({
     return out;
   }, [model.nodes]);
 
-  const { selection, selectNode } = state;
+  const { selection, selectNode: inspect } = state;
+  const [trace, setTrace] = useState<{ from?: string; to?: string }>();
+  const selectNode = useCallback(
+    (node: GraphNode | null) => {
+      inspect(node);
+      if (node)
+        setTrace((prev) =>
+          !prev
+            ? prev
+            : prev.from === undefined
+              ? { from: node.id }
+              : { from: prev.from, to: node.id === prev.from ? undefined : node.id },
+        );
+    },
+    [inspect],
+  );
   useEffect(() => {
     if (preview && selection.node?.id !== preview) setPreview(undefined);
   }, [selection.node?.id, preview]);
@@ -380,7 +398,7 @@ export function GraphView({
   }
   function expand(node: GraphNode) {
     if (expansionSource && variant === "full") {
-      selectNode(node);
+      if (selection.node?.id !== node.id) selectNode(node);
       setPreview(node.id);
     } else onExpandNode?.(node);
   }
@@ -409,6 +427,16 @@ export function GraphView({
     });
     return { ...model, nodes, links };
   }, [model, state.hiddenLabels]);
+  const pathStart = trace && visibleModel.nodes.find((n) => n.id === trace.from);
+  const pathEnd = trace && visibleModel.nodes.find((n) => n.id === trace.to);
+  useEffect(() => {
+    if (trace?.from !== undefined && !pathStart) setTrace({});
+    else if (trace?.to !== undefined && !pathEnd) setTrace({ from: trace.from });
+  }, [trace, pathStart, pathEnd]);
+  const path = useMemo(
+    () => (pathStart && pathEnd ? tracePath(visibleModel, pathStart.id, pathEnd.id) : undefined),
+    [visibleModel, pathStart, pathEnd],
+  );
 
   /**
    * Report changes, and ONLY changes.
@@ -715,6 +743,22 @@ export function GraphView({
                 ◎ Start · {captionOf(entry)}
               </button>
             )}
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 font-medium hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              aria-pressed={!!trace}
+              title="Trace a path through visible connections in either direction"
+              onClick={() => {
+                if (trace) return setTrace(undefined);
+                const selected = selectionDrawn ? selection.node?.id : undefined;
+                const origin = [focusId, entryId, selected].find((id) =>
+                  visibleModel.nodes.some((n) => n.id === id),
+                );
+                setTrace({ from: origin, to: selected !== origin ? selected : undefined });
+              }}
+            >
+              <Route className="size-3.5" /> Trace path
+            </button>
             {types.size > 1 && (
               <GraphDropdown
                 label="Filter relationships"
@@ -767,6 +811,24 @@ export function GraphView({
             )}
           </div>
         )}
+      {trace && variant === "full" && (
+        <GraphPathBar
+          path={path}
+          start={pathStart}
+          end={pathEnd}
+          captionOf={captionOf}
+          color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+          inspect={(node) => {
+            inspect(node);
+            afterDrawer(() => canvasRef.current?.centerOn(node.id));
+          }}
+          selected={selectionDrawn ? (selection.node ?? undefined) : undefined}
+          restart={() => setTrace({ from: selection.node?.id })}
+          swap={() => setTrace({ from: trace.to, to: trace.from })}
+          fit={useTable || !path ? undefined : () => canvasRef.current?.fitPath(path.nodes)}
+          close={() => setTrace(undefined)}
+        />
+      )}
       {data.edges.length > 0 && filtered.edges.length === 0 && (
         <div role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
           No loaded links match this view.
@@ -805,7 +867,8 @@ export function GraphView({
             <GraphEmptyState />
           ) : useTable ? (
             <GraphTable
-              highlights={highlights}
+              highlights={path?.nodes ?? highlights}
+              pathEdges={path?.edges}
               model={visibleModel}
               styleMap={styleMap}
               onSelectNode={selectNode}
@@ -839,11 +902,12 @@ export function GraphView({
                 {size.width > 0 && size.height > 0 && (
                   <GraphCanvas
                     entryId={entry?.id}
-                    highlights={highlights}
+                    highlights={path?.nodes ?? highlights}
+                    pathEdges={path?.edges}
                     model={model}
                     styleMap={styleMap}
                     theme={theme}
-                    state={state}
+                    state={{ ...state, selectNode }}
                     width={size.width}
                     height={size.height}
                     onExpandNode={requestExpand}

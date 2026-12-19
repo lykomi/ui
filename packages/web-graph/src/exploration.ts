@@ -12,7 +12,7 @@ export interface ExpansionSource {
   add: (payload: GraphPayload) => void;
 }
 
-export const isStructure = (edge: GraphEdge) =>
+export const isStructure = (edge: Pick<GraphEdge, "type" | "emphasis">) =>
   edge.emphasis === "muted" || edge.type === "HAS_CHILD";
 
 export function matchesEdge(edge: GraphEdge, anchor: string | undefined, filter: ExpansionFilter) {

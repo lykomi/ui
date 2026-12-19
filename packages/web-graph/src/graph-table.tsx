@@ -6,6 +6,7 @@ import { describeEdge, type GraphStyleMap } from "./use-graph-styling.ts";
 
 export interface GraphTableProps {
   highlights?: ReadonlySet<string>;
+  pathEdges?: ReadonlySet<string>;
   model: GraphModel;
   styleMap: GraphStyleMap;
   onSelectNode?: (node: GraphNode) => void;
@@ -32,6 +33,7 @@ export interface GraphTableProps {
  */
 export function GraphTable({
   highlights,
+  pathEdges,
   model,
   styleMap,
   onSelectNode,
@@ -140,7 +142,11 @@ export function GraphTable({
           </thead>
           <tbody>
             {model.links.map((link) => (
-              <tr key={link.id} className="border-border/60 border-b last:border-0">
+              <tr
+                key={link.id}
+                data-highlighted={pathEdges?.has(link.id) || undefined}
+                className="border-border/60 border-b last:border-0 data-[highlighted]:bg-accent data-[highlighted]:font-semibold"
+              >
                 <td className="px-2 py-1">{captionFor(endpointId(link.source))}</td>
                 <td className="text-muted-foreground px-2 py-1">
                   {onSelectEdge ? (
