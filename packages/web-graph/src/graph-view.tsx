@@ -429,7 +429,7 @@ export function GraphView({
    * with it — the canvas already does that through `linkVisibility`, and the
    * table showed them until this existed.
    */
-  const visibleModel = useMemo(() => {
+  const backgroundModel = useMemo(() => {
     if (state.hiddenLabels.size === 0) return model;
     const nodes = model.nodes.filter((node) => !state.hiddenLabels.has(primaryLabel(node)));
     const ids = new Set(nodes.map((node) => node.id));
@@ -440,17 +440,31 @@ export function GraphView({
     });
     return { ...model, nodes, links };
   }, [model, state.hiddenLabels]);
-  const pathStart = trace && visibleModel.nodes.find((n) => n.id === trace.from);
-  const pathEnd = trace && visibleModel.nodes.find((n) => n.id === trace.to);
+  const pathStart = trace && backgroundModel.nodes.find((n) => n.id === trace.from);
+  const pathEnd = trace && backgroundModel.nodes.find((n) => n.id === trace.to);
   useEffect(() => {
     if (trace?.from !== undefined && !pathStart) setTrace({});
     else if (trace?.to !== undefined && !pathEnd) setTrace({ from: trace.from });
   }, [trace, pathStart, pathEnd]);
   const paths = useMemo(
-    () => (pathStart && pathEnd ? tracePaths(visibleModel, pathStart.id, pathEnd.id) : []),
-    [visibleModel, pathStart, pathEnd],
+    () => (pathStart && pathEnd ? tracePaths(backgroundModel, pathStart.id, pathEnd.id) : []),
+    [backgroundModel, pathStart, pathEnd],
   );
   const path = paths.find((p) => p.key === trace?.route) ?? paths[0];
+  // Keep the underlying drawing intact for comparing alternatives. The
+  // handle, toolbar and inspector describe only the current presentation.
+  const visibleModel = useMemo(
+    () =>
+      !cards || !path
+        ? backgroundModel
+        : {
+            ...backgroundModel,
+            nodes: path.steps.map((step) => step.node),
+            links: path.steps.flatMap((step) => (step.via ? [step.via] : [])),
+          },
+    [cards, path, backgroundModel],
+  );
+  const chooseVisible = cards && path ? inspect : selectNode;
   const kindOf = (n: GraphNode) => styleMap.nameForLabel(primaryLabel(n));
   const snapshot = path && pathHelp ? pathSnapshot(path, captionOf, kindOf) : undefined;
   const finderOrigin = fullModel.nodes.find((n) => n.id === finding);
@@ -636,12 +650,12 @@ export function GraphView({
    * `useGraphViewState` returns a fresh object literal every render, which is
    * what made `state` in a dependency list mean "every render".
    */
-  const live = useRef({ model, visibleModel, state, selectNode });
+  const live = useRef({ model, visibleModel, state, selectNode: chooseVisible });
   // Assigned during render on purpose: the handle's methods are only ever
   // called imperatively — by the host, or by a client tool the agent ran —
   // never while rendering, so there is nothing here to tear. Deferring it to
   // an effect would leave the handle a render behind instead.
-  live.current = { model, visibleModel, state, selectNode };
+  live.current = { model, visibleModel, state, selectNode: chooseVisible };
 
   useImperativeHandle(
     handleRef,
@@ -1076,6 +1090,7 @@ export function GraphView({
               key={finderOrigin.id}
               origin={finderOrigin}
               changeStart={setFinding}
+              captionKeys={styling?.captionKeys}
               source={expansionSource}
               base={data}
               caption={captionOf}
@@ -1137,7 +1152,7 @@ export function GraphView({
                       nodes={visibleModel.nodes}
                       links={visibleModel.links}
                       captionOf={captionOf}
-                      onChoose={selectNode}
+                      onChoose={chooseVisible}
                       marked={marks.has(selection.node.id)}
                       onMark={() => {
                         const id = selection.node!.id;

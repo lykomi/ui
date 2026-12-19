@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X, ArrowRight, Network } from "lucide-react";
 import { connectionSlice, discover } from "./connection-search.ts";
 import { type ConnectionTarget, type ExpansionSource } from "./exploration.ts";
-import { resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
+import { primaryLabel, resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
 
 export function ConnectionFinder({
   base,
@@ -11,6 +11,7 @@ export function ConnectionFinder({
   changeStart,
   source,
   caption,
+  captionKeys,
   kind,
   close,
   choose,
@@ -19,6 +20,7 @@ export function ConnectionFinder({
   origin: GraphNode;
   changeStart: (id: string) => void;
   source?: ExpansionSource;
+  captionKeys?: Record<string, string>;
   caption: (n: GraphNode) => string;
   kind: (n: GraphNode) => string;
   close: () => void;
@@ -66,7 +68,12 @@ export function ConnectionFinder({
   }, [text, lookup, origin, nearby, busy, base]);
   const graph = nearby ?? base;
   const ids = new Set(base.nodes.map((n) => n.id));
-  const label = (n: GraphNode) => (ids.has(n.id) ? caption(n) : resolveCaption(n));
+  const keys = new Map(
+    Object.entries(graph.legend ?? {}).map(([label, hint]) => [label, hint.captionKey]),
+  );
+  for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
+  const label = (n: GraphNode) =>
+    ids.has(n.id) ? caption(n) : resolveCaption(n, keys.get(primaryLabel(n)));
   const rows = graph.nodes
     .filter((n) => n.id !== origin.id && label(n).toLowerCase().includes(text.toLowerCase()))
     .sort((a, b) => Number(ids.has(a.id)) - Number(ids.has(b.id)));

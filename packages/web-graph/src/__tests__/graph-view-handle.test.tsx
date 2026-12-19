@@ -359,7 +359,15 @@ it("discovers an unseen destination and opens only the connecting cards", async 
   const start = { ...payload, meta: { expanded: "n1" } };
   const next = {
     ...payload,
-    nodes: [payload.nodes[1]!, { id: "script", caption: "Screenplay" }],
+    legend: { Document: { captionKey: "display" } },
+    nodes: [
+      payload.nodes[1]!,
+      {
+        id: "script",
+        labels: ["Document"],
+        properties: { name: "internal", display: "Screenplay" },
+      },
+    ],
     edges: [{ id: "credit", source: "n2", target: "script", type: "WROTE" }],
   };
   const load = vi.fn(async (n: { id: string }) => (n.id === "n1" ? start : next));
@@ -367,7 +375,15 @@ it("discovers an unseen destination and opens only the connecting cards", async 
     root.render(
       <GraphView
         key="discover"
-        data={{ ...start, nodes: slice.nodes, edges: slice.edges }}
+        data={{
+          ...start,
+          legend: slice.legend,
+          nodes: [...slice.nodes, { id: "other" }],
+          edges: [
+            ...slice.edges,
+            { id: "otherLink", source: "n1", target: "other", type: "OTHER" },
+          ],
+        }}
         handleRef={handle}
         forceTable
         expansionSource={{ load, add }}
@@ -400,6 +416,14 @@ it("discovers an unseen destination and opens only the connecting cards", async 
   const cards = container.querySelector('[aria-label="Path cards"]')!;
   expect(cards.querySelectorAll("button")).toHaveLength(3);
   expect(cards.textContent).toContain("WROTE");
+  expect(handle.current!.getViewState().nodes.map((n) => n.id)).toEqual(["n1", "n2", "script"]);
+  expect(handle.current!.getViewState().edges.map((e) => e.id)).toEqual(["e1", "credit"]);
+  expect(handle.current!.select("other")).toBe(false);
+  act(() => {
+    handle.current!.select("n2");
+  });
+  expect(handle.current!.getViewState().nodes).toHaveLength(3);
   await click("Path only");
   expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+  expect(handle.current!.getViewState().nodes).toHaveLength(4);
 });
