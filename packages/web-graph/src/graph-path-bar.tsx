@@ -5,6 +5,7 @@ import type { tracePath } from "./graph-path.ts";
 
 const action = "shrink-0 rounded-md p-1.5 hover:bg-accent disabled:opacity-40";
 export function GraphPathBar({
+  actions,
   path,
   start,
   end,
@@ -17,6 +18,7 @@ export function GraphPathBar({
   selected,
   restart,
 }: {
+  actions?: React.ReactNode;
   path: ReturnType<typeof tracePath>;
   start?: GraphNode;
   end?: GraphNode;
@@ -95,6 +97,7 @@ export function GraphPathBar({
           );
         })}
       </div>
+      {actions}
       {selected && selected.id !== start?.id && (
         <button type="button" className={action} onClick={restart} title={captionOf(selected)}>
           Start here

@@ -8,8 +8,9 @@ export interface ExpansionFilter {
   relationshipType?: string;
 }
 export interface ExpansionSource {
+  lookup?: ConnectionLookup;
   load: (node: GraphNode, filter: ExpansionFilter) => Promise<GraphPayload | null>;
-  add: (payload: GraphPayload) => void;
+  add: (payload: GraphPayload) => unknown;
 }
 
 export const isStructure = (edge: Pick<GraphEdge, "type" | "emphasis">) =>
@@ -63,3 +64,16 @@ export function expansionSlice(
   const ids = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
   return { ...data, edges, nodes: data.nodes.filter((node) => ids.has(node.id)) };
 }
+
+// A target stays bound to its originating host. Only its admitted graph
+// neighbourhood can enter a drawing, never a search result itself.
+export interface ConnectionTarget {
+  label: string;
+  detail?: string;
+  load: (signal: AbortSignal) => Promise<GraphPayload>;
+}
+export type ConnectionLookup = (
+  origin: GraphNode,
+  query: string,
+  signal: AbortSignal,
+) => Promise<ConnectionTarget[]>;
