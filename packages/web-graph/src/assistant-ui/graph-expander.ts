@@ -1,4 +1,4 @@
-import type { ConnectionLookup, ExpansionFilter } from "../exploration.ts";
+import type { ExpansionSource, ExpansionFilter } from "../exploration.ts";
 import type { GraphNode, GraphPayload } from "../model.ts";
 
 /** How far out an expansion reaches. */
@@ -16,7 +16,8 @@ export interface GraphExpandOptions extends Partial<ExpansionFilter> {
 export type GraphExpander = ((
   node: GraphNode,
   options: GraphExpandOptions,
-) => Promise<GraphPayload | null>) & { lookup?: ConnectionLookup };
+) => Promise<GraphPayload | null>) &
+  Pick<ExpansionSource, "lookup" | "paths">;
 
 let current: GraphExpander | null = null;
 

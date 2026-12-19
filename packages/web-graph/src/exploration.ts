@@ -9,6 +9,8 @@ export interface ExpansionFilter {
 }
 export interface ExpansionSource {
   lookup?: ConnectionLookup;
+  /** A host may search beyond the visible drawing. Null delegates to local discovery. */
+  paths?: (from: GraphNode, to: GraphNode, signal: AbortSignal) => Promise<GraphPayload | null>;
   load: (node: GraphNode, filter: ExpansionFilter) => Promise<GraphPayload | null>;
   add: (payload: GraphPayload) => unknown;
 }
@@ -70,6 +72,7 @@ export function expansionSlice(
 export interface ConnectionTarget {
   label: string;
   detail?: string;
+  location?: string;
   load: (signal: AbortSignal) => Promise<GraphPayload>;
 }
 export type ConnectionLookup = (

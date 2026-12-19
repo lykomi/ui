@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X, ArrowRight, Network } from "lucide-react";
 import { connectionSlice, discover } from "./connection-search.ts";
 import { type ConnectionTarget, type ExpansionSource } from "./exploration.ts";
-import { primaryLabel, resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
+import {
+  mergeGraphPayloads,
+  primaryLabel,
+  resolveCaption,
+  type GraphNode,
+  type GraphPayload,
+} from "./model.ts";
 
 export function ConnectionFinder({
   base,
@@ -96,8 +102,13 @@ export function ConnectionFinder({
         setNotice("Choose a different destination.");
         return;
       }
-      const result =
-        source && !nearby
+      const destination = goal && ("nodes" in goal ? goal.nodes.find((n) => n.id === id) : goal);
+      const server =
+        destination && source?.paths ? await source.paths(origin, destination, signal) : null;
+      if (signal.aborted) return;
+      const result = server
+        ? { graph: mergeGraphPayloads(graph, server), partial: !!server.truncated }
+        : source && !nearby
           ? await discover(base, origin, source, signal, goal)
           : { graph, partial: false };
       if (signal.aborted) return;
@@ -115,12 +126,12 @@ export function ConnectionFinder({
       if (!slice || typeof id !== "string") {
         setNotice(
           result.partial
-            ? "No path found in the partial results. Try a closer node."
+            ? "No path found within the search limits. Try a closer node."
             : "No path found in the searched connections. Try another destination.",
         );
         return;
       }
-      choose(id, slice);
+      choose(id, { ...slice, truncated: result.partial || slice.truncated });
     } catch {
       if (!signal.aborted) setNotice("Could not load this connection. Try another item or retry.");
     } finally {
@@ -210,8 +221,10 @@ export function ConnectionFinder({
           </button>
         )}
         <p className="text-xs text-muted-foreground">
-          Search uses both directions. Opening a route resets focus and filters. Only its paths are
-          added.
+          {source?.paths
+            ? "Search includes server paths in both directions."
+            : "Search uses both directions."}{" "}
+          Opening a route resets focus and filters. Only its paths are added.
         </p>
         <div role="status" className="text-xs text-muted-foreground">
           {busy
@@ -232,7 +245,14 @@ export function ConnectionFinder({
                 <h4 className="text-xs font-medium text-muted-foreground">Accessible items</h4>
                 {remote.map((item, i) => (
                   <button type="button" key={i} className={row} onClick={() => void find(item)}>
-                    <span className="min-w-0 flex-1 break-words">{item.label}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className="block font-medium">{item.label}</span>
+                      {item.location && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          {item.location}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-xs text-muted-foreground">{item.detail}</span>
                     <ArrowRight className="size-4 shrink-0" />
                   </button>

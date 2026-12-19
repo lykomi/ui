@@ -109,6 +109,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
       expander && isOpen
         ? {
             lookup: expander.lookup,
+            paths: expander.paths,
             load: (node: GraphNode, filter: ExpansionFilter) =>
               expander(node, { hops: 1, ...filter }),
             add: (slice: GraphPayload) => {
