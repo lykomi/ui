@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-voice
 
+## 0.1.48
+
+### Patch Changes
+
+- Updated dependencies [436a475]
+  - @lykomi/web-ui@0.61.0
+  - @lykomi/agent@0.61.0
+
 ## 0.1.47
 
 ### Patch Changes
