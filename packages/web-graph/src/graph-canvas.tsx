@@ -1,3 +1,4 @@
+import { isStructure } from "./exploration.ts";
 import {
   useCallback,
   useEffect,
@@ -51,6 +52,8 @@ export interface GraphCanvasHandle {
 }
 
 export interface GraphCanvasProps {
+  entryId?: string;
+  highlights: ReadonlySet<string>;
   model: GraphModel;
   styleMap: GraphStyleMap;
   theme: GraphTheme;
@@ -135,7 +138,7 @@ const FIT_PADDING = 64;
  * less, not more: they will never fully converge, and a slideshow of a
  * thousand nodes rearranging is worse than an imperfect but stable picture.
  */
-const cooldownFor = (nodeCount: number) => (nodeCount > 600 ? 3500 : 6000);
+const cooldownFor = (nodeCount: number) => (nodeCount > 600 ? 1400 : 1800);
 
 /**
  * Ticks to run before the first paint when the user has asked for no motion.
@@ -183,7 +186,9 @@ function tuneForces(
   }
   const link = engine.d3Force("link");
   if (link && typeof (link as { distance?: unknown }).distance === "function") {
-    (link as unknown as { distance: (v: number) => void }).distance(28 * spread + 22);
+    (link as unknown as { distance: (v: number) => void }).distance(
+      nodeCount <= 20 ? 88 : 28 * spread + 22,
+    );
   }
   engine.d3Force("graphCohesion", cohesionForce());
 }
@@ -266,6 +271,8 @@ function cohesionForce() {
  * already computed — it owns no state of its own beyond the engine handle.
  */
 export function GraphCanvas({
+  entryId,
+  highlights,
   model,
   styleMap,
   theme,
@@ -295,8 +302,8 @@ export function GraphCanvas({
    * `zoomToFit` knows nothing about the details drawer, so a fit ran while one
    * is open settles half the graph underneath it — and because a merge changes
    * the model, the fit loop it restarts would undo the `reveal` that had just
-   * brought the selected node clear. Its padding is uniform, so the extra room
-   * it leaves on the other three sides is corrected by nudging the camera.
+   * brought the selected node clear. The drawer consumes width only.
+   * Centre the graph in the remaining rectangle.
    */
   const fit = useCallback((durationMs = 0) => {
     const engine = engineRef.current;
@@ -307,12 +314,13 @@ export function GraphCanvas({
     const box = engine.getGraphBbox((node) => !hiddenLabelsRef.current.has(primaryLabel(node)));
     const { width: w, height: h } = sizeRef.current;
     if (!box || w <= 0 || h <= 0) return;
-    const pad = FIT_PADDING + inset / 2;
+    const available = Math.max(1, w - inset);
+    const pad = Math.min(FIT_PADDING, available / 5, h / 5);
     const zoom = Math.min(
       FIT_MAX_ZOOM,
       // No floor but a positive one: a wide hierarchy can need far less
       // than 0.05 to fit, and a floor would leave its ends off-screen.
-      Math.max(1e-4, (w - pad * 2) / Math.max(1, box.x[1] - box.x[0])),
+      Math.max(1e-4, (available - pad * 2) / Math.max(1, box.x[1] - box.x[0])),
       Math.max(1e-4, (h - pad * 2) / Math.max(1, box.y[1] - box.y[0])),
     );
     engine.centerAt(
@@ -484,6 +492,12 @@ export function GraphCanvas({
     [],
   );
   const [captioned, setCaptioned] = useState<Set<string>>(() => new Set());
+  const repeatedLabel = useMemo(
+    () =>
+      model.links.length >= 5 &&
+      model.links.every((link) => !link.caption && link.type === model.links[0]?.type),
+    [model.links],
+  );
   const captionInputsRef = useRef({ selectedId: "", hoveredId: "", matchedIds: new Set<string>() });
 
   const recomputeCaptions = useCallback(() => {
@@ -508,11 +522,13 @@ export function GraphCanvas({
       if (!style.caption) continue;
       candidates.push({
         id,
-        rect: captionRect(screen.x, screen.y, radius, measure(truncateCaption(style.caption))),
+        rect: captionRect(screen.x, screen.y, radius, measure(truncateCaption(style.caption)), {
+          gap: id === selectedId || id === entryId || highlights.has(id) ? 8 : 3,
+        }),
         tier:
-          id === selectedId || id === hovered
+          id === entryId || id === selectedId || id === hovered
             ? LabelTier.Pinned
-            : matches.has(id)
+            : matches.has(id) || highlights.has(id)
               ? LabelTier.Match
               : LabelTier.Caption,
         weight: style.radius,
@@ -532,6 +548,7 @@ export function GraphCanvas({
       if (!source || !target) continue;
       const sourceId = String((link.source as EngineNode)?.id ?? link.source);
       const targetId = String((link.target as EngineNode)?.id ?? link.target);
+      if (repeatedLabel && sourceId !== hovered && targetId !== hovered) continue;
       candidates.push({
         id: `${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`,
         rect: edgeLabelRect(
@@ -556,11 +573,14 @@ export function GraphCanvas({
   }, [
     model.nodes,
     model.links,
+    repeatedLabel,
     styleMap,
     isHidden,
     measure,
     measureEdgeNormal,
     measureEdgeStrong,
+    entryId,
+    highlights,
     width,
     height,
   ]);
@@ -655,11 +675,15 @@ export function GraphCanvas({
         node,
         {
           style: styleMap.styleForNode(graphNode),
+          entry: graphNode.id === entryId,
+          highlighted: highlights.has(graphNode.id),
           selected: isSelected,
           hovered: isHovered,
-          // A search dims the misses so the hits stand out; with no search
-          // running, nothing is dimmed.
-          dimmed: searching && !isMatch,
+          dimmed:
+            !isSelected &&
+            !isHovered &&
+            graphNode.id !== entryId &&
+            (searching ? !isMatch : highlights.size > 0 && !highlights.has(graphNode.id)),
           pinned: pinnedIds.has(graphNode.id),
           // Placement decides, and it already knows about selection, hover
           // and search — see `recomputeCaptions`. Re-adding "always show the
@@ -671,7 +695,18 @@ export function GraphCanvas({
         globalScale,
       );
     },
-    [styleMap, selection.node?.id, hoveredId, searching, matchedIds, pinnedIds, theme, captioned],
+    [
+      entryId,
+      highlights,
+      styleMap,
+      selection.node?.id,
+      hoveredId,
+      searching,
+      matchedIds,
+      pinnedIds,
+      theme,
+      captioned,
+    ],
   );
 
   const nodePointerAreaPaint = useCallback(
@@ -769,6 +804,7 @@ export function GraphCanvas({
       // border is too faint to follow across a canvas; mutedForeground reads
       // as a line without competing with the nodes.
       linkColor={(link) => (link.emphasis === "strong" ? theme.ring : theme.mutedForeground)}
+      linkLineDash={(link) => (isStructure(link as unknown as GraphEdge) ? [4, 4] : null)}
       linkWidth={(link) => EDGE_WIDTH[link.emphasis ?? "normal"]}
       linkDirectionalArrowLength={(link) => EDGE_ARROW[link.emphasis ?? "normal"]}
       linkDirectionalArrowRelPos={1}
@@ -801,7 +837,7 @@ export function GraphCanvas({
       // them: a graph that first appears as a random scatter and then sorts
       // itself out in view read as jitter; it now opens nearly settled.
       warmupTicks={warmupFor(model.nodes.length)}
-      cooldownTicks={reducedMotion ? 0 : undefined}
+      cooldownTicks={reducedMotion ? 0 : 90}
       cooldownTime={reducedMotion ? 0 : cooldownFor(model.nodes.length)}
     />
   );

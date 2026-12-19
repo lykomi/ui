@@ -1,3 +1,14 @@
+import { GraphDropdown } from "./graph-dropdown.tsx";
+import { GraphPerspectives } from "./graph-perspectives.tsx";
+import { GraphExpand } from "./graph-expand.tsx";
+import {
+  isStructure,
+  project,
+  type Perspective,
+  type Direction,
+  type ExpansionSource,
+} from "./exploration.ts";
+import { GraphConnections } from "./graph-connections.tsx";
 import {
   Suspense,
   lazy,
@@ -135,6 +146,7 @@ export interface GraphViewProps {
    * inspector's Expand button). The host runs whatever query that means and
    * feeds a larger payload back in through `data` — the view never queries.
    */
+  expansionSource?: ExpansionSource;
   onExpandNode?: (node: GraphNode) => void;
   onSelectionChange?: (node: GraphNode | null) => void;
   onEdgeSelectionChange?: (edge: GraphEdge | null) => void;
@@ -207,6 +219,7 @@ export function GraphView({
   styling,
   limits = DEFAULT_LIMITS,
   onExpandNode,
+  expansionSource,
   onSelectionChange,
   onEdgeSelectionChange,
   onFullscreen,
@@ -247,7 +260,72 @@ export function GraphView({
   const theme = useGraphTheme(container);
   const reducedMotion = usePrefersReducedMotion();
 
-  const model = useGraphModel(data, limits);
+  // Reconcile once against the full payload. Exploration only changes which
+  // engine objects are drawn, so returning to a view restores its pins.
+  const fullModel = useGraphModel(data, limits);
+  // An expansion replaces meta.expanded. Keep the entry point of this view.
+  const [start] = useState(() => (variant === "full" ? data.meta?.expanded : undefined));
+  const entryId =
+    typeof start === "string" && fullModel.nodes.some((n) => n.id === start) ? start : undefined;
+  const [perspective, setPerspective] = useState<Perspective>(() =>
+    entryId && data.edges.some(isStructure) && data.edges.some((e) => !isStructure(e))
+      ? "connections"
+      : "all",
+  );
+  const [direction, setDirection] = useState<Direction>("both");
+  const [history, setHistory] = useState<{ ids: string[]; index: number }>({ ids: [], index: -1 });
+  const [preview, setPreview] = useState<string>();
+  const focus = fullModel.nodes.find((n) => n.id === history.ids[history.index]);
+  const focusId = focus?.id;
+  const totals = useMemo(() => {
+    const edges = focusId
+      ? data.edges.filter((e) => e.source === focusId || e.target === focusId)
+      : data.edges;
+    const structure = edges.filter(isStructure).length;
+    return { all: edges.length, structure, connections: edges.length - structure };
+  }, [data.edges, focusId]);
+  const [relation, setRelation] = useState("");
+  const [accent, setAccent] = useState("");
+  const [marks, setMarks] = useState<Set<string>>(() => new Set());
+  const types = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const edge of data.edges) {
+      const type = edge.type || "";
+      counts.set(type, (counts.get(type) ?? 0) + 1);
+    }
+    return counts;
+  }, [data.edges]);
+  const filtered = useMemo(
+    () =>
+      project(
+        data,
+        entryId,
+        focusId,
+        { perspective, direction: entryId || focusId ? direction : "both" },
+        types.has(relation.slice(1)) ? relation : "",
+      ),
+    [data, entryId, focusId, perspective, direction, relation, types],
+  );
+  const model = useMemo(() => {
+    if (filtered === data) return fullModel;
+    const ids = new Set(filtered.nodes.map((node) => node.id));
+    const edges = new Set(filtered.edges.map((edge) => edge.id));
+    return {
+      ...fullModel,
+      nodes: fullModel.nodes.filter((n) => ids.has(n.id)),
+      links: fullModel.links.filter((link) => edges.has(link.id)),
+    };
+  }, [filtered, data, fullModel]);
+  const entry = fullModel.nodes.find((n) => n.id === entryId);
+  const highlights = useMemo(
+    () =>
+      new Set(
+        model.nodes
+          .filter((n) => marks.has(n.id) || (accent && primaryLabel(n) === accent))
+          .map((n) => n.id),
+      ),
+    [model.nodes, marks, accent],
+  );
   const styleMap = useGraphStyling(data, theme, styling);
   const captionOf = useCallback(
     (node: GraphNode) => styleMap.styleForNode(node).caption,
@@ -271,6 +349,45 @@ export function GraphView({
   }, [model.nodes]);
 
   const { selection, selectNode } = state;
+  useEffect(() => {
+    if (preview && selection.node?.id !== preview) setPreview(undefined);
+  }, [selection.node?.id, preview]);
+  useEffect(() => {
+    if (selection.node && !filtered.nodes.some((n) => n.id === selection.node?.id))
+      state.clearSelection();
+    if (selection.edge && !filtered.edges.some((e) => e.id === selection.edge?.id))
+      state.clearSelection();
+  }, [selection, filtered, state.clearSelection]);
+  function resetFilters() {
+    setPerspective("all");
+    setRelation("");
+    setDirection("both");
+    state.showAllLabels();
+  }
+  function navigateFocus(node: GraphNode, index?: number) {
+    resetFilters();
+    setHistory((prev) =>
+      index === undefined
+        ? { ids: [...prev.ids.slice(0, prev.index + 1), node.id], index: prev.index + 1 }
+        : { ...prev, index },
+    );
+    selectNode(node);
+  }
+  function leaveFocus() {
+    setHistory({ ids: [], index: -1 });
+    resetFilters();
+  }
+  function expand(node: GraphNode) {
+    if (expansionSource && variant === "full") {
+      selectNode(node);
+      setPreview(node.id);
+    } else onExpandNode?.(node);
+  }
+  const requestExpand = expansionSource || onExpandNode ? expand : undefined;
+  function travel(index: number) {
+    const node = fullModel.nodes.find((n) => n.id === history.ids[index]);
+    return node ? () => navigateFocus(node, index) : undefined;
+  }
 
   /**
    * The graph as DRAWN: the capped model, minus anything the legend hides.
@@ -564,6 +681,99 @@ export function GraphView({
           Fullscreen could not open. Please try again.
         </p>
       )}
+      {variant === "full" &&
+        (entry || focus || types.size > 0 || counts.size > 1 || marks.size > 0) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <GraphPerspectives
+              counts={totals}
+              perspective={perspective}
+              change={(next) => {
+                setPerspective(next);
+                setRelation("");
+              }}
+              direction={direction}
+              orient={entry || focus ? setDirection : undefined}
+              anchor={focus ? captionOf(focus) : undefined}
+              back={travel(history.index - 1)}
+              forward={travel(history.index + 1)}
+              exit={leaveFocus}
+            />
+            {entry && (
+              <button
+                type="button"
+                className="max-w-64 truncate rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground"
+                title={captionOf(entry)}
+                onClick={() => {
+                  if (focus) leaveFocus();
+                  if (state.hiddenLabels.has(primaryLabel(entry)))
+                    state.toggleLabel(primaryLabel(entry));
+                  selectNode(entry);
+                  afterDrawer(() => canvasRef.current?.centerOn(entry.id));
+                }}
+              >
+                ◎ Start · {captionOf(entry)}
+              </button>
+            )}
+            {types.size > 1 && (
+              <GraphDropdown
+                label="Filter relationships"
+                value={relation}
+                className="max-w-56"
+                onChange={(value) => {
+                  setRelation(value);
+                  if (value) setPerspective("all");
+                }}
+                options={[
+                  { value: "", label: "All relationships" },
+                  ...[...types].map(([type, count]) => ({
+                    value: "#" + type,
+                    label: (type || "Untyped") + " · " + count,
+                  })),
+                  ...[...types.keys()].map((type, i) => ({
+                    value: "!" + type,
+                    label: "All except " + (type || "Untyped"),
+                    separator: i === 0,
+                  })),
+                ]}
+              />
+            )}
+            {(counts.size > 1 || accent) && (
+              <GraphDropdown
+                label="Highlight node type"
+                value={accent}
+                className="max-w-48"
+                onChange={setAccent}
+                options={[
+                  { value: "", label: "Highlight type…" },
+                  ...[...counts.keys()].map((value) => ({
+                    value,
+                    label: styleMap.nameForLabel(value),
+                  })),
+                ]}
+              />
+            )}
+            {(marks.size > 0 || accent) && (
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  setMarks(new Set());
+                  setAccent("");
+                }}
+              >
+                Clear highlights
+              </button>
+            )}
+          </div>
+        )}
+      {data.edges.length > 0 && filtered.edges.length === 0 && (
+        <div role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+          No loaded links match this view.
+          <button type="button" className="underline" onClick={resetFilters}>
+            Reset filters
+          </button>
+        </div>
+      )}
       <GraphLegend
         styleMap={styleMap}
         counts={counts}
@@ -594,6 +804,7 @@ export function GraphView({
             <GraphEmptyState />
           ) : useTable ? (
             <GraphTable
+              highlights={highlights}
               model={visibleModel}
               styleMap={styleMap}
               onSelectNode={selectNode}
@@ -626,13 +837,15 @@ export function GraphView({
               <Suspense fallback={<GraphEmptyState message="Loading graph…" />}>
                 {size.width > 0 && size.height > 0 && (
                   <GraphCanvas
+                    entryId={entry?.id}
+                    highlights={highlights}
                     model={model}
                     styleMap={styleMap}
                     theme={theme}
                     state={state}
                     width={size.width}
                     height={size.height}
-                    onExpandNode={onExpandNode}
+                    onExpandNode={requestExpand}
                     insetRight={inspectorInset}
                     handleRef={canvasRef}
                     reducedMotion={reducedMotion}
@@ -655,13 +868,56 @@ export function GraphView({
               width={inspectorWidth}
               maxWidth={size.width > 0 ? Math.min(640, size.width * 0.85) : 640}
               onWidthChange={setInspectorWidth}
+              connections={
+                selection.node && selectionDrawn ? (
+                  preview === selection.node.id && expansionSource ? (
+                    <GraphExpand
+                      key={selection.node.id}
+                      node={selection.node}
+                      base={data}
+                      captionKeys={styling?.captionKeys}
+                      initial={{
+                        direction: selection.node.id === (focusId ?? entryId) ? direction : "both",
+                        perspective: perspective === "all" ? "connections" : perspective,
+                      }}
+                      source={expansionSource}
+                      onClose={() => setPreview(undefined)}
+                      onAdded={() => {
+                        setPreview(undefined);
+                        if (focus && focus.id !== selection.node?.id) leaveFocus();
+                        else resetFilters();
+                      }}
+                    />
+                  ) : (
+                    <GraphConnections
+                      focused={focusId === selection.node.id}
+                      onFocus={(node) => (focusId === node.id ? leaveFocus() : navigateFocus(node))}
+                      color={(n) => styleMap.colorForLabel(primaryLabel(n))}
+                      node={selection.node}
+                      nodes={visibleModel.nodes}
+                      links={visibleModel.links}
+                      captionOf={captionOf}
+                      onChoose={selectNode}
+                      marked={marks.has(selection.node.id)}
+                      onMark={() => {
+                        const id = selection.node!.id;
+                        setMarks((prev) => {
+                          const next = new Set(prev);
+                          if (!next.delete(id)) next.add(id);
+                          return next;
+                        });
+                      }}
+                    />
+                  )
+                ) : null
+              }
               selection={selection}
               colorForLabel={styleMap.colorForLabel}
               nameForLabel={styleMap.nameForLabel}
               resolveAppLink={resolveAppLink}
               captionOf={captionOf}
               onClose={state.clearSelection}
-              onExpandNode={onExpandNode}
+              onExpandNode={preview && preview === selection.node?.id ? undefined : requestExpand}
               onToggleFrozen={(node) => state.togglePinned(node.id)}
               isFrozen={(node) => state.pinnedIds.has(node.id)}
               actions={selection.node && inspectorActions ? inspectorActions(selection.node) : null}

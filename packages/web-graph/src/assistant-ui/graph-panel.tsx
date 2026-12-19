@@ -1,3 +1,4 @@
+import type { ExpansionFilter } from "../exploration.ts";
 import { graphViewSummary } from "../graph-view-summary.ts";
 import { useGraphSurfaceVisible } from "./use-graph-surface-visible.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +11,7 @@ import {
   primaryLabel,
   resolveCaption,
   type GraphNode,
+  type GraphPayload,
 } from "../model.ts";
 import { GraphEmptyState } from "../graph-notice.tsx";
 import { graphWorkspaceStore } from "../graph-workspace.ts";
@@ -91,42 +93,24 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
 
   const [expandNotice, setExpandNotice] = useState<string | null>(null);
 
-  /**
-   * Expand straight from the host's backend when it registered an expander
-   * (`registerGraphExpander`); otherwise, or when it cannot expand this node,
-   * through the conversation.
-   */
-  const expandNode = useCallback(
-    async (node: GraphNode) => {
-      const expander = graphExpander();
-      if (!expander) {
-        askAgentToExpand(node);
-        return;
-      }
-      setExpandNotice(null);
-      try {
-        const result = await expander(node, { hops: 1 });
-        if (result === null) {
-          askAgentToExpand(node);
-          return;
-        }
-        // Merged first, whatever it holds: a node alone may still carry
-        // fresher fields or a self-loop. Only a result that changed nothing
-        // on screen says so.
-        const onScreen = new Set(payload?.nodes.map((n) => n.id));
-        const adds = result.nodes.some((n) => !onScreen.has(n.id));
-        if (!mergeIntoOpenGraph(result)) {
-          setExpandNotice(
-            adds
-              ? "The neighbours could not be added to this graph."
-              : "Nothing more is connected to this node.",
-          );
-        }
-      } catch {
-        setExpandNotice("The neighbours could not be loaded. Try again, or ask the AI.");
-      }
-    },
-    [askAgentToExpand, payload],
+  const expander = graphExpander();
+  const expansionSource = useMemo(
+    () =>
+      expander && isOpen
+        ? {
+            load: (node: GraphNode, filter: ExpansionFilter) =>
+              expander(node, { hops: 1, ...filter }),
+            add: (slice: GraphPayload) => {
+              if (
+                graphWorkspaceStore.getState().handle !== handleRef.current ||
+                !mergeIntoOpenGraph(slice)
+              )
+                setExpandNotice("Could not add these links. Reopen this graph and try again.");
+              else setExpandNotice(null);
+            },
+          }
+        : undefined,
+    [expander, isOpen],
   );
 
   // Publish this panel as THE live graph, so the agent's client tools can read
@@ -248,7 +232,8 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
         variant="full"
         height="100%"
         handleRef={handleRef}
-        onExpandNode={expandNode}
+        onExpandNode={expander ? undefined : askAgentToExpand}
+        expansionSource={expansionSource}
         // A detail's app address opens through the handler the host registered
         // for it (`linkStore`), where the host opens such things.
         resolveAppLink={(href) => {

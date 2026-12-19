@@ -1,3 +1,4 @@
+import { GraphDropdown } from "./graph-dropdown.tsx";
 import {
   Maximize2,
   Minimize2,
@@ -104,7 +105,8 @@ export function GraphToolbar({
       </div>
 
       <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-        {nodeCount} nodes · {edgeCount} rels
+        {nodeCount} {nodeCount === 1 ? "node" : "nodes"} · {edgeCount}{" "}
+        {edgeCount === 1 ? "link" : "links"}
       </span>
 
       {/* The canvas is one opaque element to assistive technology, and no
@@ -133,19 +135,12 @@ export function GraphToolbar({
           </button>
         )}
         {layout && onLayoutChange && (
-          <select
+          <GraphDropdown
+            label="Layout"
             value={layout}
-            onChange={(event) => onLayoutChange(event.target.value as GraphLayout)}
-            aria-label="Layout"
-            title="Layout"
-            className="border-border bg-card text-muted-foreground hover:text-foreground focus-visible:ring-ring h-7 rounded border px-1.5 text-xs focus-visible:outline-none focus-visible:ring-1"
-          >
-            {LAYOUTS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            options={LAYOUTS}
+            onChange={onLayoutChange}
+          />
         )}
         <button
           type="button"

@@ -122,6 +122,7 @@ function DetailRows({
 export const GRAPH_INSPECTOR_WIDTH = 320;
 
 export interface GraphInspectorProps {
+  connections?: ReactNode;
   selection: GraphSelection;
   colorForLabel: (label: string) => string;
   /** What people read for a label (the payload legend's `name`). */
@@ -159,6 +160,7 @@ export interface GraphInspectorProps {
  * readable here as ordinary DOM.
  */
 export function GraphInspector({
+  connections,
   selection,
   colorForLabel,
   nameForLabel = (label) => label,
@@ -189,6 +191,7 @@ export function GraphInspector({
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
       // One press, one dismissal. The host's tool panel listens for Escape on
       // the window too, and it was registered first (it mounts before a
       // selection exists), so in the bubble phase it ran first and closed the
@@ -214,7 +217,7 @@ export function GraphInspector({
   // With curated details, one label names the kind; the rest are the
   // producer's bookkeeping and go under "Advanced" with the properties.
   const shownLabels = node?.labels?.length
-    ? (details ? [primaryLabel(node)] : node.labels).map(nameForLabel)
+    ? (details || connections ? [primaryLabel(node)] : node.labels).map(nameForLabel)
     : ["Node"];
 
   return (
@@ -290,7 +293,10 @@ export function GraphInspector({
                 {edge?.type ? `Relationship · ${edge.type}` : "Relationship"}
               </p>
             )}
-            <h2 className="text-foreground truncate text-base font-semibold" title={headingOf()}>
+            <h2
+              className="text-foreground line-clamp-3 break-words text-base font-semibold"
+              title={headingOf()}
+            >
               {headingOf()}
             </h2>
           </div>
@@ -305,9 +311,10 @@ export function GraphInspector({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          {details ? (
+          {connections}
+          {details || connections ? (
             <>
-              <DetailRows details={details} resolveAppLink={resolveAppLink} />
+              {details && <DetailRows details={details} resolveAppLink={resolveAppLink} />}
               <details className="group mt-5">
                 <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1 text-xs [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />

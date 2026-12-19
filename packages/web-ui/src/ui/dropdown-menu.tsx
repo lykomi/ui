@@ -8,9 +8,11 @@ export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 export const DropdownMenuContent = forwardRef<
   HTMLDivElement,
-  ComponentPropsWithRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
+  ComponentPropsWithRef<typeof DropdownMenuPrimitive.Content> & {
+    portalContainer?: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Portal>["container"];
+  }
+>(({ className, sideOffset = 4, portalContainer, ...props }, ref) => (
+  <DropdownMenuPrimitive.Portal container={portalContainer}>
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}

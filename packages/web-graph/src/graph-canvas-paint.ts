@@ -26,6 +26,8 @@ export interface NodePaintState {
   style: NodeStyle;
   /** Draw the selection ring. */
   selected: boolean;
+  entry?: boolean;
+  highlighted?: boolean;
   /** Draw the hover ring. */
   hovered: boolean;
   /**
@@ -100,6 +102,15 @@ export function paintNode(
 
   ctx.save();
   if (dimmed) ctx.globalAlpha = 0.15;
+  if (state.entry || selected || state.highlighted) {
+    ctx.save();
+    ctx.globalAlpha *= 0.13;
+    ctx.fillStyle = state.entry ? style.color : theme.ring;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 11 / globalScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   ctx.beginPath();
   ctx.arc(x, y, r, 0, 2 * Math.PI);
@@ -111,6 +122,20 @@ export function paintNode(
   ctx.lineWidth = 0.6 / globalScale;
   ctx.strokeStyle = theme.background;
   ctx.stroke();
+
+  if (state.entry || state.highlighted) {
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6 / globalScale, 0, 2 * Math.PI);
+    ctx.strokeStyle = state.entry ? theme.foreground : theme.ring;
+    ctx.lineWidth = 2.5 / globalScale;
+    ctx.stroke();
+    if (state.entry) {
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.42, 0, 2 * Math.PI);
+      ctx.fillStyle = theme.background;
+      ctx.fill();
+    }
+  }
 
   if (selected || hovered) {
     ctx.beginPath();
@@ -148,7 +173,7 @@ export function paintNode(
     const padX = 3 / globalScale;
     const padY = 1.5 / globalScale;
     const width = ctx.measureText(text).width;
-    const top = y + r + 3 / globalScale;
+    const top = y + r + (state.entry || selected || state.highlighted ? 8 : 3) / globalScale;
     ctx.globalAlpha *= 0.82;
     ctx.fillStyle = theme.background;
     ctx.fillRect(x - width / 2 - padX, top - padY, width + padX * 2, fontSize + padY * 2);
