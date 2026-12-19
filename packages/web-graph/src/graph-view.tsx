@@ -1,3 +1,4 @@
+import { PathComparison } from "./path-comparison.tsx";
 import { ConnectionFinder } from "./connection-finder.tsx";
 import { PathCards, pathSnapshot } from "./path-cards.tsx";
 import { Route, Network, PanelsTopLeft } from "lucide-react";
@@ -356,6 +357,7 @@ export function GraphView({
 
   const { selection, selectNode: inspect } = state;
   const [trace, setTrace] = useState<{ from?: string; to?: string; route?: string }>();
+  const [comparing, setComparing] = useState(false);
   const [cards, setCards] = useState(false);
   const [finding, setFinding] = useState<string>();
   const [pendingPath, setPendingPath] = useState<{
@@ -450,6 +452,9 @@ export function GraphView({
     () => (pathStart && pathEnd ? tracePaths(backgroundModel, pathStart.id, pathEnd.id) : []),
     [backgroundModel, pathStart, pathEnd],
   );
+  useEffect(() => {
+    if (paths.length < 2) setComparing(false);
+  }, [paths.length]);
   const path = paths.find((p) => p.key === trace?.route) ?? paths[0];
   // Keep the underlying drawing intact for comparing alternatives. The
   // handle, toolbar and inspector describe only the current presentation.
@@ -495,6 +500,7 @@ export function GraphView({
       );
       return;
     }
+    if (slice.truncated) setPathNotice("Search limits reached. More paths may exist.");
     const fresh = slice.edges.some((e) => !loaded.has(e.id));
     if (fresh) {
       if (!expansionSource || expansionSource.add(slice) === false) return;
@@ -944,6 +950,16 @@ export function GraphView({
                     }}
                   />
                 )}
+                {paths.length > 1 && (
+                  <button
+                    type="button"
+                    aria-expanded={comparing}
+                    onClick={() => setComparing(!comparing)}
+                    className="h-7 rounded-md border bg-background px-2 font-medium hover:bg-accent aria-expanded:bg-primary aria-expanded:text-primary-foreground"
+                  >
+                    Compare paths
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-pressed={cards}
@@ -980,6 +996,20 @@ export function GraphView({
             cards || useTable || !path ? undefined : () => canvasRef.current?.fitPath(path.nodes)
           }
           close={() => setTrace(undefined)}
+        />
+      )}
+      {comparing && path && paths.length > 1 && trace && variant === "full" && !finderOrigin && (
+        <PathComparison
+          paths={paths}
+          active={path}
+          caption={captionOf}
+          kind={kindOf}
+          color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+          select={(route) => {
+            setTrace({ ...trace, route });
+            state.clearSelection();
+          }}
+          close={() => setComparing(false)}
         />
       )}
       {data.edges.length > 0 && filtered.edges.length === 0 && (

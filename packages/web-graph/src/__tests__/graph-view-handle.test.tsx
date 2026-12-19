@@ -427,3 +427,66 @@ it("discovers an unseen destination and opens only the connecting cards", async 
   expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
   expect(handle.current!.getViewState().nodes).toHaveLength(4);
 });
+
+it("compares host paths and applies a different branch without loading unrelated nodes", async () => {
+  const data = { ...payload, edges: [] };
+  const paths = vi.fn(async () => ({
+    ...data,
+    nodes: [
+      ...data.nodes,
+      { id: "a", caption: "Archive" },
+      { id: "b", caption: "Studio" },
+      { id: "extra" },
+    ],
+    edges: ["a", "b"].flatMap((id) => [
+      { id: "in" + id, source: id, target: "n1", type: "SUPPLIED" },
+      { id: "out" + id, source: id, target: "n2", type: "EMPLOYED" },
+    ]),
+  }));
+  const load = vi.fn();
+  const add = vi.fn((slice: GraphPayload) => {
+    root.render(
+      <GraphView
+        key="host"
+        data={slice}
+        handleRef={handle}
+        forceTable
+        expansionSource={{ load, paths, add }}
+      />,
+    );
+  });
+  act(() =>
+    root.render(
+      <GraphView
+        key="host"
+        data={data}
+        handleRef={handle}
+        forceTable
+        expansionSource={{ load, paths, add }}
+      />,
+    ),
+  );
+  const click = async (label: string, scope: Element = container) =>
+    act(async () => {
+      const button = [...scope.querySelectorAll("button")].find((b) =>
+        b.textContent?.trim().startsWith(label),
+      );
+      expect(button, label).toBeTruthy();
+      button!.click();
+    });
+  await click("Find connections");
+  await click("Fritz Lang", container.querySelector('[aria-label="Find connections"]')!);
+  expect(paths).toHaveBeenCalledOnce();
+  expect(load).not.toHaveBeenCalled();
+  expect(add.mock.calls[0]![0].nodes).toHaveLength(4);
+  await click("Compare paths");
+  const panel = container.querySelector('section[aria-label="Compare paths"]')!;
+  expect(panel.textContent).toContain("Archive");
+  expect(panel.textContent).toContain("Studio");
+  expect(panel.textContent).toContain("Incoming");
+  expect(panel.textContent).toContain("Outgoing");
+  await click("Path 2", panel);
+  expect(panel.querySelector("[aria-pressed=true]")?.textContent).toContain("Path 2");
+  await click("Path only");
+  expect(handle.current!.getViewState().nodes).toHaveLength(3);
+});
