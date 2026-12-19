@@ -12,6 +12,7 @@ export const GRAPH_PANEL_TYPE = "graph";
  * `graphPanelPayload` is to be handed something that might not be a graph.
  */
 export interface GraphPanelContentLike {
+  sourceId?: string;
   title: string;
   content: string;
   type: string;

@@ -79,3 +79,13 @@ describe("mergeIntoOpenGraph", () => {
     expect(mergeIntoOpenGraph(graph([{ id: "a", properties: { status: "draft" } }]))).toBe(false);
   });
 });
+
+it("never merges a preview into a different tab sharing the same anchor", () => {
+  open(graph([{ id: "a" }]));
+  const first = useToolPanelStore.getState().content!.sourceId;
+  open(graph([{ id: "a" }]));
+  const next = graph([{ id: "a" }, { id: "b" }]);
+  expect(mergeIntoOpenGraph(next, first)).toBe(false);
+  expect(onScreen()?.nodes).toHaveLength(1);
+  expect(mergeIntoOpenGraph(next, useToolPanelStore.getState().content!.sourceId)).toBe(true);
+});

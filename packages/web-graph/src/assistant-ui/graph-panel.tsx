@@ -95,6 +95,8 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
 
   const [expandNotice, setExpandNotice] = useState<string | null>(null);
 
+  const ownsWorkspace = () =>
+    isOpen && !!handleRef.current && graphWorkspaceStore.getState().handle === handleRef.current;
   const expander = graphExpander();
   const expansionSource = useMemo(
     () =>
@@ -105,14 +107,14 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
             add: (slice: GraphPayload) => {
               if (
                 graphWorkspaceStore.getState().handle !== handleRef.current ||
-                !mergeIntoOpenGraph(slice)
+                !mergeIntoOpenGraph(slice, content.sourceId)
               )
                 setExpandNotice("Could not add these links. Reopen this graph and try again.");
               else setExpandNotice(null);
             },
           }
         : undefined,
-    [expander, isOpen],
+    [expander, isOpen, content.sourceId],
   );
 
   // Publish this panel as THE live graph, so the agent's client tools can read
@@ -231,7 +233,9 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
         data={payload}
         onFullscreen={() => frame?.setFocused(!frame.focused)}
         isFullscreen={frame?.focused}
-        onEdgeSelectionChange={(edge) => syncGraphEdgeContext(edge, `graph:${content.title}`)}
+        onEdgeSelectionChange={(edge) => {
+          if (ownsWorkspace()) syncGraphEdgeContext(edge, `graph:${content.title}`);
+        }}
         variant="full"
         height="100%"
         handleRef={handleRef}
@@ -246,6 +250,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
         // The user's clicks and the agent's reads share one piece of state, so
         // "tell me about this node" needs no restating on either side.
         onSelectionChange={(node) => {
+          if (!ownsWorkspace()) return;
           graphWorkspaceStore.getState().setSelection(node);
           // The selected node joins the conversation automatically, so
           // "tell me about this" needs no restating on either side.
@@ -277,8 +282,12 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
             )}
           </>
         )}
-        onQueryChange={(query) => graphWorkspaceStore.getState().setQuery(query)}
-        onFilterChange={(labels) => graphWorkspaceStore.getState().setHiddenLabels(labels)}
+        onQueryChange={(query) => {
+          if (ownsWorkspace()) graphWorkspaceStore.getState().setQuery(query);
+        }}
+        onFilterChange={(labels) => {
+          if (ownsWorkspace()) graphWorkspaceStore.getState().setHiddenLabels(labels);
+        }}
       />
     </div>
   );
