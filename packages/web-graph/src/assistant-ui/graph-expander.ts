@@ -1,7 +1,8 @@
+import type { ExpansionFilter } from "../exploration.ts";
 import type { GraphNode, GraphPayload } from "../model.ts";
 
 /** How far out an expansion reaches. */
-export interface GraphExpandOptions {
+export interface GraphExpandOptions extends Partial<ExpansionFilter> {
   hops: 1 | 2;
 }
 

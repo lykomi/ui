@@ -5,6 +5,7 @@ import { endpointId, type GraphModel } from "./use-graph-model.ts";
 import { describeEdge, type GraphStyleMap } from "./use-graph-styling.ts";
 
 export interface GraphTableProps {
+  highlights?: ReadonlySet<string>;
   model: GraphModel;
   styleMap: GraphStyleMap;
   onSelectNode?: (node: GraphNode) => void;
@@ -30,6 +31,7 @@ export interface GraphTableProps {
  * jsdom in tests, and print.
  */
 export function GraphTable({
+  highlights,
   model,
   styleMap,
   onSelectNode,
@@ -89,7 +91,11 @@ export function GraphTable({
           {model.nodes.map((node) => {
             const degree = degrees.get(node.id) ?? 0;
             return (
-              <tr key={node.id} className="border-border/60 border-b last:border-0">
+              <tr
+                key={node.id}
+                data-highlighted={highlights?.has(node.id) || undefined}
+                className="border-border/60 border-b last:border-0 data-[highlighted]:bg-accent data-[highlighted]:font-semibold"
+              >
                 <td className="text-muted-foreground px-2 py-1" title={primaryLabel(node)}>
                   {styleMap.nameForLabel(primaryLabel(node))}
                 </td>

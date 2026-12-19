@@ -182,7 +182,12 @@ describe("label names", () => {
         root.render(
           <GraphLegend
             styleMap={styleMap}
-            counts={new Map([["EomiBlock", 2]])}
+            counts={
+              new Map([
+                ["EomiBlock", 2],
+                ["Person", 1],
+              ])
+            }
             hiddenLabels={new Set()}
             onToggleLabel={() => {}}
             onShowAll={() => {}}
@@ -237,16 +242,19 @@ describe("edge emphasis and layout", () => {
           />,
         ),
       );
-      const select = host.querySelector<HTMLSelectElement>('select[aria-label="Layout"]')!;
-      expect([...select.options].map((o) => o.value)).toEqual([
-        "force",
-        "tree",
-        "tree-lr",
-        "radial",
+      const menu = host.querySelector('[aria-label="Layout"]')!;
+      await act(async () => {
+        menu.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      });
+      const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]'));
+      expect(items.map((el) => el.textContent)).toEqual([
+        "Force",
+        "Hierarchy",
+        "Left to right",
+        "Radial",
       ]);
       await act(async () => {
-        select.value = "tree";
-        select.dispatchEvent(new Event("change", { bubbles: true }));
+        items[1]!.click();
       });
       expect(chosen).toEqual(["tree"]);
     } finally {

@@ -33,6 +33,7 @@ export function GraphLegend({
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {styleMap.labels.map((label) => {
         const hidden = hiddenLabels.has(label);
+        if (!counts.has(label) && !hidden) return null;
         return (
           <button
             key={label}

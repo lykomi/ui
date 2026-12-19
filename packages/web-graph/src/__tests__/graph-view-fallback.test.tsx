@@ -107,3 +107,72 @@ it("requests fullscreen from the graph surface and reports a rejected request", 
         .requestFullscreen;
   }
 });
+
+it("keeps the starting point through expansion and filters the inspector and table together", async () => {
+  const data = {
+    ...payload,
+    meta: { expanded: "n1" },
+    nodes: [...payload.nodes, { id: "n3", caption: "Archive" }],
+    edges: [...payload.edges, { id: "e2", source: "n3", target: "n1", type: "CONTAINS" }],
+  };
+  const render = (expanded: string) =>
+    act(() =>
+      root.render(<GraphView variant="full" forceTable data={{ ...data, meta: { expanded } }} />),
+    );
+  render("n1");
+  render("n3");
+  const click = (text: string) =>
+    act(() =>
+      Array.from(container.querySelectorAll("button"))
+        .find((b) => b.textContent?.includes(text))!
+        .click(),
+    );
+  click("Start · Metropolis");
+  click("Highlight node");
+  expect(container.querySelectorAll("tr[data-highlighted]")).toHaveLength(1);
+  expect(container.textContent).toContain("Visible connections · 2");
+  const filter = container.querySelector('[aria-label="Filter relationships"]')!;
+  await act(async () => {
+    filter.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+  });
+  await act(async () => {
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]'))
+      .find((el) => el.textContent === "All except CONTAINS")!
+      .click();
+  });
+  expect(container.textContent).toContain("Visible connections · 1");
+  expect(container.textContent).not.toContain("Archive");
+  click("From · DIRECTED");
+  expect(container.querySelector("h2")?.textContent).toBe("Fritz Lang");
+  click("Clear highlights");
+  expect(container.querySelectorAll("tr[data-highlighted]")).toHaveLength(0);
+});
+
+it("previews new links without applying them and navigates the focus history", async () => {
+  const add = vi.fn();
+  const load = vi.fn(async () => ({
+    ...payload,
+    nodes: [...payload.nodes, { id: "n3", caption: "Other film" }],
+    edges: [...payload.edges, { id: "new", source: "n1", target: "n3", type: "INSPIRED" }],
+  }));
+  act(() => root.render(<GraphView forceTable data={payload} expansionSource={{ load, add }} />));
+  const click = (label: string) =>
+    act(() =>
+      Array.from(container.querySelectorAll("button"))
+        .find((b) => b.textContent === label)!
+        .click(),
+    );
+  click("Metropolis");
+  click("Focus");
+  click("Fritz Lang");
+  click("Focus");
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Previous focus"]')!.click());
+  expect(container.querySelector("h2")?.textContent).toBe("Metropolis");
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>('[title^="Load this node"]')!.click();
+  });
+  expect(add).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("Other film");
+  click("Add selection · 1 new node · 1 link");
+  expect(add.mock.calls[0]?.[0].edges.map((e: { id: string }) => e.id)).toEqual(["new"]);
+});

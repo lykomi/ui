@@ -112,12 +112,12 @@ describe("GraphViewHandle", () => {
 
   it("counts the DRAWN graph in the toolbar and the canvas label", () => {
     // A legend toggle is a primary control, so this is what a user sees every
-    // time they use one: the toolbar said "2 nodes · 1 rels" beside a canvas
+    // time they use one: the toolbar said "2 nodes · 1 link" beside a canvas
     // showing one node and nothing joining it, and the canvas `aria-label`
     // repeated the same wrong totals to a screen reader.
-    expect(container.textContent).toContain("2 nodes · 1 rels");
+    expect(container.textContent).toContain("2 nodes · 1 link");
     hideLabel("Person");
-    expect(container.textContent).toContain("1 nodes · 0 rels");
+    expect(container.textContent).toContain("1 node · 0 links");
   });
 
   it("reports edge endpoints as ids", () => {

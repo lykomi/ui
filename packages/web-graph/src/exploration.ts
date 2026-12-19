@@ -1,0 +1,65 @@
+import type { GraphEdge, GraphNode, GraphPayload } from "./model.ts";
+
+export type Perspective = "all" | "connections" | "structure";
+export type Direction = "both" | "incoming" | "outgoing";
+export interface ExpansionFilter {
+  perspective: Perspective;
+  direction: Direction;
+  relationshipType?: string;
+}
+export interface ExpansionSource {
+  load: (node: GraphNode, filter: ExpansionFilter) => Promise<GraphPayload | null>;
+  add: (payload: GraphPayload) => void;
+}
+
+export const isStructure = (edge: GraphEdge) =>
+  edge.emphasis === "muted" || edge.type === "HAS_CHILD";
+
+export function matchesEdge(edge: GraphEdge, anchor: string | undefined, filter: ExpansionFilter) {
+  if (filter.perspective !== "all" && isStructure(edge) !== (filter.perspective === "structure"))
+    return false;
+  if (filter.relationshipType && edge.type !== filter.relationshipType) return false;
+  if (filter.direction === "incoming") return edge.target === anchor;
+  if (filter.direction === "outgoing") return edge.source === anchor;
+  return true;
+}
+
+export function project(
+  data: GraphPayload,
+  entry: string | undefined,
+  focus: string | undefined,
+  filter: ExpansionFilter,
+  relation: string,
+) {
+  if (!focus && filter.perspective === "all" && filter.direction === "both" && !relation)
+    return data;
+  const anchor = focus ?? entry;
+  const edges = data.edges.filter((edge) => {
+    if (focus && edge.source !== focus && edge.target !== focus) return false;
+    if (relation && ((edge.type || "") === relation.slice(1)) === relation.startsWith("!"))
+      return false;
+    return matchesEdge(edge, anchor, filter);
+  });
+  const ids = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
+  return { ...data, edges, nodes: data.nodes.filter((n) => n.id === anchor || ids.has(n.id)) };
+}
+
+// Preview only direct, new edges. A shared neighbour can still add a new relationship.
+export function expansionSlice(
+  data: GraphPayload,
+  base: GraphPayload,
+  anchor: string,
+  filter: ExpansionFilter,
+  selected?: Set<string>,
+) {
+  const existing = new Set(base.edges.map((edge) => edge.id));
+  const edges = data.edges.filter(
+    (edge) =>
+      !existing.has(edge.id) &&
+      (edge.source === anchor || edge.target === anchor) &&
+      matchesEdge(edge, anchor, filter) &&
+      (!selected || selected.has(edge.id)),
+  );
+  const ids = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
+  return { ...data, edges, nodes: data.nodes.filter((node) => ids.has(node.id)) };
+}
