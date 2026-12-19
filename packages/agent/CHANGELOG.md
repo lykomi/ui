@@ -1,5 +1,7 @@
 # @iloveagents/foundry-agent
 
+## 0.61.1
+
 ## 0.61.0
 
 ## 0.60.4
