@@ -259,3 +259,57 @@ it("restores engine positions and refreshes the starting selection on merge", ()
   expect(handle.current!.getViewState().selection?.caption).toBe("Updated film");
   expect(container.querySelector("h2")?.textContent).toBe("Updated film");
 });
+
+it("keeps document structure hidden through focus and adds only matching preview rows", async () => {
+  const base = {
+    ...payload,
+    meta: { expanded: "n1" },
+    nodes: [...payload.nodes, { id: "folder", caption: "Archive" }],
+    edges: [...payload.edges, { id: "tree", source: "folder", target: "n1", type: "HAS_CHILD" }],
+  };
+  const neighbours = Array.from({ length: 12 }, (_, i) => ({
+    id: "ref" + i,
+    caption: "Report " + i,
+  }));
+  const load = vi.fn(async () => ({
+    ...payload,
+    nodes: [payload.nodes[0]!, ...neighbours],
+    edges: neighbours.map((n) => ({ id: "to" + n.id, type: "CITES", source: "n1", target: n.id })),
+  }));
+  const add = vi.fn();
+  act(() =>
+    root.render(
+      <GraphView
+        key="mixed"
+        data={base}
+        expansionSource={{ load, add }}
+        handleRef={handle}
+        forceTable
+      />,
+    ),
+  );
+  const click = async (label: string) =>
+    act(async () => {
+      [...container.querySelectorAll("button")]
+        .find((b) => b.textContent?.trim().startsWith(label))!
+        .click();
+    });
+  await click("◎ Start");
+  await click("Focus");
+  expect(handle.current!.getViewState().nodes).toHaveLength(2);
+  await click("Exit focus");
+  await click("Expand");
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="Search neighbours"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "report 11",
+    );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Add selection");
+  expect(add.mock.calls[0]![0].edges.map((e: { id: string }) => e.id)).toEqual(["toref11"]);
+  expect(handle.current!.getViewState().nodes).toHaveLength(2);
+  await click("All");
+  expect(handle.current!.getViewState().nodes).toHaveLength(3);
+});

@@ -268,9 +268,7 @@ export function GraphView({
   const entryId =
     typeof start === "string" && fullModel.nodes.some((n) => n.id === start) ? start : undefined;
   const [perspective, setPerspective] = useState<Perspective>(() =>
-    entryId && data.edges.some(isStructure) && data.edges.some((e) => !isStructure(e))
-      ? "connections"
-      : "all",
+    entryId && data.edges.some((e) => !isStructure(e)) ? "connections" : "all",
   );
   const [direction, setDirection] = useState<Direction>("both");
   const [history, setHistory] = useState<{ ids: string[]; index: number }>({ ids: [], index: -1 });
@@ -360,12 +358,15 @@ export function GraphView({
   }, [selection, filtered, state.clearSelection]);
   function resetFilters() {
     setPerspective("all");
+    clearNarrowing();
+  }
+  function clearNarrowing() {
     setRelation("");
     setDirection("both");
     state.showAllLabels();
   }
   function navigateFocus(node: GraphNode, index?: number) {
-    resetFilters();
+    clearNarrowing();
     setHistory((prev) =>
       index === undefined
         ? { ids: [...prev.ids.slice(0, prev.index + 1), node.id], index: prev.index + 1 }
@@ -375,7 +376,7 @@ export function GraphView({
   }
   function leaveFocus() {
     setHistory({ ids: [], index: -1 });
-    resetFilters();
+    clearNarrowing();
   }
   function expand(node: GraphNode) {
     if (expansionSource && variant === "full") {
@@ -882,10 +883,19 @@ export function GraphView({
                       }}
                       source={expansionSource}
                       onClose={() => setPreview(undefined)}
-                      onAdded={() => {
+                      onAdded={(slice) => {
                         setPreview(undefined);
                         if (focus && focus.id !== selection.node?.id) leaveFocus();
-                        else resetFilters();
+                        else clearNarrowing();
+                        // Never expose the entire document tree after adding a citation.
+                        // Widen only when the user explicitly adds another category.
+                        if (
+                          perspective !== "all" &&
+                          slice.edges.some(
+                            (edge) => isStructure(edge) !== (perspective === "structure"),
+                          )
+                        )
+                          setPerspective("all");
                       }}
                     />
                   ) : (

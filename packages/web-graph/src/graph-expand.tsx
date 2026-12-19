@@ -19,8 +19,9 @@ export function GraphExpand({
   initial: ExpansionFilter;
   captionKeys?: Record<string, string>;
   onClose: () => void;
-  onAdded: () => void;
+  onAdded: (slice: GraphPayload) => void;
 }) {
+  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpansionFilter>(initial);
   const [types, setTypes] = useState(
     () => new Set(base.edges.flatMap((e) => (e.type ? [e.type] : []))),
@@ -32,6 +33,7 @@ export function GraphExpand({
   const { load } = source;
   useEffect(() => {
     let current = true;
+    setQuery("");
     setResult(undefined);
     setError(false);
     void load(node, filter)
@@ -57,8 +59,22 @@ export function GraphExpand({
   for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
   const available = result && expansionSlice(result, base, node.id, filter);
   const byId = new Map(available?.nodes.map((n) => [n.id, n]));
+  const search = query.trim().toLowerCase();
+  const captions = new Map<string, string>();
+  const matches = (available?.edges ?? []).filter((e) => {
+    const other = byId.get(e.source === node.id ? e.target : e.source);
+    const caption = other
+      ? resolveCaption(other, keys.get(primaryLabel(other)))
+      : e.caption || "Related";
+    captions.set(e.id, caption);
+    return (
+      !search ||
+      caption.toLowerCase().includes(search) ||
+      (e.type ?? "").split("_").join(" ").toLowerCase().includes(search)
+    );
+  });
   const groups = new Map<string, string[]>();
-  for (const e of available?.edges ?? []) {
+  for (const e of matches) {
     const name = e.type || "Related";
     const group = groups.get(name) ?? [];
     group.push(e.id);
@@ -75,7 +91,9 @@ export function GraphExpand({
       return next;
     });
   }
-  const selected = result && expansionSlice(result, base, node.id, filter, chosen);
+  // Only checked rows visible in the preview are committed.
+  const visibleChoice = new Set(matches.filter((e) => chosen.has(e.id)).map((e) => e.id));
+  const selected = result && expansionSlice(result, base, node.id, filter, visibleChoice);
   const known = new Set(base.nodes.map((n) => n.id));
   const added = selected?.nodes.filter((n) => !known.has(n.id)).length ?? 0;
   const links = selected?.edges.length ?? 0;
@@ -145,9 +163,65 @@ export function GraphExpand({
             <p role="status">Partial results. Counts cover only the returned page.</p>
           )}
           {available?.edges.length === 0 ? (
-            <p role="status">No new links in this selection. Try another category or direction.</p>
+            <div className="space-y-2">
+              <p role="status">No new links in this selection.</p>
+              {filter.relationshipType || filter.direction !== "both" ? (
+                <button
+                  type="button"
+                  className="font-medium text-primary"
+                  onClick={() => setFilter({ direction: "both", perspective: filter.perspective })}
+                >
+                  Check both ways and all types
+                </button>
+              ) : filter.perspective !== "all" ? (
+                <button
+                  type="button"
+                  className="font-medium text-primary"
+                  onClick={() =>
+                    setFilter({
+                      direction: "both",
+                      perspective:
+                        filter.perspective === "connections" ? "structure" : "connections",
+                    })
+                  }
+                >
+                  {filter.perspective === "connections" ? "Explore structure" : "Check connections"}
+                </button>
+              ) : (
+                <p className="text-muted-foreground">Try expanding another node.</p>
+              )}
+            </div>
           ) : (
             <>
+              {(available?.edges.length ?? 0) > 6 && (
+                <div className="space-y-1.5">
+                  <input
+                    type="search"
+                    aria-label="Search neighbours"
+                    placeholder="Find a neighbour or relationship…"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    className="w-full rounded-md border bg-background px-2 py-1.5 text-xs"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <span role="status">
+                      {search ? matches.length + " matches · " : ""}
+                      {visibleChoice.size} selected
+                    </span>
+                    {matches.length > 0 && (
+                      <button
+                        type="button"
+                        className="font-medium text-primary"
+                        onClick={() => toggle(matches.map((e) => e.id))}
+                      >
+                        {visibleChoice.size === matches.length
+                          ? "Clear selection"
+                          : "Select all shown"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="max-h-60 space-y-2 overflow-auto">
                 {[...groups].map(([name, ids]) => (
                   <div key={name}>
@@ -161,11 +235,11 @@ export function GraphExpand({
                         {ids.filter((id) => chosen.has(id)).length} / {ids.length}
                       </span>
                     </button>
-                    {available?.edges
+                    {matches
                       .filter((e) => (e.type || "Related") === name)
                       .map((e) => {
                         const outgoing = e.source === node.id;
-                        const other = byId.get(outgoing ? e.target : e.source);
+
                         const Icon = outgoing ? ArrowUpRight : ArrowDownLeft;
                         return (
                           <label
@@ -181,10 +255,8 @@ export function GraphExpand({
                               aria-label={outgoing ? "Outgoing" : "Incoming"}
                               className="size-3 shrink-0"
                             />
-                            <span className="truncate">
-                              {other
-                                ? resolveCaption(other, keys.get(primaryLabel(other)))
-                                : e.caption || "Related"}
+                            <span className="truncate" title={captions.get(e.id)}>
+                              {captions.get(e.id)}
                             </span>
                           </label>
                         );
@@ -199,7 +271,7 @@ export function GraphExpand({
                 onClick={() => {
                   if (selected?.edges.length) {
                     source.add(selected);
-                    onAdded();
+                    onAdded(selected);
                   }
                 }}
               >

@@ -33,10 +33,12 @@ import {
  *
  * @returns whether the open graph was updated.
  */
-export function mergeIntoOpenGraph(payload: GraphPayload): boolean {
+export function mergeIntoOpenGraph(payload: GraphPayload, sourceId?: string): boolean {
   const panel = useToolPanelStore.getState();
   const content = panel.content;
   if (!panel.isOpen || content?.type !== GRAPH_PANEL_TYPE) return false;
+
+  if (sourceId && content.sourceId !== sourceId) return false;
 
   // The base is what the PANEL holds, not what the workspace published.
   // `setContent` below updates the panel synchronously; the workspace only
