@@ -205,7 +205,9 @@ export function GraphExpand({
                   />
                   <div className="flex items-center justify-between gap-2 text-muted-foreground">
                     <span role="status">
-                      {search ? matches.length + " matches · " : ""}
+                      {search
+                        ? matches.length + (matches.length === 1 ? " match · " : " matches · ")
+                        : ""}
                       {visibleChoice.size} selected
                     </span>
                     {matches.length > 0 && (

@@ -307,9 +307,50 @@ it("keeps document structure hidden through focus and adds only matching preview
     );
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  expect(container.textContent).toContain("1 match · 1 selected");
   await click("Add selection");
   expect(add.mock.calls[0]![0].edges.map((e: { id: string }) => e.id)).toEqual(["toref11"]);
   expect(handle.current!.getViewState().nodes).toHaveLength(2);
   await click("All");
   expect(handle.current!.getViewState().nodes).toHaveLength(3);
+});
+
+it("traces visible paths, inspects intermediate steps and resets hidden endpoints", () => {
+  const data = {
+    ...payload,
+    meta: { expanded: "n1" },
+    nodes: [...payload.nodes, { id: "n3", labels: ["File"], caption: "Script" }],
+    edges: [...payload.edges, { id: "e2", source: "n2", target: "n3", type: "CITES" }],
+  };
+  act(() => root.render(<GraphView key="path" data={data} handleRef={handle} forceTable />));
+  const bar = () => container.querySelector('[aria-label="Path explorer"]')!;
+  const click = (label: string, scope: Element = container) =>
+    act(() => {
+      [...scope.querySelectorAll("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === label)!
+        .click();
+    });
+  const choose = (id: string) =>
+    act(() => {
+      handle.current!.select(id);
+    });
+  choose("n3");
+  click("Trace path");
+  expect(bar().textContent).toContain("2 hops");
+  expect(bar().textContent).toContain("←DIRECTED");
+  expect(bar().textContent).toContain("CITES→");
+  expect(container.querySelectorAll("tr[data-highlighted]")).toHaveLength(5);
+  click("Fritz Lang", bar());
+  expect(handle.current!.getViewState().selection?.id).toBe("n2");
+  expect(bar().textContent).toContain("2 hops");
+  click("Reverse path");
+  expect(bar().textContent).toContain("←CITES");
+  click("Start here");
+  expect(bar().textContent).toContain("Select a destination");
+  choose("n3");
+  expect(bar().textContent).toContain("1 hop");
+  hideLabel("File");
+  expect(bar().textContent).not.toContain("Script");
+  click("Close path");
+  expect(bar()).toBeNull();
 });
