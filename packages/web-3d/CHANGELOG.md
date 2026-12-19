@@ -1,5 +1,12 @@
 # @iloveagents/foundry-web-3d
 
+## 0.1.29
+
+### Patch Changes
+
+- @lykomi/agent@0.61.0
+- @lykomi/web-primitives@0.61.0
+
 ## 0.1.28
 
 ### Patch Changes

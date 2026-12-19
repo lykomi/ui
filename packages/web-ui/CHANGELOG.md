@@ -1,5 +1,20 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.0
+
+### Minor Changes
+
+- 436a475: Keep the starting node visible in neighbourhood views, filter relationships, highlight nodes and types, and navigate connections in the inspector. Bound force layout settling after a drag.
+
+  Explore structure and connections separately, focus on a node with navigation history, and preview selected neighbours before adding them.
+
+  Expose the shared dropdown menu separately so standalone graphs can use it without loading the chat runtime.
+
+### Patch Changes
+
+- @lykomi/agent@0.61.0
+- @lykomi/web-primitives@0.61.0
+
 ## 0.60.4
 
 ### Patch Changes
