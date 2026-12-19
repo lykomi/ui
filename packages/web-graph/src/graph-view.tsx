@@ -1,6 +1,8 @@
-import { Route } from "lucide-react";
+import { ConnectionFinder } from "./connection-finder.tsx";
+import { PathCards, pathSnapshot } from "./path-cards.tsx";
+import { Route, Network, PanelsTopLeft } from "lucide-react";
 import { GraphPathBar } from "./graph-path-bar.tsx";
-import { tracePath } from "./graph-path.ts";
+import { tracePaths } from "./graph-path.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { GraphPerspectives } from "./graph-perspectives.tsx";
 import { GraphExpand } from "./graph-expand.tsx";
@@ -150,6 +152,8 @@ export interface GraphViewProps {
    * feeds a larger payload back in through `data` — the view never queries.
    */
   expansionSource?: ExpansionSource;
+  /** Render a host chat action from the selected route's visible facts. */
+  pathHelp?: (context: Record<string, unknown>) => ReactNode;
   onExpandNode?: (node: GraphNode) => void;
   onSelectionChange?: (node: GraphNode | null) => void;
   onEdgeSelectionChange?: (edge: GraphEdge | null) => void;
@@ -223,6 +227,7 @@ export function GraphView({
   limits = DEFAULT_LIMITS,
   onExpandNode,
   expansionSource,
+  pathHelp,
   onSelectionChange,
   onEdgeSelectionChange,
   onFullscreen,
@@ -350,7 +355,15 @@ export function GraphView({
   }, [model.nodes]);
 
   const { selection, selectNode: inspect } = state;
-  const [trace, setTrace] = useState<{ from?: string; to?: string }>();
+  const [trace, setTrace] = useState<{ from?: string; to?: string; route?: string }>();
+  const [cards, setCards] = useState(false);
+  const [finding, setFinding] = useState<string>();
+  const [pendingPath, setPendingPath] = useState<{
+    from: string;
+    to: string;
+    data: GraphPayload;
+  }>();
+  const [pathNotice, setPathNotice] = useState("");
   const selectNode = useCallback(
     (node: GraphNode | null) => {
       inspect(node);
@@ -433,10 +446,54 @@ export function GraphView({
     if (trace?.from !== undefined && !pathStart) setTrace({});
     else if (trace?.to !== undefined && !pathEnd) setTrace({ from: trace.from });
   }, [trace, pathStart, pathEnd]);
-  const path = useMemo(
-    () => (pathStart && pathEnd ? tracePath(visibleModel, pathStart.id, pathEnd.id) : undefined),
+  const paths = useMemo(
+    () => (pathStart && pathEnd ? tracePaths(visibleModel, pathStart.id, pathEnd.id) : []),
     [visibleModel, pathStart, pathEnd],
   );
+  const path = paths.find((p) => p.key === trace?.route) ?? paths[0];
+  const kindOf = (n: GraphNode) => styleMap.nameForLabel(primaryLabel(n));
+  const snapshot = path && pathHelp ? pathSnapshot(path, captionOf, kindOf) : undefined;
+  const finderOrigin = fullModel.nodes.find((n) => n.id === finding);
+  useEffect(() => {
+    if (!path) setCards(false);
+  }, [path]);
+  useEffect(() => {
+    if (!pendingPath || pendingPath.data === data) return;
+    const { from, to } = pendingPath;
+    setPendingPath(undefined);
+    if (
+      !visibleModel.nodes.some((n) => n.id === to) ||
+      !visibleModel.nodes.some((n) => n.id === from)
+    ) {
+      setPathNotice("This path is outside the drawing limit. Open a smaller graph and retry.");
+      return;
+    }
+    setTrace({ from, to });
+  }, [pendingPath, data, visibleModel]);
+  function connect(to: string, slice: GraphPayload) {
+    if (!finderOrigin) return;
+    const from = finderOrigin.id;
+    const loaded = new Set(data.edges.map((e) => e.id));
+    if (!fullModel.nodes.some((n) => n.id === to) && data.nodes.some((n) => n.id === to)) {
+      setFinding(undefined);
+      setPathNotice(
+        "This destination is outside the drawing limit. Open a smaller graph and retry.",
+      );
+      return;
+    }
+    const fresh = slice.edges.some((e) => !loaded.has(e.id));
+    if (fresh) {
+      if (!expansionSource || expansionSource.add(slice) === false) return;
+      setPendingPath({ from, to, data });
+    } else setTrace({ from, to });
+    setFinding(undefined);
+    setCards(false);
+    setPreview(undefined);
+    leaveFocus();
+    state.clearSelection();
+    state.setQuery("");
+    setPerspective(slice.edges.some(isStructure) ? "all" : "connections");
+  }
 
   /**
    * Report changes, and ONLY changes.
@@ -690,7 +747,13 @@ export function GraphView({
         // No control where there is no choice: a host that pinned the table
         // with `forceTable`, or an environment with no canvas to go back to.
         onToggleTable={
-          forceTable || noCanvas ? undefined : () => setTableRequested((shown) => !shown)
+          forceTable || noCanvas
+            ? undefined
+            : () => {
+                setCards(false);
+                setFinding(undefined);
+                setTableRequested((shown) => !shown);
+              }
         }
         layout={useTable ? undefined : layout}
         onLayoutChange={(next) => {
@@ -710,109 +773,183 @@ export function GraphView({
           Fullscreen could not open. Please try again.
         </p>
       )}
-      {variant === "full" &&
-        (entry || focus || types.size > 0 || counts.size > 1 || marks.size > 0) && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <GraphPerspectives
-              counts={totals}
-              perspective={perspective}
-              change={(next) => {
-                setPerspective(next);
-                setRelation("");
-              }}
-              direction={direction}
-              orient={entry || focus ? setDirection : undefined}
-              anchor={focus ? captionOf(focus) : undefined}
-              back={travel(history.index - 1)}
-              forward={travel(history.index + 1)}
-              exit={leaveFocus}
-            />
-            {entry && (
-              <button
-                type="button"
-                className="max-w-64 truncate rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground"
-                title={captionOf(entry)}
-                onClick={() => {
-                  if (focus) leaveFocus();
-                  if (state.hiddenLabels.has(primaryLabel(entry)))
-                    state.toggleLabel(primaryLabel(entry));
-                  selectNode(entry);
-                  afterDrawer(() => canvasRef.current?.centerOn(entry.id));
-                }}
-              >
-                ◎ Start · {captionOf(entry)}
-              </button>
-            )}
+      {variant === "full" && (entry || focus || fullModel.nodes.length > 0 || marks.size > 0) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <GraphPerspectives
+            counts={totals}
+            perspective={perspective}
+            change={(next) => {
+              setPerspective(next);
+              setRelation("");
+            }}
+            direction={direction}
+            orient={entry || focus ? setDirection : undefined}
+            anchor={focus ? captionOf(focus) : undefined}
+            back={travel(history.index - 1)}
+            forward={travel(history.index + 1)}
+            exit={leaveFocus}
+          />
+          {entry && (
             <button
               type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 font-medium hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              aria-pressed={!!trace}
-              title="Trace a path through visible connections in either direction"
+              className="max-w-64 truncate rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground"
+              title={captionOf(entry)}
               onClick={() => {
-                if (trace) return setTrace(undefined);
-                const selected = selectionDrawn ? selection.node?.id : undefined;
-                const origin = [focusId, entryId, selected].find((id) =>
-                  visibleModel.nodes.some((n) => n.id === id),
-                );
-                setTrace({ from: origin, to: selected !== origin ? selected : undefined });
+                if (focus) leaveFocus();
+                if (state.hiddenLabels.has(primaryLabel(entry)))
+                  state.toggleLabel(primaryLabel(entry));
+                selectNode(entry);
+                afterDrawer(() => canvasRef.current?.centerOn(entry.id));
               }}
             >
-              <Route className="size-3.5" /> Trace path
+              ◎ Start · {captionOf(entry)}
             </button>
-            {types.size > 1 && (
-              <GraphDropdown
-                label="Filter relationships"
-                value={relation}
-                className="max-w-56"
-                onChange={(value) => {
-                  setRelation(value);
-                  if (value) setPerspective("all");
-                }}
-                options={[
-                  { value: "", label: "All relationships" },
-                  ...[...types].map(([type, count]) => ({
-                    value: "#" + type,
-                    label: (type || "Untyped") + " · " + count,
-                  })),
-                  ...[...types.keys()].map((type, i) => ({
-                    value: "!" + type,
-                    label: "All except " + (type || "Untyped"),
-                    separator: i === 0,
-                  })),
-                ]}
-              />
-            )}
-            {(counts.size > 1 || accent) && (
-              <GraphDropdown
-                label="Highlight node type"
-                value={accent}
-                className="max-w-48"
-                onChange={setAccent}
-                options={[
-                  { value: "", label: "Highlight type…" },
-                  ...[...counts.keys()].map((value) => ({
-                    value,
-                    label: styleMap.nameForLabel(value),
-                  })),
-                ]}
-              />
-            )}
-            {(marks.size > 0 || accent) && (
-              <button
-                type="button"
-                className="underline"
-                onClick={() => {
-                  setMarks(new Set());
-                  setAccent("");
-                }}
-              >
-                Clear highlights
-              </button>
-            )}
-          </div>
-        )}
-      {trace && variant === "full" && (
+          )}
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 font-medium hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            aria-pressed={!!trace}
+            title="Trace a path through visible connections in either direction"
+            onClick={() => {
+              if (trace) return setTrace(undefined);
+              const selected = selectionDrawn ? selection.node?.id : undefined;
+              const origin = [focusId, entryId, selected].find((id) =>
+                visibleModel.nodes.some((n) => n.id === id),
+              );
+              setTrace({ from: origin, to: selected !== origin ? selected : undefined });
+            }}
+          >
+            <Route className="size-3.5" /> Trace path
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium hover:bg-accent aria-pressed:bg-accent"
+            aria-pressed={!!finderOrigin}
+            disabled={!visibleModel.nodes.length}
+            onClick={() => {
+              const origin =
+                (selectionDrawn && selection.node) ||
+                pathStart ||
+                focus ||
+                visibleModel.nodes.find((n) => n.id === entryId) ||
+                visibleModel.nodes[0];
+              setFinding(finderOrigin ? undefined : origin?.id);
+              setPathNotice("");
+              setPendingPath(undefined);
+            }}
+          >
+            <Network className="size-3.5" /> Find connections
+          </button>
+          {types.size > 1 && (
+            <GraphDropdown
+              label="Filter relationships"
+              value={relation}
+              className="max-w-56"
+              onChange={(value) => {
+                setRelation(value);
+                if (value) setPerspective("all");
+              }}
+              options={[
+                { value: "", label: "All relationships" },
+                ...[...types].map(([type, count]) => ({
+                  value: "#" + type,
+                  label: (type || "Untyped") + " · " + count,
+                })),
+                ...[...types.keys()].map((type, i) => ({
+                  value: "!" + type,
+                  label: "All except " + (type || "Untyped"),
+                  separator: i === 0,
+                })),
+              ]}
+            />
+          )}
+          {(counts.size > 1 || accent) && (
+            <GraphDropdown
+              label="Highlight node type"
+              value={accent}
+              className="max-w-48"
+              onChange={setAccent}
+              options={[
+                { value: "", label: "Highlight type…" },
+                ...[...counts.keys()].map((value) => ({
+                  value,
+                  label: styleMap.nameForLabel(value),
+                })),
+              ]}
+            />
+          )}
+          {(marks.size > 0 || accent) && (
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                setMarks(new Set());
+                setAccent("");
+              }}
+            >
+              Clear highlights
+            </button>
+          )}
+        </div>
+      )}
+      {pathNotice && (
+        <button
+          type="button"
+          className="text-xs text-muted-foreground"
+          onClick={() => setPathNotice("")}
+        >
+          {pathNotice} ×
+        </button>
+      )}
+      {trace && variant === "full" && !finderOrigin && (
         <GraphPathBar
+          actions={
+            path && (
+              <>
+                {paths.length > 1 && (
+                  <GraphDropdown
+                    label="Alternative paths"
+                    value={path.key}
+                    className="max-w-64"
+                    options={paths.map((p, i) => ({
+                      value: p.key,
+                      label:
+                        "Path " +
+                        (i + 1) +
+                        " of " +
+                        paths.length +
+                        " · " +
+                        p.edges.size +
+                        (p.edges.size === 1 ? " hop" : " hops") +
+                        (p.structural ? " · structure" : "") +
+                        (p.steps.length > 2 ? " via " + captionOf(p.steps[1]!.node) : ""),
+                    }))}
+                    onChange={(route) => {
+                      setTrace({ ...trace, route });
+                      state.clearSelection();
+                    }}
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-pressed={cards}
+                  onClick={() => {
+                    setCards(!cards);
+                    state.clearSelection();
+                  }}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  <PanelsTopLeft className="size-3.5" />
+                  Path only
+                </button>
+                {snapshot ? (
+                  pathHelp?.(snapshot)
+                ) : pathHelp ? (
+                  <span>Choose a shorter path to explain.</span>
+                ) : null}
+              </>
+            )
+          }
           path={path}
           start={pathStart}
           end={pathEnd}
@@ -824,8 +961,10 @@ export function GraphView({
           }}
           selected={selectionDrawn ? (selection.node ?? undefined) : undefined}
           restart={() => setTrace({ from: selection.node?.id })}
-          swap={() => setTrace({ from: trace.to, to: trace.from })}
-          fit={useTable || !path ? undefined : () => canvasRef.current?.fitPath(path.nodes)}
+          swap={() => setTrace({ from: trace.to, to: trace.from, route: path?.key })}
+          fit={
+            cards || useTable || !path ? undefined : () => canvasRef.current?.fitPath(path.nodes)
+          }
           close={() => setTrace(undefined)}
         />
       )}
@@ -863,72 +1002,99 @@ export function GraphView({
           ref={setCanvasHost}
           className="border-border bg-background relative min-h-0 flex-1 overflow-hidden rounded-lg border"
         >
-          {isEmpty ? (
-            <GraphEmptyState />
-          ) : useTable ? (
-            <GraphTable
-              highlights={path?.nodes ?? highlights}
-              pathEdges={path?.edges}
-              model={visibleModel}
-              styleMap={styleMap}
-              onSelectNode={selectNode}
-              onSelectEdge={state.selectEdge}
-              className="h-full"
+          <div
+            className={cn("absolute inset-0", (finderOrigin || (cards && path)) && "invisible")}
+            inert={!!finderOrigin || !!(cards && path)}
+          >
+            {isEmpty ? (
+              <GraphEmptyState />
+            ) : useTable ? (
+              <GraphTable
+                highlights={path?.nodes ?? highlights}
+                pathEdges={path?.edges}
+                model={visibleModel}
+                styleMap={styleMap}
+                onSelectNode={selectNode}
+                onSelectEdge={state.selectEdge}
+                className="h-full"
+              />
+            ) : (
+              // `role="img"` wraps the CANVAS ONLY. ARIA exposes the descendants
+              // of an image as presentational, so with this on the box that also
+              // holds `GraphInspector`, selecting a node deleted the whole
+              // drawer — its dialog, its property rows, its Pin/Freeze/Expand
+              // controls — from the accessibility tree, at exactly the moment
+              // the user asked to inspect something.
+              //
+              // The canvas itself genuinely is one opaque element to a screen
+              // reader: the nodes and relationships are pixels, and no labelling
+              // changes that. So the region says what it holds and where the
+              // readable form is; the toolbar's button is what gets you there.
+              <div
+                role="img"
+                onWheelCapture={() => canvasRef.current?.cancelAutoFit()}
+                onPointerDownCapture={() => canvasRef.current?.cancelAutoFit()}
+                aria-label={
+                  // Same numbers the sighted user is given, for the same reason.
+                  `Graph: ${visibleModel.nodes.length} nodes, ${visibleModel.links.length} relationships. ` +
+                  `Use "Show as a table" for a readable version.`
+                }
+                className="absolute inset-0"
+              >
+                <Suspense fallback={<GraphEmptyState message="Loading graph…" />}>
+                  {size.width > 0 && size.height > 0 && (
+                    <GraphCanvas
+                      entryId={entry?.id}
+                      highlights={path?.nodes ?? highlights}
+                      pathEdges={path?.edges}
+                      model={model}
+                      styleMap={styleMap}
+                      theme={theme}
+                      state={{ ...state, selectNode }}
+                      width={size.width}
+                      height={size.height}
+                      onExpandNode={requestExpand}
+                      insetRight={inspectorInset}
+                      handleRef={canvasRef}
+                      reducedMotion={reducedMotion}
+                      layout={layout}
+                      clickShowsDetails={variant === "full"}
+                      onLayoutUnavailable={() => {
+                        setLayout("force");
+                        setLayoutNotice(
+                          "This graph has a cycle, so it cannot be drawn as a hierarchy. Showing the force layout.",
+                        );
+                      }}
+                    />
+                  )}
+                </Suspense>
+              </div>
+            )}
+          </div>
+          {finderOrigin ? (
+            <ConnectionFinder
+              key={finderOrigin.id}
+              origin={finderOrigin}
+              changeStart={setFinding}
+              source={expansionSource}
+              base={data}
+              caption={captionOf}
+              kind={kindOf}
+              close={() => setFinding(undefined)}
+              choose={connect}
             />
-          ) : (
-            // `role="img"` wraps the CANVAS ONLY. ARIA exposes the descendants
-            // of an image as presentational, so with this on the box that also
-            // holds `GraphInspector`, selecting a node deleted the whole
-            // drawer — its dialog, its property rows, its Pin/Freeze/Expand
-            // controls — from the accessibility tree, at exactly the moment
-            // the user asked to inspect something.
-            //
-            // The canvas itself genuinely is one opaque element to a screen
-            // reader: the nodes and relationships are pixels, and no labelling
-            // changes that. So the region says what it holds and where the
-            // readable form is; the toolbar's button is what gets you there.
-            <div
-              role="img"
-              onWheelCapture={() => canvasRef.current?.cancelAutoFit()}
-              onPointerDownCapture={() => canvasRef.current?.cancelAutoFit()}
-              aria-label={
-                // Same numbers the sighted user is given, for the same reason.
-                `Graph: ${visibleModel.nodes.length} nodes, ${visibleModel.links.length} relationships. ` +
-                `Use "Show as a table" for a readable version.`
-              }
-              className="absolute inset-0"
-            >
-              <Suspense fallback={<GraphEmptyState message="Loading graph…" />}>
-                {size.width > 0 && size.height > 0 && (
-                  <GraphCanvas
-                    entryId={entry?.id}
-                    highlights={path?.nodes ?? highlights}
-                    pathEdges={path?.edges}
-                    model={model}
-                    styleMap={styleMap}
-                    theme={theme}
-                    state={{ ...state, selectNode }}
-                    width={size.width}
-                    height={size.height}
-                    onExpandNode={requestExpand}
-                    insetRight={inspectorInset}
-                    handleRef={canvasRef}
-                    reducedMotion={reducedMotion}
-                    layout={layout}
-                    clickShowsDetails={variant === "full"}
-                    onLayoutUnavailable={() => {
-                      setLayout("force");
-                      setLayoutNotice(
-                        "This graph has a cycle, so it cannot be drawn as a hierarchy. Showing the force layout.",
-                      );
-                    }}
-                  />
-                )}
-              </Suspense>
-            </div>
-          )}
-
-          {showsInspector && (
+          ) : cards && path ? (
+            <PathCards
+              path={path}
+              caption={captionOf}
+              kind={kindOf}
+              color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+              inspect={inspect}
+              selected={selection.node?.id}
+              inset={inspectorInset}
+            />
+          ) : null}
+          {showsInspector && !finderOrigin && (
             <GraphInspector
               width={inspectorWidth}
               maxWidth={size.width > 0 ? Math.min(640, size.width * 0.85) : 640}

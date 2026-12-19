@@ -354,3 +354,52 @@ it("traces visible paths, inspects intermediate steps and resets hidden endpoint
   click("Close path");
   expect(bar()).toBeNull();
 });
+
+it("discovers an unseen destination and opens only the connecting cards", async () => {
+  const start = { ...payload, meta: { expanded: "n1" } };
+  const next = {
+    ...payload,
+    nodes: [payload.nodes[1]!, { id: "script", caption: "Screenplay" }],
+    edges: [{ id: "credit", source: "n2", target: "script", type: "WROTE" }],
+  };
+  const load = vi.fn(async (n: { id: string }) => (n.id === "n1" ? start : next));
+  const add = vi.fn((slice: GraphPayload) => {
+    root.render(
+      <GraphView
+        key="discover"
+        data={{ ...start, nodes: slice.nodes, edges: slice.edges }}
+        handleRef={handle}
+        forceTable
+        expansionSource={{ load, add }}
+      />,
+    );
+  });
+  act(() =>
+    root.render(
+      <GraphView
+        key="discover"
+        data={start}
+        handleRef={handle}
+        forceTable
+        expansionSource={{ load, add }}
+      />,
+    ),
+  );
+  const click = async (label: string, scope: Element = container) =>
+    act(async () => {
+      [...scope.querySelectorAll("button")]
+        .find((b) => b.textContent?.trim().startsWith(label))!
+        .click();
+    });
+  await click("Find connections");
+  await click("Discover nearby");
+  await click("Screenplay", container.querySelector('[aria-label="Find connections"]')!);
+  expect(add).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('[aria-label="Path explorer"]')?.textContent).toContain("2 hops");
+  await click("Path only");
+  const cards = container.querySelector('[aria-label="Path cards"]')!;
+  expect(cards.querySelectorAll("button")).toHaveLength(3);
+  expect(cards.textContent).toContain("WROTE");
+  await click("Path only");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+});

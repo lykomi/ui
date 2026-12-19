@@ -1,4 +1,4 @@
-import type { ExpansionFilter } from "../exploration.ts";
+import type { ConnectionLookup, ExpansionFilter } from "../exploration.ts";
 import type { GraphNode, GraphPayload } from "../model.ts";
 
 /** How far out an expansion reaches. */
@@ -13,10 +13,10 @@ export interface GraphExpandOptions extends Partial<ExpansionFilter> {
  * host cannot expand this node itself — the panel then asks the agent, as it
  * does with no expander at all.
  */
-export type GraphExpander = (
+export type GraphExpander = ((
   node: GraphNode,
   options: GraphExpandOptions,
-) => Promise<GraphPayload | null>;
+) => Promise<GraphPayload | null>) & { lookup?: ConnectionLookup };
 
 let current: GraphExpander | null = null;
 
