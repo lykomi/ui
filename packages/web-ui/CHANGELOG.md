@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.1
+
+### Patch Changes
+
+- 8edab5e: Show the selected graph node in the compact chat context and use its legend name in conversation references.
+  - @lykomi/agent@0.61.1
+  - @lykomi/web-primitives@0.61.1
+
 ## 0.61.0
 
 ### Minor Changes
