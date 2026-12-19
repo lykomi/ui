@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.2
+
+### Patch Changes
+
+- 8876b36: Open the mobile navigation tree on first use and keep the closed drawer out of keyboard navigation. Expanding a folder updates only subscribers to that folder.
+  - @lykomi/agent@0.61.2
+  - @lykomi/web-primitives@0.61.2
+
 ## 0.61.1
 
 ### Patch Changes
