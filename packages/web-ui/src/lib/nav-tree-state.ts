@@ -1,16 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 // Branches belong to this document's working set. Persistent group preferences
 // (for example a collapsed Admin section) deliberately use separate storage.
-let expanded: ReadonlyMap<string, boolean> = new Map();
-const listeners = new Set<() => void>();
-const read = () => expanded;
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
+const expanded = new Map<string, boolean>();
+// The same destination can appear in both navigation surfaces. Notify
+// those rows together without redrawing every unrelated branch.
+const listeners = new Map<string, Set<() => void>>();
 
 export function useTreeExpanded(
   to: string,
@@ -19,17 +14,30 @@ export function useTreeExpanded(
   forceClosed = false,
   forceOpen = false,
 ): [boolean, (expanded: boolean) => void] {
-  const state = useSyncExternalStore(subscribe, read, read);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const branch = listeners.get(to) ?? new Set<() => void>();
+      listeners.set(to, branch);
+      branch.add(listener);
+      return () => {
+        branch.delete(listener);
+        if (!branch.size) listeners.delete(to);
+      };
+    },
+    [to],
+  );
+  const read = () => expanded.get(to);
+  const choice = useSyncExternalStore(subscribe, read, read);
   // Heading/hidden presentation never overwrites the user's disclosure choice.
-  const isExpanded = !forceClosed && (forceOpen || (state.get(to) ?? inside));
+  const isExpanded = !forceClosed && (forceOpen || (choice ?? inside));
   const callback = useRef(onExpandedChange);
   callback.current = onExpandedChange;
   const available = Boolean(onExpandedChange);
   const reported = useRef<{ to: string; expanded: boolean; available: boolean } | null>(null);
   const setExpanded = (value: boolean) => {
     if (expanded.get(to) === value) return;
-    expanded = new Map(expanded).set(to, value);
-    for (const listener of listeners) listener();
+    expanded.set(to, value);
+    listeners.get(to)?.forEach((notify) => notify());
   };
   useEffect(() => {
     if (inside && !forceClosed && !forceOpen && !expanded.has(to)) setExpanded(true);

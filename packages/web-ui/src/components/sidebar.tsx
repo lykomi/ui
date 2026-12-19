@@ -2351,6 +2351,10 @@ function SidebarFooterActions() {
 function MobileDrawer({ footer, ...view }: SidebarViewProps & { footer?: ReactNode }) {
   const isMobileOpen = useSidebarStore((s) => s.isMobileOpen);
   const closeMobile = useSidebarStore((s) => s.closeMobile);
+  // Avoid a second subscribed tree on desktop. After the first opening,
+  // keep the drawer mounted for its closing transition and expanded branches.
+  const [hasOpened, setHasOpened] = useState(isMobileOpen);
+  if (isMobileOpen && !hasOpened) setHasOpened(true);
   const locationKey = useLocation().key;
   const previousLocationKey = useRef(locationKey);
   useEffect(() => {
@@ -2392,12 +2396,9 @@ function MobileDrawer({ footer, ...view }: SidebarViewProps & { footer?: ReactNo
 
       {/* Drawer */}
       <aside
-        // Both surfaces mount at once (one hidden by CSS). This attribute is
-        // the only stable way for a test or an E2E selector to say WHICH one
-        // it means — they carry identical roles, labels and inner markup, and
-        // each keeps its own expand/collapse state, so an unscoped query
-        // silently mixes the two.
         data-sidebar-surface="mobile"
+        inert={!isMobileOpen}
+        aria-hidden={!isMobileOpen}
         className={cn(
           "fixed top-0 left-0 z-50 h-dvh",
           "flex flex-col",
@@ -2409,8 +2410,12 @@ function MobileDrawer({ footer, ...view }: SidebarViewProps & { footer?: ReactNo
         role="complementary"
         aria-label="Navigation sidebar"
       >
-        <SidebarContent collapsed={false} onCollapse={closeMobile} {...view} />
-        {footer}
+        {hasOpened && (
+          <>
+            <SidebarContent collapsed={false} onCollapse={closeMobile} {...view} />
+            {footer}
+          </>
+        )}
       </aside>
     </>
   );
