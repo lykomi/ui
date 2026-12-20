@@ -274,3 +274,23 @@ it("keeps hints and workspace positions independent of force pins", async () => 
   expect(model.nodes[0].fx).toBe(72);
   expect(reconcileGraphModel(payload, cache).model.nodes[1].hasMoreConnections).toBeUndefined();
 });
+
+it("refreshes a selection made from a layout copy on data changes", async () => {
+  const { useGraphViewState } = await import("../use-graph-view-state.ts");
+  function Example({ data }: { data: GraphPayload }) {
+    const state = useGraphViewState(data, (n) => n.id);
+    return (
+      <button onClick={() => state.selectNode({ ...data.nodes[0] })}>
+        {state.selection.node?.caption}
+      </button>
+    );
+  }
+  act(() => root.render(<Example data={payload} />));
+  act(() => container.querySelector("button")!.click());
+  act(() =>
+    root.render(
+      <Example data={{ ...payload, nodes: [{ ...payload.nodes[0], caption: "Updated" }] }} />,
+    ),
+  );
+  expect(container.textContent).toBe("Updated");
+});

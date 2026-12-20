@@ -582,6 +582,8 @@ export function GraphView({
         selection.node.id,
         selection.node.labels ?? [],
         selection.node.caption ?? null,
+        selection.node.workspaceName ?? null,
+        selection.node.hasMoreConnections ?? null,
         selection.node.details ?? [],
         selection.node.properties ?? {},
       ]

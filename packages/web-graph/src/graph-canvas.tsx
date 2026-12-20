@@ -316,8 +316,7 @@ export function GraphCanvas({
   clickShowsDetails = false,
 }: GraphCanvasProps) {
   const engineRef = useRef<ForceGraphMethods<EngineNode, EngineLink> | undefined>(undefined);
-  const hiddenLabelsRef = useRef(state.hiddenLabels);
-  hiddenLabelsRef.current = state.hiddenLabels;
+  const drawnRef = useRef<ReadonlySet<string>>(new Set());
   const sizeRef = useRef({ width, height });
   sizeRef.current = { width, height };
   const insetRightRef = useRef(insetRight);
@@ -341,16 +340,15 @@ export function GraphCanvas({
     const inset = insetRightRef.current;
     // Framed here rather than by `zoomToFit`, which has no upper bound: the
     // fit is capped (`FIT_MAX_ZOOM`) while the zoom by hand is not.
-    const boxes = regionRef.current;
+    const boxes = regionRef.current?.filter((b) => b.ids.some((id) => drawnRef.current.has(id)));
     const box =
       boxes?.length && !ids
         ? {
-            x: [0, Math.max(...boxes.map((b) => b.x + b.width))],
-            y: [0, Math.max(...boxes.map((b) => b.y + b.height))],
+            x: [Math.min(...boxes.map((b) => b.x)), Math.max(...boxes.map((b) => b.x + b.width))],
+            y: [Math.min(...boxes.map((b) => b.y)), Math.max(...boxes.map((b) => b.y + b.height))],
           }
         : engine.getGraphBbox(
-            (node) =>
-              (!ids || ids.has(node.id)) && !hiddenLabelsRef.current.has(primaryLabel(node)),
+            (node) => (!ids || ids.has(node.id)) && drawnRef.current.has(node.id),
           );
     const { width: w, height: h } = sizeRef.current;
     if (!box || w <= 0 || h <= 0) return;
@@ -474,6 +472,11 @@ export function GraphCanvas({
     () => new Set(model.nodes.filter((n) => !hiddenLabels.has(primaryLabel(n))).map((n) => n.id)),
     [model.nodes, hiddenLabels],
   );
+  drawnRef.current = drawn;
+  // A filter during the initial settle must not restart camera framing.
+  useEffect(() => {
+    autoFitCancelledRef.current = true;
+  }, [drawn]);
   const drawnLinks = useMemo(() => new Set(model.links.map((e) => e.id)), [model.links]);
   const isHidden = useCallback((node: GraphNode) => !drawn.has(node.id), [drawn]);
 

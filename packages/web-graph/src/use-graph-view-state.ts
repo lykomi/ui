@@ -113,14 +113,31 @@ export function useGraphViewState(
    * go on describing a node the canvas no longer contains, with an Expand
    * button that queries something nobody can see.
    *
-   * Only DROPS; it never swaps in the equivalent node from the new payload.
+   * Refresh changed content only. Grouped layouts select independent copies.
    * Hosts pass `data` as a fresh object on many renders, and replacing the
    * selection with an equal-but-different object every time is a render loop.
    */
   useEffect(() => {
     setSelection((prev) => {
-      if (prev.node && !payload.nodes.some((node) => node.id === prev.node?.id)) {
-        return EMPTY_SELECTION;
+      if (prev.node) {
+        const fresh = payload.nodes.find((n) => n.id === prev.node?.id);
+        if (!fresh) return EMPTY_SELECTION;
+        const { labels, caption, properties, details, workspaceName, hasMoreConnections } =
+          prev.node;
+        if (
+          !deepEqual(
+            [labels, caption, properties, details, workspaceName, hasMoreConnections],
+            [
+              fresh.labels,
+              fresh.caption,
+              fresh.properties,
+              fresh.details,
+              fresh.workspaceName,
+              fresh.hasMoreConnections,
+            ],
+          )
+        )
+          return { node: fresh, edge: null };
       }
       if (prev.edge) {
         const fresh = payload.edges.find((edge) => edge.id === prev.edge?.id);
