@@ -1,3 +1,4 @@
+import { usePathAlternatives } from "./use-path-alternatives.tsx";
 import { groupWorkspaces } from "./workspace-layout.ts";
 import { moreNeighbours } from "./more-neighbours.ts";
 import { routeOverlay } from "./route-overlay.ts";
@@ -406,12 +407,15 @@ export function GraphView({
   const [finding, setFinding] = useState<string | undefined>(() =>
     variant === "full" && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
   );
+
   const [pendingPath, setPendingPath] = useState<{
     from: string;
     to: string;
     data: GraphPayload;
+    available?: GraphPayload;
   }>();
   const [pathNotice, setPathNotice] = useState("");
+  const alternatives = usePathAlternatives(data, expansionSource, trace, finding, setPathNotice);
   const selectNode = useCallback(
     (node: GraphNode | null) => {
       inspect(node);
@@ -571,8 +575,9 @@ export function GraphView({
       return;
     }
     setTrace({ from, to });
-  }, [pendingPath, data, visibleModel]);
-  function connect(to: string, slice: GraphPayload) {
+    if (pendingPath.available) alternatives.search(from, to, pendingPath.available);
+  }, [pendingPath, data, visibleModel, alternatives]);
+  function connect(to: string, slice: GraphPayload, available?: GraphPayload) {
     if (!finderOrigin) return;
     const from = finderOrigin.id;
     const loaded = new Set(data.edges.map((e) => e.id));
@@ -587,8 +592,11 @@ export function GraphView({
     const fresh = slice.edges.some((e) => !loaded.has(e.id));
     if (fresh) {
       if (!expansionSource || expansionSource.add(slice) === false) return;
-      setPendingPath({ from, to, data });
-    } else setTrace({ from, to });
+      setPendingPath({ from, to, data, available });
+    } else {
+      setTrace({ from, to });
+      if (available) alternatives.search(from, to, available);
+    }
     rememberPath();
     setFinding(undefined);
     setCards(false);
@@ -1101,6 +1109,7 @@ export function GraphView({
           )}
         </div>
       )}
+      {alternatives.status}
       {pathNotice && (
         <button
           type="button"

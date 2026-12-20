@@ -1,3 +1,4 @@
+import { isStructure } from "./exploration.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Search, X, ArrowRight, Network } from "lucide-react";
@@ -10,6 +11,19 @@ import {
   type GraphNode,
   type GraphPayload,
 } from "./model.ts";
+
+// Include already discovered alternatives even if the host is offline.
+// Keep unrelated branches out of the visible graph.
+export function directRoutes(available: GraphPayload, from: string, to: string) {
+  const edges = available.edges.filter((e) => !isStructure(e));
+  if (
+    !edges.some(
+      (e) => (e.source === from && e.target === to) || (e.source === to && e.target === from),
+    )
+  )
+    return;
+  return connectionSlice({ ...available, edges }, from, to);
+}
 
 export const finderWidth = (width: number) => Math.min(416, width * 0.85);
 
@@ -36,20 +50,20 @@ export function ConnectionFinder({
   caption: (n: GraphNode) => string;
   kind: (n: GraphNode) => string;
   close: () => void;
-  choose: (id: string, slice: GraphPayload) => void;
+  choose: (id: string, slice: GraphPayload, available?: GraphPayload) => void;
 }) {
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<ConnectionTarget[]>([]);
   const [notice, setNotice] = useState("");
   const [nearby, setNearby] = useState<GraphPayload>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const lookup = source?.lookup;
   const text = query.trim();
   useEffect(() => {
-    setBusy(false);
+    setBusy("");
     setNearby(undefined);
     setNotice("");
     return () => request.current?.abort();
@@ -95,7 +109,7 @@ export function ConnectionFinder({
     request.current = controller;
     const { signal } = controller;
     setNotice("");
-    setBusy(true);
+    setBusy(target ? "Loading destination…" : "Discovering nearby connections…");
     try {
       const goal =
         target &&
@@ -109,6 +123,15 @@ export function ConnectionFinder({
         return;
       }
       const destination = goal && ("nodes" in goal ? goal.nodes.find((n) => n.id === id) : goal);
+      if (destination && typeof id === "string" && source) {
+        const available = goal && "nodes" in goal ? mergeGraphPayloads(graph, goal) : graph;
+        const slice = directRoutes(available, origin.id, id);
+        if (slice) {
+          choose(id, slice, available);
+          return;
+        }
+      }
+      if (target) setBusy("Searching for connecting paths…");
       const server =
         destination && source?.paths ? await source.paths(origin, destination, signal) : null;
       if (signal.aborted) return;
@@ -142,7 +165,7 @@ export function ConnectionFinder({
     } catch {
       if (!signal.aborted) setNotice("Could not load this connection. Try another item or retry.");
     } finally {
-      if (!signal.aborted) setBusy(false);
+      if (!signal.aborted) setBusy("");
     }
   }
   const row =
@@ -207,7 +230,7 @@ export function ConnectionFinder({
               setQuery(e.target.value);
               setNotice("");
             }}
-            disabled={busy}
+            disabled={!!busy}
             placeholder={
               lookup && !nearby ? "Search this graph and accessible items…" : "Search destinations…"
             }
@@ -217,7 +240,7 @@ export function ConnectionFinder({
         {source && (
           <button
             type="button"
-            disabled={busy}
+            disabled={!!busy}
             className="inline-flex items-center gap-2 text-xs font-medium text-primary"
             onClick={() => {
               if (nearby) {
@@ -238,16 +261,15 @@ export function ConnectionFinder({
           Opening a route resets focus and filters. Only its paths are added.
         </p>
         <div role="status" className="text-xs text-muted-foreground">
-          {busy
-            ? "Finding paths…"
-            : notice ||
-              (failed
-                ? "Item search unavailable. Try a graph node."
-                : searching
-                  ? "Searching items…"
-                  : !rows.length && !remote.length
-                    ? "No matching destinations."
-                    : "")}
+          {busy ||
+            notice ||
+            (failed
+              ? "Item search unavailable. Try a graph node."
+              : searching
+                ? "Searching items…"
+                : !rows.length && !remote.length
+                  ? "No matching destinations."
+                  : "")}
         </div>
         {!busy && (
           <>
