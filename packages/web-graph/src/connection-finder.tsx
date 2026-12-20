@@ -11,7 +11,10 @@ import {
   type GraphPayload,
 } from "./model.ts";
 
+export const finderWidth = (width: number) => Math.min(416, width * 0.85);
+
 export function ConnectionFinder({
+  width,
   base,
   onDiscover,
   origin,
@@ -23,6 +26,7 @@ export function ConnectionFinder({
   close,
   choose,
 }: {
+  width: number;
   base: GraphPayload;
   onDiscover?: (graph: GraphPayload) => void;
   origin: GraphNode;
@@ -146,7 +150,8 @@ export function ConnectionFinder({
   return (
     <section
       aria-label="Find connections"
-      className="absolute inset-y-0 right-0 z-30 w-full max-w-[26rem] overflow-auto border-l bg-background p-4 text-sm shadow-xl"
+      style={{ width: width > 0 ? finderWidth(width) : "85%" }}
+      className="absolute inset-y-0 right-0 z-30 overflow-auto border-l bg-background p-4 text-sm shadow-xl"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();

@@ -5,7 +5,7 @@
   "extends": "default",
   "filesDir": "files",
   "extraDependencies": {
-    "@lykomi/web-graph": "0.12.0"
+    "@lykomi/web-graph": "0.11.0"
   },
   "extraScripts": {
     "graph:up": "docker compose up -d",

@@ -3,7 +3,7 @@ import { moreNeighbours } from "./more-neighbours.ts";
 import { routeOverlay } from "./route-overlay.ts";
 import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
-import { ConnectionFinder } from "./connection-finder.tsx";
+import { ConnectionFinder, finderWidth } from "./connection-finder.tsx";
 import { PathCards, pathSnapshot } from "./path-cards.tsx";
 import { Route, Network, PanelsTopLeft } from "lucide-react";
 import { GraphPathBar } from "./graph-path-bar.tsx";
@@ -540,21 +540,22 @@ export function GraphView({
   const path = paths.find((p) => p.key === trace?.route) ?? paths[0];
   // Keep the underlying drawing intact for comparing alternatives. The
   // handle, toolbar and inspector describe only the current presentation.
+  const finderOrigin = fullModel.nodes.find((n) => n.id === finding);
+  const showCards = !finderOrigin && cards && !!path;
   const visibleModel = useMemo(
     () =>
-      !cards || !path
+      !showCards || !path
         ? backgroundModel
         : {
             ...backgroundModel,
             nodes: path.steps.map((step) => step.node),
             links: path.steps.flatMap((step) => (step.via ? [step.via] : [])),
           },
-    [cards, path, backgroundModel],
+    [showCards, path, backgroundModel],
   );
-  const chooseVisible = cards && path ? inspect : selectNode;
+  const chooseVisible = showCards ? inspect : selectNode;
   const kindOf = (n: GraphNode) => styleMap.nameForLabel(primaryLabel(n));
   const snapshot = path && pathHelp ? pathSnapshot(path, captionOf, kindOf) : undefined;
-  const finderOrigin = fullModel.nodes.find((n) => n.id === finding);
   useEffect(() => {
     if (!path) setCards(false);
   }, [path]);
@@ -1298,10 +1299,7 @@ export function GraphView({
           ref={setCanvasHost}
           className="border-border bg-background relative min-h-0 flex-1 overflow-hidden rounded-lg border"
         >
-          <div
-            className={cn("absolute inset-0", !finderOrigin && cards && path && "invisible")}
-            inert={!finderOrigin && !!(cards && path)}
-          >
+          <div className={cn("absolute inset-0", showCards && "invisible")} inert={showCards}>
             {isEmpty ? (
               <GraphEmptyState />
             ) : useTable ? (
@@ -1367,7 +1365,7 @@ export function GraphView({
                       width={size.width}
                       height={size.height}
                       onExpandNode={requestExpand}
-                      insetRight={finderOrigin ? Math.min(416, size.width * 0.85) : inspectorInset}
+                      insetRight={finderOrigin ? finderWidth(size.width) : inspectorInset}
                       handleRef={canvasRef}
                       reducedMotion={reducedMotion}
                       layout={layout}
@@ -1386,6 +1384,7 @@ export function GraphView({
           </div>
           {finderOrigin ? (
             <ConnectionFinder
+              width={size.width}
               onDiscover={recordDiscovery}
               key={finderOrigin.id}
               origin={finderOrigin}
