@@ -146,7 +146,7 @@ export function ConnectionFinder({
   return (
     <section
       aria-label="Find connections"
-      className="absolute inset-0 z-30 overflow-auto bg-background p-3 text-sm"
+      className="absolute inset-y-0 right-0 z-30 w-full max-w-[26rem] overflow-auto border-l bg-background p-4 text-sm shadow-xl"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -154,7 +154,7 @@ export function ConnectionFinder({
         }
       }}
     >
-      <div className="mx-auto max-w-2xl space-y-3">
+      <div className="space-y-3 break-words">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Find connections</h3>
           <button
@@ -172,7 +172,7 @@ export function ConnectionFinder({
             {origin.workspaceName && " · " + origin.workspaceName}
           </span>
           <div className="flex items-center justify-between gap-2">
-            <p className="break-words font-medium">{caption(origin)}</p>
+            <p className="min-w-0 break-words font-medium">{caption(origin)}</p>
             {!busy && base.nodes.length > 1 && (
               <GraphDropdown
                 label="Change starting point"

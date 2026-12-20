@@ -896,7 +896,7 @@ export function GraphCanvas({
     if (changed) reheat();
   }, [pinnedIds, simulation.nodes, reheat, regions]);
 
-  const [anchor, setAnchor] = useState<{ id: string; x: number; y: number }>();
+  const [anchor, setAnchor] = useState<{ gap: number; id: string; x: number; y: number }>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   const close = useCallback(() => {
@@ -926,7 +926,7 @@ export function GraphCanvas({
       if (!engine || node.x == null || node.y == null) return;
       const { x, y } = engine.graph2ScreenCoords(node.x, node.y);
       const gap = styleMap.styleForNode(node).radius * (engine.zoom() || 1) + 5;
-      setAnchor({ id: node.id, x, y: y + (y > height / 2 ? -gap : gap) });
+      setAnchor({ id: node.id, x, y, gap });
     }, 180);
   }
   const [quick, setQuick] = useState<{ id: string; x: number; y: number }>();
@@ -1146,6 +1146,7 @@ export function GraphCanvas({
           onExpand={quickEnabled ? () => openQuick(shown) : undefined}
           node={shown}
           options={preview}
+          gap={anchor.gap}
           x={anchor.x}
           y={anchor.y}
           width={width - insetRight}

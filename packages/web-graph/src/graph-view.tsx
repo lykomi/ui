@@ -143,7 +143,17 @@ function hasUsableCanvas(): boolean {
   return usableCanvas;
 }
 
+import {
+  restoreView,
+  viewKey,
+  type GraphViewSettings,
+  type GraphWorkspaceResolver,
+} from "./view-settings.ts";
 export interface GraphViewProps {
+  initialView?: GraphViewSettings;
+  onViewChange?: (view: GraphViewSettings) => void;
+  workspaceForNode?: GraphWorkspaceResolver;
+
   data: GraphPayload;
   /** `inline` is the compact card form; `full` adds the details drawer. */
   variant?: "inline" | "full";
@@ -225,6 +235,9 @@ function usePrefersReducedMotion(): boolean {
  */
 export function GraphView({
   data,
+  initialView,
+  onViewChange,
+  workspaceForNode,
   variant = "full",
   height = 420,
   className,
@@ -268,7 +281,8 @@ export function GraphView({
   const [tableRequested, setTableRequested] = useState(false);
   const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
   const canvasRef = useRef<GraphCanvasHandle>(null);
-  const [layout, setLayout] = useState<GraphLayout>("force");
+  const [saved] = useState(() => restoreView(data, initialView));
+  const [layout, setLayout] = useState<GraphLayout>(saved.layout);
   const [layoutNotice, setLayoutNotice] = useState<string | null>(null);
   const theme = useGraphTheme(container);
   const reducedMotion = usePrefersReducedMotion();
@@ -289,10 +303,12 @@ export function GraphView({
   const [start] = useState(() => (variant === "full" ? data.meta?.expanded : undefined));
   const entryId =
     typeof start === "string" && fullModel.nodes.some((n) => n.id === start) ? start : undefined;
-  const [perspective, setPerspective] = useState<Perspective>(() =>
-    entryId && data.edges.some((e) => !isStructure(e)) ? "connections" : "all",
+  const [perspective, setPerspective] = useState<Perspective>(
+    () =>
+      saved.perspective ??
+      (entryId && data.edges.some((e) => !isStructure(e)) ? "connections" : "all"),
   );
-  const [direction, setDirection] = useState<Direction>("both");
+  const [direction, setDirection] = useState<Direction>(saved.direction);
   const [history, setHistory] = useState<{ ids: string[]; index: number }>({ ids: [], index: -1 });
   const [preview, setPreview] = useState<string>();
   const focus = fullModel.nodes.find((n) => n.id === history.ids[history.index]);
@@ -304,8 +320,8 @@ export function GraphView({
     const structure = edges.filter(isStructure).length;
     return { all: edges.length, structure, connections: edges.length - structure };
   }, [data.edges, focusId]);
-  const [relation, setRelation] = useState("");
-  const [accent, setAccent] = useState("");
+  const [relation, setRelation] = useState(saved.relation);
+  const [accent, setAccent] = useState(saved.accent);
   const [marks, setMarks] = useState<Set<string>>(() => new Set());
   const types = useMemo(() => {
     const counts = new Map<string, number>();
@@ -351,7 +367,7 @@ export function GraphView({
     (node: GraphNode) => styleMap.styleForNode(node).caption,
     [styleMap],
   );
-  const state = useGraphViewState(data, captionOf, styleMap.nameForLabel);
+  const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
   const [discovered, recordDiscovery] = useState<GraphPayload>();
   const more = useMemo(() => moreNeighbours(data, discovered), [data, discovered]);
@@ -371,8 +387,10 @@ export function GraphView({
   }, [model.nodes]);
 
   const { selection, selectNode: inspect } = state;
-  const [trace, setTrace] = useState<{ from?: string; to?: string; route?: string }>();
-  const [overlayOn, setOverlayOn] = useState(false);
+  const [trace, setTrace] = useState<{ from?: string; to?: string; route?: string } | undefined>(
+    saved.trace,
+  );
+  const [overlayOn, setOverlayOn] = useState(saved.overlay);
   const [trail, setTrail] = useState<
     {
       from: string;
@@ -383,8 +401,8 @@ export function GraphView({
       comparing: boolean;
     }[]
   >([]);
-  const [comparing, setComparing] = useState(false);
-  const [cards, setCards] = useState(false);
+  const [comparing, setComparing] = useState(saved.comparing);
+  const [cards, setCards] = useState(saved.cards);
   const [finding, setFinding] = useState<string | undefined>(() =>
     variant === "full" && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
   );
@@ -476,6 +494,39 @@ export function GraphView({
     if (trace?.from !== undefined && !pathStart) setTrace({});
     else if (trace?.to !== undefined && !pathEnd) setTrace({ from: trace.from });
   }, [trace, pathStart, pathEnd]);
+  const lastView = useRef<string>("");
+  useEffect(() => {
+    if (!onViewChange) return;
+    const from = pathStart && viewKey(pathStart);
+    const to = pathEnd && viewKey(pathEnd);
+    const view: GraphViewSettings = {
+      layout,
+      perspective,
+      direction,
+      hiddenLabels: [...state.hiddenLabels],
+      relation,
+      accent,
+      trace:
+        from && (!pathEnd || to) ? { from, to, cards, overlay: overlayOn, comparing } : undefined,
+    };
+    const key = JSON.stringify(view);
+    if (lastView.current === key) return;
+    lastView.current = key;
+    onViewChange(view);
+  }, [
+    layout,
+    perspective,
+    direction,
+    state.hiddenLabels,
+    relation,
+    accent,
+    pathStart,
+    pathEnd,
+    cards,
+    overlayOn,
+    comparing,
+    onViewChange,
+  ]);
   const paths = useMemo(
     () => (pathStart && pathEnd ? tracePaths(backgroundModel, pathStart.id, pathEnd.id) : []),
     [backgroundModel, pathStart, pathEnd],
@@ -1248,8 +1299,8 @@ export function GraphView({
           className="border-border bg-background relative min-h-0 flex-1 overflow-hidden rounded-lg border"
         >
           <div
-            className={cn("absolute inset-0", (finderOrigin || (cards && path)) && "invisible")}
-            inert={!!finderOrigin || !!(cards && path)}
+            className={cn("absolute inset-0", !finderOrigin && cards && path && "invisible")}
+            inert={!finderOrigin && !!(cards && path)}
           >
             {isEmpty ? (
               <GraphEmptyState />
@@ -1290,7 +1341,7 @@ export function GraphView({
                       }
                       preview={
                         variant === "full" && canvasHost && !finderOrigin && !(cards && path)
-                          ? { explore, inspect, resolveAppLink }
+                          ? { explore, inspect, resolveAppLink, workspaceForNode }
                           : undefined
                       }
                       quickExpand={expansionSource ? renderExpansion : undefined}
@@ -1305,11 +1356,18 @@ export function GraphView({
                       model={model}
                       styleMap={styleMap}
                       theme={theme}
-                      state={{ ...state, selectNode: overlay ? inspect : selectNode }}
+                      state={{
+                        ...state,
+                        selectNode: finderOrigin
+                          ? (node) => setFinding(node?.id)
+                          : overlay
+                            ? inspect
+                            : selectNode,
+                      }}
                       width={size.width}
                       height={size.height}
                       onExpandNode={requestExpand}
-                      insetRight={inspectorInset}
+                      insetRight={finderOrigin ? Math.min(416, size.width * 0.85) : inspectorInset}
                       handleRef={canvasRef}
                       reducedMotion={reducedMotion}
                       layout={layout}
@@ -1353,6 +1411,7 @@ export function GraphView({
           ) : null}
           {showsInspector && !finderOrigin && (
             <GraphInspector
+              workspaceForNode={workspaceForNode}
               width={inspectorWidth}
               maxWidth={size.width > 0 ? Math.min(640, size.width * 0.85) : 640}
               onWidthChange={setInspectorWidth}

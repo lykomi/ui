@@ -93,11 +93,12 @@ export function useGraphViewState(
   payload: GraphPayload,
   captionOf: (node: GraphNode) => string,
   nameForLabel?: (label: string) => string,
+  initialHidden?: string[],
 ): GraphViewState {
   const [selection, setSelection] = useState<GraphSelection>(EMPTY_SELECTION);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [hiddenLabels, setHiddenLabels] = useState<Set<string>>(() => new Set());
+  const [hiddenLabels, setHiddenLabels] = useState<Set<string>>(() => new Set(initialHidden));
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
 
   const matchedIds = useMemo(
