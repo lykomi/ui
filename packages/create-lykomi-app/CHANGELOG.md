@@ -1,11 +1,16 @@
 # create-lykomi-app
 
+## 0.13.38
+
+### Patch Changes
+
+- 069ad7b: Use progressive path discovery in the graph starter.
+
 ## 0.13.37
 
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.11.0 → 0.12.0
 
 ## 0.13.36
@@ -13,7 +18,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.10.0 → 0.11.0
 
 ## 0.13.35
@@ -21,7 +25,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.9.0 → 0.10.0
 
 ## 0.13.34
@@ -29,7 +32,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.8.0 → 0.9.0
 
 ## 0.13.33
@@ -37,7 +39,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.7.0 → 0.8.0
 
 ## 0.13.32
@@ -45,7 +46,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.6.0 → 0.7.0
 
 ## 0.13.31
@@ -53,7 +53,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.5.0 → 0.6.0
 
 ## 0.13.30
@@ -61,7 +60,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.61.1 → 0.61.2
   - @lykomi/web-primitives: 0.61.1 → 0.61.2
   - @lykomi/web-shell: 0.61.1 → 0.61.2
@@ -72,7 +70,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.4.2 → 0.5.0
 
 ## 0.13.28
@@ -80,7 +77,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.4.1 → 0.4.2
 
 ## 0.13.27
@@ -88,7 +84,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.61.0 → 0.61.1
   - @lykomi/web-primitives: 0.61.0 → 0.61.1
   - @lykomi/web-shell: 0.61.0 → 0.61.1
@@ -100,7 +95,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.60.4 → 0.61.0
   - @lykomi/web-primitives: 0.60.4 → 0.61.0
   - @lykomi/web-shell: 0.60.4 → 0.61.0
@@ -113,7 +107,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.60.3 → 0.60.4
   - @lykomi/web-primitives: 0.60.3 → 0.60.4
   - @lykomi/web-shell: 0.60.3 → 0.60.4
@@ -124,7 +117,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.60.2 → 0.60.3
   - @lykomi/web-primitives: 0.60.2 → 0.60.3
   - @lykomi/web-shell: 0.60.2 → 0.60.3
@@ -135,7 +127,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.60.1 → 0.60.2
   - @lykomi/web-primitives: 0.60.1 → 0.60.2
   - @lykomi/web-shell: 0.60.1 → 0.60.2
@@ -147,7 +138,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-voice: 0.1.45 → 0.1.46
 
 ## 0.13.21
@@ -155,7 +145,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.60.0 → 0.60.1
   - @lykomi/web-primitives: 0.60.0 → 0.60.1
   - @lykomi/web-shell: 0.60.0 → 0.60.1
@@ -166,7 +155,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.59.2 → 0.60.0
   - @lykomi/web-primitives: 0.59.2 → 0.60.0
   - @lykomi/web-shell: 0.59.2 → 0.60.0
@@ -179,7 +167,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.59.1 → 0.59.2
   - @lykomi/web-primitives: 0.59.1 → 0.59.2
   - @lykomi/web-shell: 0.59.1 → 0.59.2
@@ -190,7 +177,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.59.0 → 0.59.1
   - @lykomi/web-primitives: 0.59.0 → 0.59.1
   - @lykomi/web-shell: 0.59.0 → 0.59.1
@@ -201,7 +187,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.8 → 0.59.0
   - @lykomi/web-primitives: 0.58.8 → 0.59.0
   - @lykomi/web-shell: 0.58.8 → 0.59.0
@@ -214,7 +199,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.7 → 0.58.8
   - @lykomi/web-primitives: 0.58.7 → 0.58.8
   - @lykomi/web-shell: 0.58.7 → 0.58.8
@@ -225,7 +209,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.6 → 0.58.7
   - @lykomi/web-primitives: 0.58.6 → 0.58.7
   - @lykomi/web-shell: 0.58.6 → 0.58.7
@@ -236,7 +219,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.5 → 0.58.6
   - @lykomi/web-primitives: 0.58.5 → 0.58.6
   - @lykomi/web-shell: 0.58.5 → 0.58.6
@@ -247,7 +229,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.4 → 0.58.5
   - @lykomi/web-primitives: 0.58.4 → 0.58.5
   - @lykomi/web-shell: 0.58.4 → 0.58.5
@@ -258,7 +239,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.3 → 0.58.4
   - @lykomi/web-primitives: 0.58.3 → 0.58.4
   - @lykomi/web-shell: 0.58.3 → 0.58.4
@@ -269,7 +249,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.2 → 0.58.3
   - @lykomi/web-primitives: 0.58.2 → 0.58.3
   - @lykomi/web-shell: 0.58.2 → 0.58.3
@@ -280,7 +259,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.1 → 0.58.2
   - @lykomi/web-primitives: 0.58.1 → 0.58.2
   - @lykomi/web-shell: 0.58.1 → 0.58.2
@@ -291,7 +269,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.58.0 → 0.58.1
   - @lykomi/web-primitives: 0.58.0 → 0.58.1
   - @lykomi/web-shell: 0.58.0 → 0.58.1
