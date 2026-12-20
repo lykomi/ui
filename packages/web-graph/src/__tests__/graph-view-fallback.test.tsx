@@ -180,3 +180,68 @@ it("previews new links without applying them and navigates the focus history", a
   click("Add selection · 1 new node · 1 link");
   expect(add.mock.calls[0]?.[0].edges.map((e: { id: string }) => e.id)).toEqual(["new"]);
 });
+
+it("opens the preview source and explores from the hovered node independently of inspection", async () => {
+  const { NodePreview } = await import("../node-preview.tsx");
+  const inspect = vi.fn(),
+    explore = vi.fn(),
+    open = vi.fn(),
+    close = vi.fn();
+  const node = {
+    id: "peer",
+    workspaceName: "Project library",
+    details: [{ label: "Source", value: "Open", href: "app://peer" }],
+  };
+  function render(href: string) {
+    act(() =>
+      root.render(
+        <NodePreview
+          node={{ ...node, details: [{ ...node.details[0], href }] }}
+          caption="Cross reference"
+          kind="Record"
+          options={{ inspect, explore, resolveAppLink: () => ({ open }) }}
+          x={500}
+          y={80}
+          width={520}
+          height={400}
+          more
+          close={close}
+          hold={vi.fn()}
+          leave={vi.fn()}
+        />,
+      ),
+    );
+  }
+  render("app://peer");
+  expect(container.textContent).toContain("Project library");
+  expect(container.textContent).toContain("More neighbours");
+  const button = (name: string) =>
+    Array.from(container.querySelectorAll("button")).find((b) => b.textContent === name);
+  act(() => button("Quick explore")!.click());
+  expect(explore).toHaveBeenCalledWith(node);
+  expect(inspect).not.toHaveBeenCalled();
+  act(() => button("Open")!.click());
+  expect(open).toHaveBeenCalledOnce();
+  act(() => button("Details")!.click());
+  expect(inspect).toHaveBeenCalledWith(node);
+  render("javascript:alert(1)");
+  expect(button("Open")).toBeUndefined();
+  act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  expect(close).toHaveBeenCalledTimes(4);
+});
+
+it("marks only nodes with known neighbours outside the loaded graph, in both directions", async () => {
+  const { moreNeighbours } = await import("../more-neighbours.ts");
+  const page = {
+    ...payload,
+    nodes: [...payload.nodes, { id: "new" }],
+    edges: [
+      ...payload.edges,
+      { id: "in", source: "new", target: "n1" },
+      { id: "out", source: "n2", target: "new" },
+    ],
+  };
+  expect([...moreNeighbours(payload)]).toEqual([]);
+  expect([...moreNeighbours(payload, page)]).toEqual(["n1", "n2"]);
+  expect([...moreNeighbours(page, page)]).toEqual([]);
+});

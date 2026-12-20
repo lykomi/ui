@@ -1,0 +1,138 @@
+import { useEffect } from "react";
+import { Network, ArrowUpRight } from "lucide-react";
+import { graphLink, type GraphLinkResolver } from "./graph-links.ts";
+import type { GraphNode } from "./model.ts";
+
+export interface PreviewOptions {
+  resolveAppLink?: GraphLinkResolver;
+  explore: (node: GraphNode) => void;
+  inspect: (node: GraphNode) => void;
+}
+export function NodePreview({
+  node,
+  caption,
+  kind,
+  options,
+  x,
+  y,
+  width,
+  height,
+  more,
+  close,
+  hold,
+  leave,
+}: {
+  node: GraphNode;
+  caption: string;
+  kind: string;
+  options: PreviewOptions;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  more: boolean;
+  close: () => void;
+  hold: () => void;
+  leave: () => void;
+}) {
+  const link = node.details?.map((d) => graphLink(d.href, options.resolveAppLink)).find(Boolean);
+  const detail = node.details?.find((d) => !d.href && d.value && d.value !== caption);
+  const w = Math.min(320, width - 16);
+  const above = y > height / 2;
+  const space = Math.max(0, (above ? y : height - y) - 8);
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [close]);
+  const button =
+    "inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium hover:bg-accent";
+  return (
+    <section
+      aria-label="Node preview"
+      onPointerEnter={hold}
+      onPointerLeave={(e) => {
+        if (!e.currentTarget.contains(document.activeElement)) leave();
+      }}
+      onFocus={hold}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) leave();
+      }}
+      className="absolute z-10 overflow-y-auto rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
+      style={{
+        width: w,
+        maxHeight: space,
+        left: Math.max(8, Math.min(x - w / 2, width - w - 8)),
+        ...(above ? { bottom: height - y } : { top: y }),
+      }}
+    >
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="truncate font-semibold">{kind}</span>
+        {node.workspaceName && (
+          <span className="truncate" title={node.workspaceName}>
+            · {node.workspaceName}
+          </span>
+        )}
+      </div>
+      <div className="mt-1 line-clamp-3 break-words text-sm font-semibold">{caption}</div>
+      {detail && (
+        <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">
+          {detail.label} · {detail.value}
+        </p>
+      )}
+      {more && (
+        <p className="mt-1 text-xs text-muted-foreground">More neighbours available to expand</p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
+          onClick={() => {
+            close();
+            options.explore(node);
+          }}
+        >
+          <Network className="size-3.5" />
+          Quick explore
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => {
+            close();
+            options.inspect(node);
+          }}
+        >
+          Details
+        </button>
+        {link &&
+          (link.external ? (
+            <a
+              className={button}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={close}
+            >
+              Open
+              <ArrowUpRight className="size-3.5" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                close();
+                link.open?.();
+              }}
+            >
+              Open
+              <ArrowUpRight className="size-3.5" />
+            </button>
+          ))}
+      </div>
+    </section>
+  );
+}

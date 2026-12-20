@@ -1,3 +1,4 @@
+import { moreNeighbours } from "./more-neighbours.ts";
 import { routeOverlay } from "./route-overlay.ts";
 import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
@@ -342,6 +343,8 @@ export function GraphView({
   );
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel);
   const size = useElementSize(canvasHost);
+  const [discovered, recordDiscovery] = useState<GraphPayload>();
+  const more = useMemo(() => moreNeighbours(data, discovered), [data, discovered]);
 
   // A `Map`, not `{}`. Labels come from the payload and the payload is
   // source-neutral — nothing stops a graph from having a label called
@@ -1227,19 +1230,24 @@ export function GraphView({
               // changes that. So the region says what it holds and where the
               // readable form is; the toolbar's button is what gets you there.
               <div
-                role="img"
                 onWheelCapture={() => canvasRef.current?.cancelAutoFit()}
                 onPointerDownCapture={() => canvasRef.current?.cancelAutoFit()}
-                aria-label={
-                  // Same numbers the sighted user is given, for the same reason.
-                  `Graph: ${visibleModel.nodes.length} nodes, ${visibleModel.links.length} relationships. ` +
-                  `Use "Show as a table" for a readable version.`
-                }
                 className="absolute inset-0"
               >
                 <Suspense fallback={<GraphEmptyState message="Loading graph…" />}>
                   {size.width > 0 && size.height > 0 && (
                     <GraphCanvas
+                      imageLabel={
+                        // Same numbers the sighted user is given, for the same reason.
+                        `Graph: ${visibleModel.nodes.length} nodes, ${visibleModel.links.length} relationships. ` +
+                        `Use "Show as a table" for a readable version.`
+                      }
+                      preview={
+                        variant === "full" && canvasHost && !finderOrigin && !(cards && path)
+                          ? { explore, inspect, resolveAppLink }
+                          : undefined
+                      }
+                      more={more}
                       entryId={entry?.id}
                       highlights={overlay?.nodes ?? path?.nodes ?? highlights}
                       routeInk={overlay?.ink}
@@ -1271,6 +1279,7 @@ export function GraphView({
           </div>
           {finderOrigin ? (
             <ConnectionFinder
+              onDiscover={recordDiscovery}
               key={finderOrigin.id}
               origin={finderOrigin}
               changeStart={setFinding}
@@ -1302,6 +1311,7 @@ export function GraphView({
                 selection.node && selectionDrawn ? (
                   preview === selection.node.id && expansionSource ? (
                     <GraphExpand
+                      onDiscover={recordDiscovery}
                       key={selection.node.id}
                       node={selection.node}
                       base={data}
