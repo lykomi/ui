@@ -605,6 +605,7 @@ export function GraphCanvas({
       });
     }
 
+    const seenTypes = new Set<string>();
     // Relationship types compete in the same pass, one tier down. They overlap
     // captions as readily as captions overlap each other, and a `DIRECTED` you
     // cannot read is a smaller loss than a `Metropolis` you cannot read.
@@ -618,6 +619,10 @@ export function GraphCanvas({
       const sourceId = String((link.source as EngineNode)?.id ?? link.source);
       const targetId = String((link.target as EngineNode)?.id ?? link.target);
       if (repeatedLabel && sourceId !== hovered && targetId !== hovered) continue;
+      if (regionRef.current && sourceId !== hovered && targetId !== hovered) {
+        if (seenTypes.has(text)) continue;
+        seenTypes.add(text);
+      }
       candidates.push({
         id: `${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`,
         rect: edgeLabelRect(

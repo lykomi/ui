@@ -4,6 +4,7 @@ import { Share2 } from "lucide-react";
 import { ToolCallCard, useToolPanelStore } from "@lykomi/web-ui";
 import { coerceGraphPayload, type GraphNode, type GraphPayload } from "../model.ts";
 import { GraphView } from "../graph-view.tsx";
+import { GraphResultCard } from "./graph-result-card.tsx";
 import { GraphProvenance } from "./graph-provenance.tsx";
 import { graphPanelContent } from "./graph-panel-content.ts";
 import { registerGraphTool } from "./graph-tool-registry.ts";
@@ -23,6 +24,9 @@ export interface MakeGraphToolUIOptions {
   panelTitle?: (payload: GraphPayload, args: unknown) => string;
   /** Open the side panel as soon as a graph arrives. Off by default. */
   autoOpenPanel?: boolean;
+  /** Render the result outside the folded tool activity. Defaults to autoOpenPanel. */
+  resultCard?: boolean;
+  renderResultAction?: (payload: GraphPayload, args: unknown) => ReactNode;
 
   /**
    * Expand the inline graph inside the card. Off by default.
@@ -69,6 +73,7 @@ export function makeGraphToolUI(options: MakeGraphToolUIOptions) {
     extract = (result) => coerceGraphPayload(result),
     panelTitle,
     autoOpenPanel = false,
+    resultCard = autoOpenPanel && !options.defaultExpanded,
     defaultExpanded = false,
     inlineHeight = 280,
     onExpandNode,
@@ -83,6 +88,7 @@ export function makeGraphToolUI(options: MakeGraphToolUIOptions) {
 
   return makeAssistantToolUI<Record<string, unknown>, unknown>({
     toolName,
+    ...(resultCard ? { display: "standalone" as const } : {}),
     render: ({ args, result, status }) => {
       const openPanel = useToolPanelStore((state) => state.openPanel);
       const [expanded, setExpanded] = useState(defaultExpanded);
@@ -94,6 +100,25 @@ export function makeGraphToolUI(options: MakeGraphToolUIOptions) {
         openPanel(graphPanelContent(panelTitle?.(payload, args) ?? title, payload));
       }, [payload, openPanel, args]);
 
+      if (resultCard && payload?.nodes.length) {
+        const heading = panelTitle?.(payload, args) ?? title;
+        return (
+          <GraphResultCard
+            title={heading}
+            payload={payload}
+            args={args}
+            action={options.renderResultAction?.(payload, args)}
+            open={(from) =>
+              openPanel(
+                graphPanelContent(
+                  heading,
+                  from ? { ...payload, meta: { ...payload.meta, findFrom: from } } : payload,
+                ),
+              )
+            }
+          />
+        );
+      }
       let description: string;
       if (status.type === "running") description = "Querying the graph…";
       else if (status.type === "requires-action") description = "Waiting for approval";
