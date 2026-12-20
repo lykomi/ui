@@ -299,6 +299,9 @@ export function GraphInspector({
             >
               {headingOf()}
             </h2>
+            {node?.workspaceName && (
+              <p className="mt-1 break-words text-xs text-muted-foreground">{node.workspaceName}</p>
+            )}
           </div>
           <button
             type="button"

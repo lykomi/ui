@@ -1,3 +1,4 @@
+import { NodePreview, type PreviewOptions } from "./node-preview.tsx";
 import { isStructure } from "./exploration.ts";
 import {
   useCallback,
@@ -28,7 +29,12 @@ import {
   placeLabels,
   type LabelCandidate,
 } from "./caption-placement.ts";
-import type { EngineLink, EngineNode, GraphModel } from "./use-graph-model.ts";
+import {
+  endpointId,
+  type EngineLink,
+  type EngineNode,
+  type GraphModel,
+} from "./use-graph-model.ts";
 import type { GraphStyleMap } from "./use-graph-styling.ts";
 import type { GraphTheme } from "./theme.ts";
 import type { GraphViewState } from "./use-graph-view-state.ts";
@@ -54,6 +60,9 @@ export interface GraphCanvasHandle {
 
 export interface GraphCanvasProps {
   entryId?: string;
+  imageLabel?: string;
+  preview?: PreviewOptions;
+  more?: ReadonlySet<string>;
   highlights: ReadonlySet<string>;
   routeInk?: ReadonlyMap<string, string>;
   activeEdges?: ReadonlySet<string>;
@@ -276,6 +285,9 @@ function cohesionForce() {
  */
 export function GraphCanvas({
   entryId,
+  imageLabel,
+  preview,
+  more,
   highlights,
   routeInk,
   activeEdges,
@@ -493,6 +505,16 @@ export function GraphCanvas({
    * never fire), so this is driven from React and the frame hook is only used
    * as a signal that the view changed.
    */
+  const workspaces = useMemo(() => {
+    const home = model.nodes.find((n) => n.id === entryId)?.workspaceName;
+    return new Map(
+      model.nodes.flatMap((n) =>
+        n.workspaceName && n.workspaceName !== home
+          ? [[n.id, truncateCaption(n.workspaceName)] as const]
+          : [],
+      ),
+    );
+  }, [model.nodes, entryId]);
   const measure = useMemo(() => createCaptionMeasurer(), []);
   // Edge labels are painted at 11px when strong and 10px otherwise
   // (`paintEdgeLabel`) — measured with the font that paints them.
@@ -535,9 +557,16 @@ export function GraphCanvas({
       if (!style.caption) continue;
       candidates.push({
         id,
-        rect: captionRect(screen.x, screen.y, radius, measure(truncateCaption(style.caption)), {
-          gap: id === selectedId || id === entryId || highlights.has(id) ? 8 : 3,
-        }),
+        rect: captionRect(
+          screen.x,
+          screen.y,
+          radius,
+          Math.max(measure(truncateCaption(style.caption)), measure(workspaces.get(id) ?? "")),
+          {
+            lineHeight: workspaces.has(id) ? 28 : 14,
+            gap: id === selectedId || id === entryId || highlights.has(id) ? 8 : 3,
+          },
+        ),
         tier:
           id === entryId || id === selectedId || id === hovered
             ? LabelTier.Pinned
@@ -592,6 +621,7 @@ export function GraphCanvas({
     measure,
     measureEdgeNormal,
     measureEdgeStrong,
+    workspaces,
     entryId,
     highlights,
     width,
@@ -688,6 +718,8 @@ export function GraphCanvas({
         node,
         {
           style: styleMap.styleForNode(graphNode),
+          workspace: workspaces.get(graphNode.id),
+          more: more?.has(graphNode.id),
           entry: graphNode.id === entryId,
           highlighted: highlights.has(graphNode.id),
           selected: isSelected,
@@ -711,6 +743,8 @@ export function GraphCanvas({
     },
     [
       entryId,
+      workspaces,
+      more,
       highlights,
       pathEdges,
       styleMap,
@@ -731,7 +765,21 @@ export function GraphCanvas({
     [styleMap],
   );
 
+  const mutedEdges = useMemo(() => {
+    const ids = new Set<string>();
+    if (!pathEdges && (highlights.size || searching)) {
+      const active = searching ? matchedIds : highlights;
+      for (const link of model.links) {
+        const touches = (id?: string) =>
+          id !== undefined && (active.has(id) || id === hoveredId || id === selection.node?.id);
+        if (!touches(endpointId(link.source)) && !touches(endpointId(link.target)))
+          ids.add(link.id);
+      }
+    }
+    return ids;
+  }, [model.links, pathEdges, highlights, searching, matchedIds, hoveredId, selection.node]);
   const linkColor = (link: Pick<EngineLink, "id" | "emphasis">) => {
+    if (mutedEdges.has(link.id)) return theme.border;
     if (routeInk?.has(link.id)) return routeInk.get(link.id)!;
     if (pathEdges) return pathEdges.has(link.id) ? theme.ring : theme.border;
     return link.emphasis === "strong" ? theme.ring : theme.mutedForeground;
@@ -740,6 +788,7 @@ export function GraphCanvas({
   const linkCanvasObject = useCallback(
     (link: PositionedLink, ctx: CanvasRenderingContext2D, globalScale: number) => {
       // Only worth drawing while the graph is sparse enough to read.
+      if (mutedEdges.has((link as EngineLink).id)) return;
       if (pathEdges && !pathEdges.has((link as EngineLink).id)) return;
       if (model.links.length > 300 && !pathEdges) return;
       if (!captioned.has(`${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`)) return;
@@ -752,7 +801,7 @@ export function GraphCanvas({
         (link as EngineLink).emphasis,
       );
     },
-    [model.links.length, theme, captioned, pathEdges],
+    [model.links.length, theme, captioned, pathEdges, mutedEdges],
   );
 
   /**
@@ -786,90 +835,184 @@ export function GraphCanvas({
     if (changed) reheat();
   }, [pinnedIds, model.nodes, reheat]);
 
+  const [anchor, setAnchor] = useState<{ id: string; x: number; y: number }>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  const close = useCallback(() => {
+    clearTimeout(timer.current);
+    held.current = false;
+    setAnchor(undefined);
+  }, []);
+  useEffect(() => {
+    close();
+    return () => clearTimeout(timer.current);
+  }, [model.nodes, hiddenLabels, width, height, insetRight, close, !!preview]);
+  function leave() {
+    held.current = false;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(close, 350);
+  }
+  function hover(node: EngineNode | null) {
+    setHoveredId(node ? String(node.id) : null);
+    if (!preview || held.current) return;
+    if (!node) {
+      leave();
+      return;
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const engine = engineRef.current;
+      if (!engine || node.x == null || node.y == null) return;
+      const { x, y } = engine.graph2ScreenCoords(node.x, node.y);
+      const gap = styleMap.styleForNode(node).radius * (engine.zoom() || 1) + 5;
+      setAnchor({ id: node.id, x, y: y + (y > height / 2 ? -gap : gap) });
+    }, 180);
+  }
+  const shown = anchor && model.nodes.find((n) => n.id === anchor.id);
   return (
-    <ForceGraph2D<EngineNode, EngineLink>
-      ref={engineRef}
-      graphData={graphData}
-      width={width}
-      height={height}
-      backgroundColor="transparent"
-      // The bound on zooming by hand; framing has its own, lower one (`fit`).
-      maxZoom={MAX_ZOOM}
-      dagMode={DAG_MODE[layout]}
-      dagLevelDistance={90}
-      // A cycle cannot be drawn as a hierarchy. The engine's default is to
-      // THROW; falling back to the force layout, and saying so, is the host's.
-      onDagError={() => onLayoutUnavailable?.()}
-      nodeRelSize={4}
-      nodeVal={(node) => (styleMap.styleForNode(node as EngineNode).radius / 4) ** 2}
-      nodeVisibility={(node) => !isHidden(node)}
-      // Hiding a label has to hide its relationships too. `nodeVisibility`
-      // alone leaves the links drawn, so filtering a type out of the legend
-      // left arrows pointing at nothing — which reads as missing nodes rather
-      // than as a filter doing its job.
-      linkVisibility={(link) => !isLinkHidden(link)}
-      // MUST return an element, never a string: force-graph's tooltip assigns
-      // a string via innerHTML, which would execute markup stored in the graph.
-      nodeLabel={
-        ((node: EngineNode) => nodeTooltip(node, styleMap, { clickShowsDetails })) as never
-      }
-      linkLabel={
-        ((link: EngineLink) =>
-          edgeTooltip(link as unknown as GraphEdge, { clickShowsDetails })) as never
-      }
-      nodeCanvasObject={nodeCanvasObject}
-      nodePointerAreaPaint={nodePointerAreaPaint}
-      linkCanvasObjectMode={() => "after"}
-      linkCanvasObject={linkCanvasObject}
-      // What the graph is ABOUT reads first: a `strong` edge is drawn in the
-      // accent, thicker and with a larger arrow; structure (`muted`) recedes.
-      // border is too faint to follow across a canvas; mutedForeground reads
-      // as a line without competing with the nodes.
-      linkColor={linkColor}
-      linkLineDash={(link) => (isStructure(link as unknown as GraphEdge) ? [4, 4] : null)}
-      linkWidth={(link) =>
-        pathEdges
-          ? pathEdges.has(link.id)
-            ? activeEdges?.has(link.id)
-              ? 4
-              : 2.5
-            : 0.6
-          : EDGE_WIDTH[link.emphasis ?? "normal"]
-      }
-      linkDirectionalArrowLength={(link) =>
-        pathEdges ? (pathEdges.has(link.id) ? 6 : 0) : EDGE_ARROW[link.emphasis ?? "normal"]
-      }
-      linkDirectionalArrowRelPos={1}
-      linkDirectionalArrowColor={linkColor}
-      d3VelocityDecay={0.32}
-      // Every way a label can move — the layout settling, a pan, a zoom, or the
-      // user dragging one node — shows up as a rendered frame, and nothing else
-      // reports all four. `onRenderFramePre` DOES fire through this wrapper,
-      // unlike `onEngineTick`/`onEngineStop`; verified in a browser.
-      onRenderFramePre={handleFramePre}
-      onNodeClick={handleNodeClick}
-      onNodeRightClick={(node) => togglePinned(String(node.id))}
-      onLinkClick={(link) => selectEdge(link as unknown as GraphEdge)}
-      onNodeHover={(node) => setHoveredId(node ? String(node.id) : null)}
-      onBackgroundClick={() => state.clearSelection()}
-      onNodeDragEnd={(node) => {
-        // Dragging pins: the position the user chose is the point of dragging.
-        node.fx = node.x;
-        node.fy = node.y;
-        if (!pinnedIds.has(String(node.id))) togglePinned(String(node.id));
-      }}
-      // Reduced motion means "do not ANIMATE the settle", not "do not settle".
-      // `cooldownTime: 0` alone stopped the simulation before it had arranged
-      // anything, so these users got the engine's initial placement — a
-      // scatter with edges crossing at random, which is not a graph. The ticks
-      // run synchronously before the first paint instead: the same layout,
-      // arrived at without motion. Bounded, because they block. Everyone gets
-      // them: a graph that first appears as a random scatter and then sorts
-      // itself out in view read as jitter; it now opens nearly settled.
-      warmupTicks={warmupFor(model.nodes.length)}
-      cooldownTicks={reducedMotion ? 0 : 90}
-      cooldownTime={reducedMotion ? 0 : cooldownFor(model.nodes.length)}
-    />
+    <>
+      <div role="img" aria-label={imageLabel} onWheelCapture={close} onPointerDownCapture={close}>
+        <ForceGraph2D<EngineNode, EngineLink>
+          ref={engineRef}
+          graphData={graphData}
+          width={width}
+          height={height}
+          backgroundColor="transparent"
+          // The bound on zooming by hand; framing has its own, lower one (`fit`).
+          maxZoom={MAX_ZOOM}
+          dagMode={DAG_MODE[layout]}
+          dagLevelDistance={90}
+          // A cycle cannot be drawn as a hierarchy. The engine's default is to
+          // THROW; falling back to the force layout, and saying so, is the host's.
+          onDagError={() => onLayoutUnavailable?.()}
+          nodeRelSize={4}
+          nodeVal={(node) => (styleMap.styleForNode(node as EngineNode).radius / 4) ** 2}
+          nodeVisibility={(node) => !isHidden(node)}
+          // Hiding a label has to hide its relationships too. `nodeVisibility`
+          // alone leaves the links drawn, so filtering a type out of the legend
+          // left arrows pointing at nothing — which reads as missing nodes rather
+          // than as a filter doing its job.
+          linkVisibility={(link) => !isLinkHidden(link)}
+          // MUST return an element, never a string: force-graph's tooltip assigns
+          // a string via innerHTML, which would execute markup stored in the graph.
+          nodeLabel={
+            ((node: EngineNode) =>
+              preview ? null : nodeTooltip(node, styleMap, { clickShowsDetails })) as never
+          }
+          linkLabel={
+            ((link: EngineLink) =>
+              edgeTooltip(link as unknown as GraphEdge, { clickShowsDetails })) as never
+          }
+          nodeCanvasObject={nodeCanvasObject}
+          nodePointerAreaPaint={nodePointerAreaPaint}
+          linkCanvasObjectMode={() => "after"}
+          linkCanvasObject={linkCanvasObject}
+          // What the graph is ABOUT reads first: a `strong` edge is drawn in the
+          // accent, thicker and with a larger arrow; structure (`muted`) recedes.
+          // border is too faint to follow across a canvas; mutedForeground reads
+          // as a line without competing with the nodes.
+          linkColor={linkColor}
+          linkLineDash={(link) => (isStructure(link as unknown as GraphEdge) ? [4, 4] : null)}
+          linkWidth={(link) =>
+            pathEdges
+              ? pathEdges.has(link.id)
+                ? activeEdges?.has(link.id)
+                  ? 4
+                  : 2.5
+                : 0.6
+              : EDGE_WIDTH[link.emphasis ?? "normal"]
+          }
+          linkDirectionalArrowLength={(link) =>
+            mutedEdges.has(link.id)
+              ? 0
+              : pathEdges
+                ? pathEdges.has(link.id)
+                  ? 6
+                  : 0
+                : EDGE_ARROW[link.emphasis ?? "normal"]
+          }
+          // Clear the outer ring. The engine positions the tip relative to
+          // the free segment between the two discs, minus the arrow length.
+          linkDirectionalArrowRelPos={({ source, target, emphasis }) => {
+            if (
+              typeof source !== "object" ||
+              typeof target !== "object" ||
+              source.x == null ||
+              source.y == null ||
+              target.x == null ||
+              target.y == null
+            )
+              return 1;
+            const decorated = target.id === entryId || highlights.has(target.id);
+            if (!decorated && target.id !== selection.node?.id && target.id !== hoveredId) return 1;
+            const room =
+              Math.hypot(source.x - target.x, source.y - target.y) -
+              radiusRef.current(source) -
+              radiusRef.current(target) -
+              (pathEdges ? 6 : EDGE_ARROW[emphasis ?? "normal"]);
+            if (room <= 0) return 1;
+            const zoom = engineRef.current?.zoom() || 1;
+            const gap = Math.max(decorated ? 9 / zoom : 0, 3 + 2 / zoom);
+            return 1 - Math.min(0.35, gap / room);
+          }}
+          linkDirectionalArrowColor={linkColor}
+          d3VelocityDecay={0.32}
+          // Every way a label can move — the layout settling, a pan, a zoom, or the
+          // user dragging one node — shows up as a rendered frame, and nothing else
+          // reports all four. `onRenderFramePre` DOES fire through this wrapper,
+          // unlike `onEngineTick`/`onEngineStop`; verified in a browser.
+          onRenderFramePre={handleFramePre}
+          onNodeClick={(node) => {
+            close();
+            handleNodeClick(node);
+          }}
+          onNodeDrag={close}
+          onNodeRightClick={(node) => togglePinned(String(node.id))}
+          onLinkClick={(link) => selectEdge(link as unknown as GraphEdge)}
+          onNodeHover={hover}
+          onBackgroundClick={() => {
+            close();
+            state.clearSelection();
+          }}
+          onNodeDragEnd={(node) => {
+            // Dragging pins: the position the user chose is the point of dragging.
+            node.fx = node.x;
+            node.fy = node.y;
+            if (!pinnedIds.has(String(node.id))) togglePinned(String(node.id));
+          }}
+          // Reduced motion means "do not ANIMATE the settle", not "do not settle".
+          // `cooldownTime: 0` alone stopped the simulation before it had arranged
+          // anything, so these users got the engine's initial placement — a
+          // scatter with edges crossing at random, which is not a graph. The ticks
+          // run synchronously before the first paint instead: the same layout,
+          // arrived at without motion. Bounded, because they block. Everyone gets
+          // them: a graph that first appears as a random scatter and then sorts
+          // itself out in view read as jitter; it now opens nearly settled.
+          warmupTicks={warmupFor(model.nodes.length)}
+          cooldownTicks={reducedMotion ? 0 : 90}
+          cooldownTime={reducedMotion ? 0 : cooldownFor(model.nodes.length)}
+        />
+      </div>
+      {preview && anchor && shown && width - insetRight > 100 && (
+        <NodePreview
+          node={shown}
+          options={preview}
+          x={anchor.x}
+          y={anchor.y}
+          width={width - insetRight}
+          height={height}
+          caption={styleMap.styleForNode(shown).caption}
+          kind={styleMap.nameForLabel(primaryLabel(shown))}
+          more={!!more?.has(shown.id)}
+          close={close}
+          hold={() => {
+            held.current = true;
+            clearTimeout(timer.current);
+          }}
+          leave={leave}
+        />
+      )}
+    </>
   );
 }
 

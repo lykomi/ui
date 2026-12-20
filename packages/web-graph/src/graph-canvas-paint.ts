@@ -26,6 +26,8 @@ export interface NodePaintState {
   style: NodeStyle;
   /** Draw the selection ring. */
   selected: boolean;
+  workspace?: string;
+  more?: boolean;
   entry?: boolean;
   highlighted?: boolean;
   /** Draw the hover ring. */
@@ -101,7 +103,14 @@ export function paintNode(
   const r = style.radius;
 
   ctx.save();
-  if (dimmed) ctx.globalAlpha = 0.15;
+  if (dimmed) {
+    // The engine draws shafts to node centres. Mask them before tinting.
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = theme.background;
+    ctx.fill();
+    ctx.globalAlpha = 0.15;
+  }
   if (state.entry || selected || state.highlighted) {
     ctx.save();
     ctx.globalAlpha *= 0.13;
@@ -157,6 +166,24 @@ export function paintNode(
     ctx.setLineDash([]);
   }
 
+  if (state.more && r * globalScale >= 6) {
+    const unit = 1 / globalScale;
+    const cx = x + r * 0.8,
+      cy = y - r * 0.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7 * unit, 0, 2 * Math.PI);
+    ctx.fillStyle = theme.foreground;
+    ctx.fill();
+    ctx.strokeStyle = theme.background;
+    ctx.lineWidth = 1.5 * unit;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 3 * unit, cy);
+    ctx.lineTo(cx + 3 * unit, cy);
+    ctx.moveTo(cx, cy - 3 * unit);
+    ctx.lineTo(cx, cy + 3 * unit);
+    ctx.stroke();
+  }
   if (showCaption && style.caption) {
     // Constant size on screen: dividing by the zoom keeps the label legible
     // when zoomed out and stops it ballooning when zoomed in.
@@ -181,6 +208,14 @@ export function paintNode(
 
     ctx.fillStyle = selected || hovered ? theme.foreground : theme.mutedForeground;
     ctx.fillText(text, x, top);
+    if (state.workspace) {
+      const row = top + 14 / globalScale;
+      const w = ctx.measureText(state.workspace).width;
+      ctx.fillStyle = theme.background;
+      ctx.fillRect(x - w / 2 - padX, row - padY, w + 2 * padX, fontSize + 2 * padY);
+      ctx.fillStyle = theme.mutedForeground;
+      ctx.fillText(state.workspace, x, row);
+    }
   }
 
   ctx.restore();

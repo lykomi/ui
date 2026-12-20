@@ -84,7 +84,10 @@ export function PathCards({
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: color(node) }}
                 />
-                <span className="break-all">{kind(node)}</span>
+                <span className="break-all">
+                  {kind(node)}
+                  {node.workspaceName && " · " + node.workspaceName}
+                </span>
                 <span className="ml-auto tabular-nums">
                   {i + 1}/{path.steps.length}
                 </span>

@@ -29,6 +29,8 @@ export interface GraphDetail {
 }
 
 export interface GraphNode {
+  /** Display name of the readable workspace containing this node. */
+  workspaceName?: string;
   /** Stable identity. Edges reference nodes by this value. */
   id: string;
   /**
@@ -136,6 +138,7 @@ const isNode = (value: unknown): value is GraphNode =>
   typeof value.id === "string" &&
   value.id.length > 0 &&
   isStringArray(value.labels) &&
+  (value.workspaceName === undefined || typeof value.workspaceName === "string") &&
   (value.caption === undefined || typeof value.caption === "string") &&
   isDetails(value.details) &&
   (value.properties === undefined || isRecord(value.properties));

@@ -13,6 +13,7 @@ import {
 
 export function ConnectionFinder({
   base,
+  onDiscover,
   origin,
   changeStart,
   source,
@@ -23,6 +24,7 @@ export function ConnectionFinder({
   choose,
 }: {
   base: GraphPayload;
+  onDiscover?: (graph: GraphPayload) => void;
   origin: GraphNode;
   changeStart: (id: string) => void;
   source?: ExpansionSource;
@@ -112,6 +114,7 @@ export function ConnectionFinder({
           ? await discover(base, origin, source, signal, goal)
           : { graph, partial: false };
       if (signal.aborted) return;
+      onDiscover?.(result.graph);
       if (!target) {
         setNearby(result.graph);
         setQuery("");
@@ -164,7 +167,10 @@ export function ConnectionFinder({
           </button>
         </div>
         <div className="rounded-xl border bg-muted/40 p-3">
-          <span className="text-xs text-muted-foreground">From · {kind(origin)}</span>
+          <span className="text-xs text-muted-foreground">
+            From · {kind(origin)}
+            {origin.workspaceName && " · " + origin.workspaceName}
+          </span>
           <div className="flex items-center justify-between gap-2">
             <p className="break-words font-medium">{caption(origin)}</p>
             {!busy && base.nodes.length > 1 && (
@@ -268,6 +274,7 @@ export function ConnectionFinder({
                   <span className="min-w-0 flex-1 break-words">{label(n)}</span>
                   <span className="text-xs text-muted-foreground">
                     {ids.has(n.id) ? kind(n) : "New"}
+                    {n.workspaceName && " · " + n.workspaceName}
                   </span>
                   <ArrowRight className="size-4 shrink-0" />
                 </button>

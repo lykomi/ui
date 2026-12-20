@@ -7,6 +7,7 @@ import { primaryLabel, resolveCaption, type GraphNode, type GraphPayload } from 
 export function GraphExpand({
   node,
   base,
+  onDiscover,
   source,
   initial,
   captionKeys,
@@ -15,6 +16,7 @@ export function GraphExpand({
 }: {
   node: GraphNode;
   base: GraphPayload;
+  onDiscover?: (graph: GraphPayload) => void;
   source: ExpansionSource;
   initial: ExpansionFilter;
   captionKeys?: Record<string, string>;
@@ -40,6 +42,7 @@ export function GraphExpand({
       .then((payload) => {
         if (!current) return;
         setResult(payload);
+        if (payload) onDiscover?.(payload);
         if (payload)
           setTypes(
             (prev) => new Set([...prev, ...payload.edges.flatMap((e) => (e.type ? [e.type] : []))]),
@@ -53,7 +56,7 @@ export function GraphExpand({
     return () => {
       current = false;
     };
-  }, [node, base, load, filter, retry]);
+  }, [node, base, load, filter, retry, onDiscover]);
   const legend = { ...base.legend, ...result?.legend };
   const keys = new Map(Object.entries(legend).map(([label, hint]) => [label, hint.captionKey]));
   for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
