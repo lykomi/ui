@@ -137,12 +137,12 @@ it("keeps the starting point through expansion and filters the inspector and tab
   });
   await act(async () => {
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]'))
-      .find((el) => el.textContent === "All except CONTAINS")!
+      .find((el) => el.textContent === "All except Contains")!
       .click();
   });
   expect(container.textContent).toContain("Visible connections · 1");
   expect(container.textContent).not.toContain("Archive");
-  click("From · DIRECTED");
+  click("From · Directed");
   expect(container.querySelector("h2")?.textContent).toBe("Fritz Lang");
   click("Clear highlights");
   expect(container.querySelectorAll("tr[data-highlighted]")).toHaveLength(0);

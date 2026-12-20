@@ -1,6 +1,6 @@
 import { Fragment, useRef, useEffect } from "react";
 import { ArrowRight, ArrowLeft, ArrowUp, ArrowDown } from "lucide-react";
-import { edgeCaption, type GraphNode } from "./model.ts";
+import { relationshipName, edgeCaption, type GraphNode } from "./model.ts";
 import { isStructure } from "./exploration.ts";
 import type { RoutePath } from "./graph-path.ts";
 
@@ -62,7 +62,7 @@ export function PathCards({
           <Fragment key={node.id}>
             {via && (
               <div className="flex shrink-0 flex-col items-center gap-1 px-2 py-2 text-center text-xs text-muted-foreground">
-                <span className="max-w-36 break-words font-medium">{edgeCaption(via)}</span>
+                <span className="max-w-36 break-words font-medium">{relationshipName(via)}</span>
                 <span className="sr-only">{reverse ? "Incoming" : "Outgoing"}</span>
                 <span className="hidden text-primary @[52rem]:block">
                   {reverse ? <ArrowLeft /> : <ArrowRight />}

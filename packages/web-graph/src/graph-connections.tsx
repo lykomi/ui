@@ -1,5 +1,5 @@
 import { Crosshair, Highlighter, ArrowDownLeft, ArrowUpRight, ChevronRight } from "lucide-react";
-import type { GraphNode } from "./model.ts";
+import { relationshipName, type GraphNode } from "./model.ts";
 import { endpointId, type EngineLink } from "./use-graph-model.ts";
 
 export function GraphConnections({
@@ -11,6 +11,7 @@ export function GraphConnections({
   marked,
   onMark,
   focused,
+  explore,
   onFocus,
   color,
 }: {
@@ -22,6 +23,7 @@ export function GraphConnections({
   marked: boolean;
   onMark: () => void;
   focused: boolean;
+  explore: () => void;
   onFocus: (node: GraphNode) => void;
   color: (node: GraphNode) => string;
 }) {
@@ -41,6 +43,13 @@ export function GraphConnections({
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground"
+          onClick={explore}
+        >
+          Explore further
+        </button>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs hover:bg-accent"
           onClick={() => onFocus(node)}
         >
           <Crosshair className="size-3.5" />
@@ -59,7 +68,7 @@ export function GraphConnections({
       <h3 className="text-muted-foreground text-xs font-medium">
         Visible connections · {rows.length}
       </h3>
-      <div className="mt-1 max-h-80 divide-y divide-border/60 overflow-auto">
+      <div className="mt-2 divide-y divide-border/60">
         {rows.map(({ link, other, outgoing }) => (
           <button
             type="button"
@@ -78,7 +87,7 @@ export function GraphConnections({
                 ) : (
                   <ArrowDownLeft className="size-3" />
                 )}
-                {outgoing ? "To" : "From"} · {link.caption || link.type || "Related"}
+                {outgoing ? "To" : "From"} · <span title={link.type}>{relationshipName(link)}</span>
               </span>
               <span className="block break-words">{captionOf(other)}</span>
             </span>
