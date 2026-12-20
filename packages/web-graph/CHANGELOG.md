@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.9.0
+
+### Minor Changes
+
+- 5e8e2f1: Show workspace names on graph nodes and offer quick exploration, details and source links in a reachable hover card. Mark additional known neighbours, simplify connection rows and mask arrows behind dimmed nodes.
+
 ## 0.8.0
 
 ### Minor Changes
