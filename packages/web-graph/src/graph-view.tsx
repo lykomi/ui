@@ -1,3 +1,4 @@
+import { groupWorkspaces } from "./workspace-layout.ts";
 import { moreNeighbours } from "./more-neighbours.ts";
 import { routeOverlay } from "./route-overlay.ts";
 import { relationshipName } from "./model.ts";
@@ -274,7 +275,16 @@ export function GraphView({
 
   // Reconcile once against the full payload. Exploration only changes which
   // engine objects are drawn, so returning to a view restores its pins.
-  const fullModel = useGraphModel(data, limits);
+  const original = useGraphModel(data, limits);
+  const grouping = useMemo(
+    () => (layout === "workspace" ? groupWorkspaces(original) : undefined),
+    [layout, original],
+  );
+  const fullModel = grouping?.model ?? original;
+  const canGroup = useMemo(
+    () => new Set(original.nodes.map((n) => n.workspaceName)).size > 1,
+    [original],
+  );
   // An expansion replaces meta.expanded. Keep the entry point of this view.
   const [start] = useState(() => (variant === "full" ? data.meta?.expanded : undefined));
   const entryId =
@@ -775,6 +785,37 @@ export function GraphView({
       [entry, ...list.filter((t) => t.route !== entry.route || t.from !== entry.from)].slice(0, 12),
     );
   }
+  function renderExpansion(node: GraphNode, close: () => void, quick = false) {
+    return (
+      expansionSource && (
+        <GraphExpand
+          onDiscover={recordDiscovery}
+          key={node.id}
+          node={node}
+          base={data}
+          captionKeys={styling?.captionKeys}
+          initial={{
+            direction: !quick && node.id === (focusId ?? entryId) ? direction : "both",
+            perspective: quick || perspective === "all" ? "connections" : perspective,
+          }}
+          source={expansionSource}
+          onClose={close}
+          onAdded={(slice) => {
+            close();
+            if (focus && focus.id !== node.id) leaveFocus();
+            else clearNarrowing();
+            // Never expose the entire document tree after adding a citation.
+            // Widen only when the user explicitly adds another category.
+            if (
+              perspective !== "all" &&
+              slice.edges.some((edge) => isStructure(edge) !== (perspective === "structure"))
+            )
+              setPerspective("all");
+          }}
+        />
+      )
+    );
+  }
   function explore(node: GraphNode) {
     setPendingPath(undefined);
     setPathNotice("");
@@ -838,6 +879,7 @@ export function GraphView({
                 setTableRequested((shown) => !shown);
               }
         }
+        canGroup={canGroup}
         layout={useTable ? undefined : layout}
         onLayoutChange={(next) => {
           setLayoutNotice(null);
@@ -1247,12 +1289,15 @@ export function GraphView({
                           ? { explore, inspect, resolveAppLink }
                           : undefined
                       }
+                      quickExpand={expansionSource ? renderExpansion : undefined}
                       more={more}
                       entryId={entry?.id}
                       highlights={overlay?.nodes ?? path?.nodes ?? highlights}
                       routeInk={overlay?.ink}
                       activeEdges={overlay && path?.edges}
                       pathEdges={overlay?.edges ?? path?.edges}
+                      simulation={layout === "force" || grouping ? fullModel : model}
+                      regions={grouping?.regions}
                       model={model}
                       styleMap={styleMap}
                       theme={theme}
@@ -1310,33 +1355,7 @@ export function GraphView({
               connections={
                 selection.node && selectionDrawn ? (
                   preview === selection.node.id && expansionSource ? (
-                    <GraphExpand
-                      onDiscover={recordDiscovery}
-                      key={selection.node.id}
-                      node={selection.node}
-                      base={data}
-                      captionKeys={styling?.captionKeys}
-                      initial={{
-                        direction: selection.node.id === (focusId ?? entryId) ? direction : "both",
-                        perspective: perspective === "all" ? "connections" : perspective,
-                      }}
-                      source={expansionSource}
-                      onClose={() => setPreview(undefined)}
-                      onAdded={(slice) => {
-                        setPreview(undefined);
-                        if (focus && focus.id !== selection.node?.id) leaveFocus();
-                        else clearNarrowing();
-                        // Never expose the entire document tree after adding a citation.
-                        // Widen only when the user explicitly adds another category.
-                        if (
-                          perspective !== "all" &&
-                          slice.edges.some(
-                            (edge) => isStructure(edge) !== (perspective === "structure"),
-                          )
-                        )
-                          setPerspective("all");
-                      }}
-                    />
+                    renderExpansion(selection.node, () => setPreview(undefined))
                   ) : (
                     <GraphConnections
                       explore={() => explore(selection.node!)}

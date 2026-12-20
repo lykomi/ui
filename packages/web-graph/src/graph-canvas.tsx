@@ -1,3 +1,4 @@
+import { paintRegions, type groupWorkspaces } from "./workspace-layout.ts";
 import { NodePreview, type PreviewOptions } from "./node-preview.tsx";
 import { isStructure } from "./exploration.ts";
 import {
@@ -7,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
 } from "react";
 import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
@@ -62,11 +64,14 @@ export interface GraphCanvasProps {
   entryId?: string;
   imageLabel?: string;
   preview?: PreviewOptions;
+  quickExpand?: (node: GraphNode, close: () => void, quick: boolean) => ReactNode;
   more?: ReadonlySet<string>;
   highlights: ReadonlySet<string>;
   routeInk?: ReadonlyMap<string, string>;
   activeEdges?: ReadonlySet<string>;
   pathEdges?: ReadonlySet<string>;
+  simulation?: GraphModel;
+  regions?: ReturnType<typeof groupWorkspaces>["regions"];
   model: GraphModel;
   styleMap: GraphStyleMap;
   theme: GraphTheme;
@@ -95,7 +100,7 @@ export interface GraphCanvasProps {
 }
 
 /** Force-directed, or a hierarchy: top-down, left to right, or radial. */
-export type GraphLayout = "force" | "tree" | "tree-lr" | "radial";
+export type GraphLayout = "force" | "tree" | "tree-lr" | "radial" | "workspace";
 
 /** Matches the platform default well enough that the gesture feels native. */
 const DOUBLE_CLICK_MS = 350;
@@ -120,6 +125,7 @@ const EDGE_ARROW = { strong: 7, normal: 5, muted: 4 } as const;
 
 /** What each layout asks of the engine: none is the force layout. */
 const DAG_MODE: Record<GraphLayout, "td" | "lr" | "radialout" | undefined> = {
+  workspace: undefined,
   force: undefined,
   tree: "td",
   "tree-lr": "lr",
@@ -287,12 +293,15 @@ export function GraphCanvas({
   entryId,
   imageLabel,
   preview,
+  quickExpand,
   more,
   highlights,
   routeInk,
   activeEdges,
   pathEdges,
   model,
+  simulation = model,
+  regions,
   styleMap,
   theme,
   state,
@@ -324,15 +333,25 @@ export function GraphCanvas({
    * brought the selected node clear. The drawer consumes width only.
    * Centre the graph in the remaining rectangle.
    */
+  const regionRef = useRef(regions);
+  regionRef.current = regions;
   const fit = useCallback((durationMs = 0, ids?: ReadonlySet<string>) => {
     const engine = engineRef.current;
     if (!engine) return;
     const inset = insetRightRef.current;
     // Framed here rather than by `zoomToFit`, which has no upper bound: the
     // fit is capped (`FIT_MAX_ZOOM`) while the zoom by hand is not.
-    const box = engine.getGraphBbox(
-      (node) => (!ids || ids.has(node.id)) && !hiddenLabelsRef.current.has(primaryLabel(node)),
-    );
+    const boxes = regionRef.current;
+    const box =
+      boxes?.length && !ids
+        ? {
+            x: [0, Math.max(...boxes.map((b) => b.x + b.width))],
+            y: [0, Math.max(...boxes.map((b) => b.y + b.height))],
+          }
+        : engine.getGraphBbox(
+            (node) =>
+              (!ids || ids.has(node.id)) && !hiddenLabelsRef.current.has(primaryLabel(node)),
+          );
     const { width: w, height: h } = sizeRef.current;
     if (!box || w <= 0 || h <= 0) return;
     const available = Math.max(1, w - inset);
@@ -386,8 +405,8 @@ export function GraphCanvas({
    * update mean "the graph changed".
    */
   const graphData = useMemo(
-    () => ({ nodes: model.nodes, links: model.links }),
-    [model.nodes, model.links, layoutEpoch],
+    () => ({ nodes: simulation.nodes, links: simulation.links }),
+    [simulation.nodes, simulation.links, layoutEpoch],
   );
 
   useImperativeHandle(
@@ -449,13 +468,18 @@ export function GraphCanvas({
     togglePinned,
   } = state;
 
-  const isHidden = useCallback(
-    (node: GraphNode) => hiddenLabels.has(primaryLabel(node)),
-    [hiddenLabels],
+  // Perspectives affect visibility only. Replacing graphData reruns warmup
+  // and moves the anchor, even when the user has just panned to it.
+  const drawn = useMemo(
+    () => new Set(model.nodes.filter((n) => !hiddenLabels.has(primaryLabel(n))).map((n) => n.id)),
+    [model.nodes, hiddenLabels],
   );
+  const drawnLinks = useMemo(() => new Set(model.links.map((e) => e.id)), [model.links]);
+  const isHidden = useCallback((node: GraphNode) => !drawn.has(node.id), [drawn]);
 
   const isLinkHidden = useCallback(
     (link: EngineLink) => {
+      if (!drawnLinks.has(link.id)) return true;
       const source = link.source as EngineNode | string | undefined;
       const target = link.target as EngineNode | string | undefined;
       // force-graph replaces the endpoint ids with the node objects once the
@@ -465,7 +489,7 @@ export function GraphCanvas({
         (typeof target === "object" && target !== null && isHidden(target))
       );
     },
-    [isHidden],
+    [isHidden, drawnLinks],
   );
 
   /**
@@ -628,13 +652,43 @@ export function GraphCanvas({
     height,
   ]);
 
+  const quickEnabled = !!(preview && quickExpand && width - insetRight > 180);
+  const badges = useMemo(
+    () => (quickEnabled ? model.nodes.filter((n) => drawn.has(n.id) && more?.has(n.id)) : []),
+    [quickEnabled, model.nodes, drawn, more],
+  );
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const positionBadges = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !badges.length) return;
+    const k = engine.zoom() || 1;
+    for (const node of badges) {
+      const el = buttons.current.get(node.id);
+      if (!el || node.x == null || node.y == null) continue;
+      const p = engine.graph2ScreenCoords(node.x, node.y);
+      const r = styleMap.styleForNode(node).radius * k;
+      const offset = (r + 5) * 0.707;
+      const x = Math.round(p.x + offset - 10),
+        y = Math.round(p.y - offset - 10);
+      const hidden = r < 7 || x < 0 || x + 20 > width - insetRight || y < 0 || y + 20 > height;
+      if (el.hidden !== hidden) el.hidden = hidden;
+      const t = "translate(" + x + "px, " + y + "px)";
+      if (!hidden && el.style.transform !== t) el.style.transform = t;
+    }
+  }, [badges, width, height, insetRight, styleMap]);
+  useEffect(positionBadges, [positionBadges]);
   const lastPlacedRef = useRef(0);
-  const handleFramePre = useCallback(() => {
-    const now = Date.now();
-    if (now - lastPlacedRef.current < CAPTION_INTERVAL_MS) return;
-    lastPlacedRef.current = now;
-    recomputeCaptions();
-  }, [recomputeCaptions]);
+  const handleFramePre = useCallback(
+    (ctx: CanvasRenderingContext2D, zoom: number) => {
+      positionBadges();
+      if (regions) paintRegions(ctx, zoom, regions, drawn, theme);
+      const now = Date.now();
+      if (now - lastPlacedRef.current < CAPTION_INTERVAL_MS) return;
+      lastPlacedRef.current = now;
+      recomputeCaptions();
+    },
+    [positionBadges, recomputeCaptions, regions, drawn, theme],
+  );
 
   /**
    * Keep the whole graph in frame while the layout settles.
@@ -668,9 +722,9 @@ export function GraphCanvas({
     // wheel input cancels it through the handle: once the user takes control,
     // an automatic zoom-to-fit must never overwrite their camera.
     autoFitCancelledRef.current = false;
-    tuneForces(engineRef.current, model.nodes.length, (node) => radiusRef.current(node));
+    tuneForces(engineRef.current, simulation.nodes.length, (node) => radiusRef.current(node));
 
-    const deadline = Date.now() + cooldownFor(model.nodes.length) + FIT_TAIL_MS;
+    const deadline = Date.now() + cooldownFor(simulation.nodes.length) + FIT_TAIL_MS;
     // Fit immediately so nothing is off-screen even for one frame.
     fit();
     const timer = setInterval(() => {
@@ -688,7 +742,7 @@ export function GraphCanvas({
     // click that means "tell me about this node" would re-frame the graph the
     // user had arranged. `reveal` is what handles the drawer opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, width, height, fit, layout, reducedMotion]);
+  }, [simulation, width, height, fit, layout, reducedMotion]);
 
   // Selection, hover and search decide a caption's priority, so a change to
   // any of them re-places. Held in a ref as well so the framing interval and
@@ -718,8 +772,8 @@ export function GraphCanvas({
         node,
         {
           style: styleMap.styleForNode(graphNode),
-          workspace: workspaces.get(graphNode.id),
-          more: more?.has(graphNode.id),
+          workspace: regions ? undefined : workspaces.get(graphNode.id),
+          more: !quickEnabled && more?.has(graphNode.id),
           entry: graphNode.id === entryId,
           highlighted: highlights.has(graphNode.id),
           selected: isSelected,
@@ -744,6 +798,8 @@ export function GraphCanvas({
     [
       entryId,
       workspaces,
+      regions,
+      quickEnabled,
       more,
       highlights,
       pathEdges,
@@ -818,8 +874,9 @@ export function GraphCanvas({
    * holds — so the reheat is what makes the change visible.
    */
   useEffect(() => {
+    if (regions) return;
     let changed = false;
-    for (const node of model.nodes) {
+    for (const node of simulation.nodes) {
       const shouldPin = pinnedIds.has(node.id);
       const isPinned = node.fx != null || node.fy != null;
       if (shouldPin === isPinned) continue;
@@ -833,7 +890,7 @@ export function GraphCanvas({
       changed = true;
     }
     if (changed) reheat();
-  }, [pinnedIds, model.nodes, reheat]);
+  }, [pinnedIds, simulation.nodes, reheat, regions]);
 
   const [anchor, setAnchor] = useState<{ id: string; x: number; y: number }>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -868,6 +925,41 @@ export function GraphCanvas({
       setAnchor({ id: node.id, x, y: y + (y > height / 2 ? -gap : gap) });
     }, 180);
   }
+  const [quick, setQuick] = useState<{ id: string; x: number; y: number }>();
+  const popup = useRef<HTMLDivElement>(null);
+  function openQuick(node: EngineNode) {
+    const engine = engineRef.current;
+    if (!engine || node.x == null || node.y == null) return;
+    close();
+    setQuick({ id: node.id, ...engine.graph2ScreenCoords(node.x, node.y) });
+  }
+  useEffect(() => {
+    setQuick(undefined);
+  }, [model.nodes, hiddenLabels, quickEnabled]);
+  useEffect(() => {
+    if (!quick) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setQuick(undefined);
+    };
+    const outside = (e: PointerEvent) => {
+      if (
+        e.target instanceof Element &&
+        !popup.current?.contains(e.target) &&
+        !e.target.closest("[data-radix-popper-content-wrapper]")
+      )
+        setQuick(undefined);
+    };
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", outside, true);
+    popup.current?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", outside, true);
+    };
+  }, [quick]);
+  const current = quick && model.nodes.find((n) => n.id === quick.id);
+  const available = width - insetRight;
+  const w = Math.min(360, available - 16);
   const shown = anchor && model.nodes.find((n) => n.id === anchor.id);
   return (
     <>
@@ -875,6 +967,7 @@ export function GraphCanvas({
         <ForceGraph2D<EngineNode, EngineLink>
           ref={engineRef}
           graphData={graphData}
+          enableNodeDrag={!regions}
           width={width}
           height={height}
           backgroundColor="transparent"
@@ -988,13 +1081,65 @@ export function GraphCanvas({
           // arrived at without motion. Bounded, because they block. Everyone gets
           // them: a graph that first appears as a random scatter and then sorts
           // itself out in view read as jitter; it now opens nearly settled.
-          warmupTicks={warmupFor(model.nodes.length)}
-          cooldownTicks={reducedMotion ? 0 : 90}
-          cooldownTime={reducedMotion ? 0 : cooldownFor(model.nodes.length)}
+          warmupTicks={regions ? 0 : warmupFor(simulation.nodes.length)}
+          cooldownTicks={reducedMotion || regions ? 0 : 90}
+          cooldownTime={reducedMotion ? 0 : cooldownFor(simulation.nodes.length)}
         />
       </div>
-      {preview && anchor && shown && width - insetRight > 100 && (
+      {badges.map((n) => {
+        const title = "Quick expand " + styleMap.styleForNode(n).caption;
+        return (
+          <button
+            key={n.id}
+            ref={(el) => {
+              if (el) buttons.current.set(n.id, el);
+              else buttons.current.delete(n.id);
+            }}
+            type="button"
+            title={title}
+            aria-label={title}
+            onPointerEnter={close}
+            onClick={() => openQuick(n)}
+            className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary"
+          >
+            +
+          </button>
+        );
+      })}
+      {quickEnabled && quick && current && quickExpand && (
+        <div
+          ref={popup}
+          tabIndex={-1}
+          role="dialog"
+          aria-label="Quick expand"
+          className="absolute z-20 overflow-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none"
+          style={{
+            width: w,
+            maxHeight: height - 16,
+            left: Math.max(
+              8,
+              Math.min(
+                available - w - 8,
+                quick.x + w + 36 < available ? quick.x + 28 : quick.x - w - 28,
+              ),
+            ),
+            top: Math.max(8, Math.min(height - 430, quick.y - 60)),
+          }}
+        >
+          <div className="truncate text-xs text-muted-foreground">
+            {[styleMap.nameForLabel(primaryLabel(current)), current.workspaceName]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+          <div className="mb-3 line-clamp-2 text-sm font-semibold">
+            {styleMap.styleForNode(current).caption}
+          </div>
+          {quickExpand(current, () => setQuick(undefined), true)}
+        </div>
+      )}
+      {!quick && preview && anchor && shown && width - insetRight > 100 && (
         <NodePreview
+          onExpand={quickEnabled ? () => openQuick(shown) : undefined}
           node={shown}
           options={preview}
           x={anchor.x}

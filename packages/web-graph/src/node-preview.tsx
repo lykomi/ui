@@ -17,6 +17,7 @@ export function NodePreview({
   y,
   width,
   height,
+  onExpand,
   more,
   close,
   hold,
@@ -30,6 +31,7 @@ export function NodePreview({
   y: number;
   width: number;
   height: number;
+  onExpand?: () => void;
   more: boolean;
   close: () => void;
   hold: () => void;
@@ -85,7 +87,12 @@ export function NodePreview({
       {more && (
         <p className="mt-1 text-xs text-muted-foreground">More neighbours available to expand</p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {onExpand && (
+          <button type="button" className={button} onClick={onExpand}>
+            Quick expand
+          </button>
+        )}
         <button
           type="button"
           className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
