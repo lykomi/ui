@@ -407,14 +407,15 @@ export function GraphView({
   const [finding, setFinding] = useState<string | undefined>(() =>
     variant === "full" && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
   );
-  const alternatives = usePathAlternatives(data, expansionSource, trace, finding);
+
   const [pendingPath, setPendingPath] = useState<{
     from: string;
     to: string;
     data: GraphPayload;
-    immediate?: boolean;
+    available?: GraphPayload;
   }>();
   const [pathNotice, setPathNotice] = useState("");
+  const alternatives = usePathAlternatives(data, expansionSource, trace, finding, setPathNotice);
   const selectNode = useCallback(
     (node: GraphNode | null) => {
       inspect(node);
@@ -574,9 +575,9 @@ export function GraphView({
       return;
     }
     setTrace({ from, to });
-    if (pendingPath.immediate) alternatives.search(from, to);
+    if (pendingPath.available) alternatives.search(from, to, pendingPath.available);
   }, [pendingPath, data, visibleModel, alternatives]);
-  function connect(to: string, slice: GraphPayload, immediate = false) {
+  function connect(to: string, slice: GraphPayload, available?: GraphPayload) {
     if (!finderOrigin) return;
     const from = finderOrigin.id;
     const loaded = new Set(data.edges.map((e) => e.id));
@@ -591,10 +592,10 @@ export function GraphView({
     const fresh = slice.edges.some((e) => !loaded.has(e.id));
     if (fresh) {
       if (!expansionSource || expansionSource.add(slice) === false) return;
-      setPendingPath({ from, to, data, immediate });
+      setPendingPath({ from, to, data, available });
     } else {
       setTrace({ from, to });
-      if (immediate) alternatives.search(from, to);
+      if (available) alternatives.search(from, to, available);
     }
     rememberPath();
     setFinding(undefined);

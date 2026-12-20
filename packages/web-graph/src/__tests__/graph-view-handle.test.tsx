@@ -561,6 +561,7 @@ it.each(["complete", "close", "fail"])(
     await act(async () =>
       finish({
         ...payload,
+        truncated: true,
         nodes: [...payload.nodes, { id: "a" }, { id: "other" }],
         edges: [
           ...payload.edges,
@@ -573,6 +574,7 @@ it.each(["complete", "close", "fail"])(
     else {
       expect(add.mock.calls[0]![0].nodes).toHaveLength(3);
       expect(container.textContent).toContain("Path 1 of 2");
+      expect(container.textContent).toContain("Search limits reached");
       expect(handle.current!.getViewState().nodes).toHaveLength(2);
     }
   },
@@ -609,3 +611,23 @@ it.each([true, false])(
     expect(container.textContent).toContain("1 hop");
   },
 );
+
+it("keeps a second route from a destination lookup without adding unrelated neighbours", async () => {
+  const { directRoutes } = await import("../connection-finder.tsx");
+  const slice = directRoutes(
+    {
+      ...payload,
+      nodes: [...payload.nodes, { id: "a" }, { id: "other" }],
+      edges: [
+        ...payload.edges,
+        { id: "x", source: "n1", target: "a", type: "X" },
+        { id: "y", source: "a", target: "n2", type: "Y" },
+        { id: "extra", source: "other", target: "n2", type: "X" },
+      ],
+    },
+    "n1",
+    "n2",
+  );
+  expect(slice?.edges.map((e) => e.id)).toEqual(["e1", "x", "y"]);
+  expect(slice?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "a"]);
+});

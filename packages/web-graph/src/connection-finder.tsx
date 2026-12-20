@@ -12,6 +12,19 @@ import {
   type GraphPayload,
 } from "./model.ts";
 
+// Include already discovered alternatives even if the host is offline.
+// Keep unrelated branches out of the visible graph.
+export function directRoutes(available: GraphPayload, from: string, to: string) {
+  const edges = available.edges.filter((e) => !isStructure(e));
+  if (
+    !edges.some(
+      (e) => (e.source === from && e.target === to) || (e.source === to && e.target === from),
+    )
+  )
+    return;
+  return connectionSlice({ ...available, edges }, from, to);
+}
+
 export const finderWidth = (width: number) => Math.min(416, width * 0.85);
 
 export function ConnectionFinder({
@@ -37,7 +50,7 @@ export function ConnectionFinder({
   caption: (n: GraphNode) => string;
   kind: (n: GraphNode) => string;
   close: () => void;
-  choose: (id: string, slice: GraphPayload, immediate?: boolean) => void;
+  choose: (id: string, slice: GraphPayload, available?: GraphPayload) => void;
 }) {
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<ConnectionTarget[]>([]);
@@ -112,24 +125,9 @@ export function ConnectionFinder({
       const destination = goal && ("nodes" in goal ? goal.nodes.find((n) => n.id === id) : goal);
       if (destination && typeof id === "string" && source) {
         const available = goal && "nodes" in goal ? mergeGraphPayloads(graph, goal) : graph;
-        const direct = available.edges.filter(
-          (e) =>
-            !isStructure(e) &&
-            ((e.source === origin.id && e.target === id) ||
-              (e.target === origin.id && e.source === id)),
-        );
-        if (direct.length) {
-          choose(
-            id,
-            {
-              kind: available.kind,
-              version: available.version,
-              legend: available.legend,
-              nodes: available.nodes.filter((n) => n.id === origin.id || n.id === id),
-              edges: direct,
-            },
-            true,
-          );
+        const slice = directRoutes(available, origin.id, id);
+        if (slice) {
+          choose(id, slice, available);
           return;
         }
       }
