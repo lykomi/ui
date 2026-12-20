@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.13.0
+
+### Minor Changes
+
+- 069ad7b: Show direct connections immediately and look for alternative paths in the background. Keep the visible path available while searching or retrying.
+
 ## 0.12.0
 
 ### Minor Changes
