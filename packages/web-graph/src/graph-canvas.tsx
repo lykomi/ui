@@ -619,6 +619,7 @@ export function GraphCanvas({
       const targetId = String((link.target as EngineNode)?.id ?? link.target);
       if (repeatedLabel && sourceId !== hovered && targetId !== hovered) continue;
       candidates.push({
+        once: regionRef.current && sourceId !== hovered && targetId !== hovered ? text : undefined,
         id: `${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`,
         rect: edgeLabelRect(
           source.x,

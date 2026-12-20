@@ -294,3 +294,39 @@ it("refreshes a selection made from a layout copy on data changes", async () => 
   );
   expect(container.textContent).toBe("Updated");
 });
+
+it("opens saved results and lets readers choose an origin without changing the saved graph", async () => {
+  const { GraphResultCard } = await import("../assistant-ui/graph-result-card.tsx");
+  const open = vi.fn();
+  const data = {
+    ...payload,
+    meta: { expanded: "n2" },
+    legend: {},
+    truncated: true,
+    nodes: payload.nodes.map((n, i) => ({
+      ...n,
+      labels: ["constructor"],
+      workspaceName: i ? "People" : "Movies",
+    })),
+  };
+  await act(async () =>
+    root.render(<GraphResultCard payload={data} title="Film credits" args={{}} open={open} />),
+  );
+  const click = async (text: string) => {
+    const button = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(text),
+    )!;
+    await act(async () => button.click());
+  };
+  expect(container.textContent).toContain("Partial result");
+  await click("Open graph");
+  expect(open).toHaveBeenLastCalledWith();
+  await click("Find paths");
+  expect(open).toHaveBeenLastCalledWith("n2");
+  await click("Movies");
+  expect(container.querySelector("input")?.value).toBe("Movies");
+  expect(container.textContent).toContain("constructor");
+  await click("Metropolis");
+  expect(open).toHaveBeenLastCalledWith("n1");
+  expect(data.meta.expanded).toBe("n2");
+});

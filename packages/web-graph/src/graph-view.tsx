@@ -385,7 +385,9 @@ export function GraphView({
   >([]);
   const [comparing, setComparing] = useState(false);
   const [cards, setCards] = useState(false);
-  const [finding, setFinding] = useState<string>();
+  const [finding, setFinding] = useState<string | undefined>(() =>
+    variant === "full" && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
+  );
   const [pendingPath, setPendingPath] = useState<{
     from: string;
     to: string;

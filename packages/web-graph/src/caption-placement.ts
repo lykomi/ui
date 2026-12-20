@@ -59,6 +59,7 @@ export interface LabelCandidate {
    * its own edge. Without it a caption would collide with the very node it
    * names.
    */
+  once?: string;
   exempt?: readonly string[];
 }
 
@@ -126,6 +127,7 @@ export function placeLabels(
 
   const ordered = visible.sort(byPriority).slice(0, limit);
 
+  const shown = new Set<string>();
   const placed = new Set<string>();
   const taken: { id?: string; rect: Rect }[] = obstacles.map((obstacle) => ({
     id: obstacle.id,
@@ -133,6 +135,7 @@ export function placeLabels(
   }));
 
   for (const candidate of ordered) {
+    if (candidate.once && shown.has(candidate.once)) continue;
     const blocked = taken.some(
       (other) =>
         !(other.id !== undefined && candidate.exempt?.includes(other.id)) &&
@@ -143,6 +146,7 @@ export function placeLabels(
     if (candidate.tier !== LabelTier.Pinned && blocked) continue;
     taken.push({ rect: candidate.rect });
     placed.add(candidate.id);
+    if (candidate.once) shown.add(candidate.once);
   }
 
   return placed;

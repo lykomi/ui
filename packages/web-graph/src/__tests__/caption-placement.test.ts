@@ -128,3 +128,14 @@ describe("createCaptionMeasurer", () => {
     expect(measure("Metropolis and the workers below")).toBeGreaterThan(first);
   });
 });
+it("limits repeated edge text only after finding room for it", () => {
+  const edge = { once: "cites", tier: LabelTier.Edge };
+  expect([
+    ...placeLabels([
+      caption("anchor", 100, 100),
+      caption("a", 100, 100, edge),
+      caption("b", 300, 100, edge),
+      caption("c", 600, 100, edge),
+    ]),
+  ]).toEqual(["anchor", "b"]);
+});
