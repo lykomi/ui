@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.8.0
+
+### Minor Changes
+
+- 31553d6: Compare routes on the canvas, explore from any step and revisit recent paths. Improve relationship labels and the inspector layout.
+
 ## 0.7.0
 
 ### Minor Changes
