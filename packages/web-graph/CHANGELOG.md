@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.11.0
+
+### Minor Changes
+
+- 104a09a: Show interactive graph results in chat history, open path search from a chosen node and reduce overlapping edges in grouped views.
+
 ## 0.10.0
 
 ### Minor Changes
