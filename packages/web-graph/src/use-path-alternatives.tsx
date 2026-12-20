@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { connectionSlice } from "./connection-search.ts";
+import type { ExpansionSource } from "./exploration.ts";
+import type { GraphPayload } from "./model.ts";
+
+type Search = {
+  from: string;
+  to: string;
+  data: GraphPayload;
+  source: ExpansionSource;
+  outcome?: "failed" | "partial";
+};
+
+export function usePathAlternatives(
+  data: GraphPayload,
+  source: ExpansionSource | undefined,
+  trace: { from?: string; to?: string } | undefined,
+  finding: string | undefined,
+) {
+  const [job, setJob] = useState<Search>();
+
+  function search(from: string, to: string) {
+    if (source?.paths) setJob({ from, to, data, source });
+  }
+  const active =
+    job &&
+    !finding &&
+    trace?.from === job.from &&
+    trace.to === job.to &&
+    job.data === data &&
+    job.source === source;
+  useEffect(() => {
+    if (!job) return;
+    if (!active) {
+      setJob(undefined);
+      return;
+    }
+    if (job.outcome) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function run({ from, to, source, data }: Search) {
+      try {
+        const a = data.nodes.find((n) => n.id === from);
+        const b = data.nodes.find((n) => n.id === to);
+        if (!a || !b || !source.paths) return;
+        const result = await source.paths(a, b, signal);
+        if (signal.aborted || !result) return;
+        const slice = connectionSlice(result, from, to);
+        const known = new Set(data.edges.map((e) => e.id));
+        if (slice?.edges.some((e) => !known.has(e.id)) && source.add(slice) === false) {
+          return "failed" as const;
+        }
+        if (result.truncated) return "partial" as const;
+      } catch {
+        return "failed" as const;
+      }
+    }
+    void run(job).then((outcome) => {
+      if (!signal.aborted)
+        setJob((current) =>
+          current !== job ? current : outcome ? { ...job, outcome } : undefined,
+        );
+    });
+    return () => controller.abort();
+  }, [job, active]);
+  const status =
+    active && job ? (
+      <div role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+        {!job.outcome ? (
+          <>
+            <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+            Finding alternative paths…
+          </>
+        ) : job.outcome === "failed" ? (
+          <>
+            Couldn’t load alternatives.{" "}
+            <button
+              type="button"
+              className="font-medium text-primary underline"
+              onClick={() => search(job.from, job.to)}
+            >
+              Retry
+            </button>
+          </>
+        ) : (
+          "Search limits reached. More paths may exist."
+        )}
+      </div>
+    ) : null;
+  return { search, status };
+}

@@ -506,3 +506,74 @@ it("compares host paths and applies a different branch without loading unrelated
   expect(container.querySelector('[aria-label="Path cards"]')?.textContent).toContain(via);
   expect(handle.current!.getViewState().nodes).toHaveLength(3);
 });
+
+it.each(["complete", "close", "fail"])(
+  "opens the direct path before alternatives %s",
+  async (mode) => {
+    let finish!: (value: GraphPayload) => void;
+    let fail!: () => void;
+    const paths = vi.fn(
+      (_from: unknown, _to: unknown, _signal: AbortSignal) =>
+        new Promise<GraphPayload>((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        }),
+    );
+    const add = vi.fn((data: GraphPayload) => render(data));
+    const source = { paths, add, load: vi.fn() };
+    function render(data: GraphPayload) {
+      root.render(
+        <GraphView
+          key="async"
+          data={data}
+          forceTable
+          expansionSource={source}
+          handleRef={handle}
+        />,
+      );
+    }
+    act(() => render(payload));
+    const click = async (label: string, scope: Element = container) =>
+      act(async () => {
+        const button = [...scope.querySelectorAll("button")].find((b) =>
+          b.textContent?.trim().startsWith(label),
+        );
+        expect(button, label).toBeTruthy();
+        button!.click();
+      });
+    await click("Find connections");
+    await click("Fritz Lang", container.querySelector("section[aria-label='Find connections']")!);
+    expect(container.querySelector("section[aria-label='Find connections']")).toBeNull();
+    expect(container.textContent).toContain("Finding alternative paths");
+    await click("Path only");
+    expect(container.querySelector("[aria-label='Path cards']")).toBeTruthy();
+    if (mode === "close") {
+      await click("Trace path");
+      expect(paths.mock.calls[0]![2].aborted).toBe(true);
+    }
+    if (mode === "fail") {
+      await act(async () => fail());
+      expect(container.textContent).toContain("Retry");
+      expect(container.querySelector("[aria-label='Path cards']")).toBeTruthy();
+      await click("Retry");
+      expect(paths).toHaveBeenCalledTimes(2);
+    }
+    await act(async () =>
+      finish({
+        ...payload,
+        nodes: [...payload.nodes, { id: "a" }, { id: "other" }],
+        edges: [
+          ...payload.edges,
+          { id: "x", source: "n1", target: "a", type: "X" },
+          { id: "y", source: "a", target: "n2", type: "Y" },
+        ],
+      }),
+    );
+    if (mode === "close") expect(add).not.toHaveBeenCalled();
+    else {
+      expect(add.mock.calls[0]![0].nodes).toHaveLength(3);
+      expect(container.textContent).toContain("Path 1 of 2");
+      expect(handle.current!.getViewState().nodes).toHaveLength(2);
+    }
+  },
+);
