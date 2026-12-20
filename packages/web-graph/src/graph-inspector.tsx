@@ -121,7 +121,10 @@ function DetailRows({
  */
 export const GRAPH_INSPECTOR_WIDTH = 320;
 
+import { WorkspaceCrumb } from "./workspace-crumb.tsx";
+import type { GraphWorkspaceResolver } from "./view-settings.ts";
 export interface GraphInspectorProps {
+  workspaceForNode?: GraphWorkspaceResolver;
   connections?: ReactNode;
   selection: GraphSelection;
   colorForLabel: (label: string) => string;
@@ -160,6 +163,7 @@ export interface GraphInspectorProps {
  * readable here as ordinary DOM.
  */
 export function GraphInspector({
+  workspaceForNode,
   connections,
   selection,
   colorForLabel,
@@ -299,8 +303,10 @@ export function GraphInspector({
             >
               {headingOf()}
             </h2>
-            {node?.workspaceName && (
-              <p className="mt-1 break-words text-xs text-muted-foreground">{node.workspaceName}</p>
+            {node && (
+              <div className="flex text-xs text-muted-foreground empty:hidden">
+                <WorkspaceCrumb node={node} resolve={workspaceForNode} />
+              </div>
             )}
           </div>
           <button

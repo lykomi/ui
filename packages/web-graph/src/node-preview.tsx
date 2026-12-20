@@ -1,9 +1,12 @@
+import { WorkspaceCrumb } from "./workspace-crumb.tsx";
+import type { GraphWorkspaceResolver } from "./view-settings.ts";
 import { useEffect } from "react";
 import { Network, ArrowUpRight } from "lucide-react";
 import { graphLink, type GraphLinkResolver } from "./graph-links.ts";
 import type { GraphNode } from "./model.ts";
 
 export interface PreviewOptions {
+  workspaceForNode?: GraphWorkspaceResolver;
   resolveAppLink?: GraphLinkResolver;
   explore: (node: GraphNode) => void;
   inspect: (node: GraphNode) => void;
@@ -13,6 +16,7 @@ export function NodePreview({
   caption,
   kind,
   options,
+  gap = 0,
   x,
   y,
   width,
@@ -27,6 +31,7 @@ export function NodePreview({
   caption: string;
   kind: string;
   options: PreviewOptions;
+  gap?: number;
   x: number;
   y: number;
   width: number;
@@ -41,7 +46,7 @@ export function NodePreview({
   const detail = node.details?.find((d) => !d.href && d.value && d.value !== caption);
   const w = Math.min(320, width - 16);
   const above = y > height / 2;
-  const space = Math.max(0, (above ? y : height - y) - 8);
+  const space = Math.max(0, (above ? y : height - y) - gap - 8);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") close();
@@ -67,16 +72,14 @@ export function NodePreview({
         width: w,
         maxHeight: space,
         left: Math.max(8, Math.min(x - w / 2, width - w - 8)),
-        ...(above ? { bottom: height - y } : { top: y }),
+        ...(above ? { bottom: height - y + gap } : { top: y + gap }),
       }}
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="truncate font-semibold">{kind}</span>
-        {node.workspaceName && (
-          <span className="truncate" title={node.workspaceName}>
-            · {node.workspaceName}
-          </span>
-        )}
+        <WorkspaceCrumb node={node} resolve={options.workspaceForNode} />
+        <span className="truncate font-semibold [&:not(:first-child)]:before:mr-2 [&:not(:first-child)]:before:content-['›']">
+          {kind}
+        </span>
       </div>
       <div className="mt-1 line-clamp-3 break-words text-sm font-semibold">{caption}</div>
       {detail && (

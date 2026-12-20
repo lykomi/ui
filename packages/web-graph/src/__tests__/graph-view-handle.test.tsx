@@ -419,6 +419,11 @@ it("discovers an unseen destination and opens only the connecting cards", async 
   expect(handle.current!.getViewState().nodes.map((n) => n.id)).toEqual(["n1", "n2", "script"]);
   expect(handle.current!.getViewState().edges.map((e) => e.id)).toEqual(["e1", "credit"]);
   expect(handle.current!.select("other")).toBe(false);
+  await click("Find connections");
+  expect(handle.current!.getViewState().nodes).toHaveLength(4);
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+  await click("Find connections");
+  expect(handle.current!.getViewState().nodes).toHaveLength(3);
   act(() => {
     handle.current!.select("n2");
   });

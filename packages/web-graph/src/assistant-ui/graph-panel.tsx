@@ -3,7 +3,7 @@ import { graphViewSummary } from "../graph-view-summary.ts";
 import { useGraphSurfaceVisible } from "./use-graph-surface-visible.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { GraphView, type GraphViewHandle } from "../graph-view.tsx";
+import { GraphView, type GraphViewProps, type GraphViewHandle } from "../graph-view.tsx";
 import {
   edgeCaption,
   hasOwn,
@@ -39,7 +39,11 @@ import {
  * `registerGraphPanelRenderer`, so neither this nor the force engine is in the
  * bundle until a graph panel is actually opened.
  */
-export default function GraphPanel({ content }: { content: GraphPanelContentLike }) {
+export type PanelOptions = (
+  data: GraphPayload,
+) => Pick<GraphViewProps, "initialView" | "onViewChange" | "workspaceForNode">;
+type PanelProps = { content: GraphPanelContentLike; options?: PanelOptions };
+export default function GraphPanel({ content, options }: PanelProps) {
   return (
     <DataTableFrame
       data-focus-kind="graph"
@@ -47,11 +51,11 @@ export default function GraphPanel({ content }: { content: GraphPanelContentLike
       className="absolute inset-0 flex min-h-0 flex-col p-3"
       focusClassName="p-3 sm:p-3"
     >
-      <GraphPanelBody content={content} />
+      <GraphPanelBody content={content} options={options} key={content.sourceId} />
     </DataTableFrame>
   );
 }
-function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
+function GraphPanelBody({ content, options }: PanelProps) {
   const frame = useDataTableFrame();
   const handleRef = useRef<GraphViewHandle>(null);
   // The shell can recreate the small panel-content wrapper on every chat
@@ -99,6 +103,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
     [captionKeyFor, legendFor],
   );
 
+  const [viewOptions] = useState(() => payload && options?.(payload));
   const [expandNotice, setExpandNotice] = useState<string | null>(null);
 
   const ownsWorkspace = () =>
@@ -244,6 +249,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
         // Opening a saved drawing creates a fresh source. Expansions keep the
         // source and therefore retain the current camera and search state.
         key={content.sourceId}
+        {...viewOptions}
         data={payload}
         onFullscreen={() => frame?.setFocused(!frame.focused)}
         isFullscreen={frame?.focused}

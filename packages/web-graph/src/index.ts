@@ -27,6 +27,7 @@ export {
   type GraphPayload,
 } from "./model.ts";
 
+export type { GraphViewSettings, GraphWorkspaceResolver } from "./view-settings.ts";
 export { GraphView, type GraphViewHandle, type GraphViewProps } from "./graph-view.tsx";
 export { GraphLegend, type GraphLegendProps } from "./graph-legend.tsx";
 export { GraphInspector, type GraphInspectorProps } from "./graph-inspector.tsx";
