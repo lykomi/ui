@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, ExternalLink, Maximize2, Snowflake, X } from "lucide-react";
 import { cn } from "@lykomi/web-primitives";
 import {
-  edgeCaption,
+  relationshipName,
   primaryLabel,
   resolveCaption,
   safeStringify,
@@ -95,7 +95,7 @@ function DetailRows({
                           link.open?.();
                         },
                       })}
-                  className="text-primary inline-flex items-start gap-1 underline-offset-2 hover:underline"
+                  className="text-primary inline-flex items-start gap-1.5 font-medium underline-offset-2 hover:underline"
                 >
                   <span>{detail.value}</span>
                   <ExternalLink aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
@@ -294,7 +294,7 @@ export function GraphInspector({
               </p>
             )}
             <h2
-              className="text-foreground line-clamp-3 break-words text-base font-semibold"
+              className="text-foreground max-h-28 overflow-y-auto break-words text-base font-semibold"
               title={headingOf()}
             >
               {headingOf()}
@@ -311,11 +311,15 @@ export function GraphInspector({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          {connections}
           {details || connections ? (
             <>
-              {details && <DetailRows details={details} resolveAppLink={resolveAppLink} />}
-              <details className="group mt-5">
+              {details && (
+                <div className="mb-4 rounded-lg border bg-muted/30 p-3">
+                  <DetailRows details={details} resolveAppLink={resolveAppLink} />
+                </div>
+              )}
+              {connections}
+              <details className="group mt-4 border-t pt-3">
                 <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1 text-xs [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
                   Advanced
@@ -372,6 +376,6 @@ export function GraphInspector({
 
   function headingOf(): string {
     if (node) return captionOf(node) || resolveCaption(node);
-    return edge ? edgeCaption(edge) : "RELATED";
+    return edge ? relationshipName(edge) : "RELATED";
   }
 }

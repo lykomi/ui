@@ -532,3 +532,11 @@ export function deepEqual(a: unknown, b: unknown, seen?: Map<object, Set<object>
       ),
   );
 }
+
+/** Preserve authored captions and identifiers in the data. Humanise machine types only. */
+export function relationshipName(edge: Pick<GraphEdge, "caption" | "type">): string {
+  if (edge.caption && edge.caption !== edge.type) return edge.caption;
+  const raw = edge.type || "Related";
+  if (!/^[A-Z][A-Z0-9_-]+$/.test(raw)) return raw;
+  return raw[0] + raw.slice(1).toLowerCase().replace(/[_-]+/g, " ");
+}

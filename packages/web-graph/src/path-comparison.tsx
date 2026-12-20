@@ -1,10 +1,11 @@
 import { Check, X } from "lucide-react";
-import { edgeCaption, type GraphNode } from "./model.ts";
+import { relationshipName, type GraphNode } from "./model.ts";
 import { isStructure } from "./exploration.ts";
 import type { RoutePath } from "./graph-path.ts";
 
 export function PathComparison({
   paths,
+  colors,
   active,
   caption,
   kind,
@@ -13,6 +14,7 @@ export function PathComparison({
   close,
 }: {
   paths: RoutePath[];
+  colors?: string[];
   active: RoutePath;
   caption: (node: GraphNode) => string;
   kind: (node: GraphNode) => string;
@@ -61,6 +63,12 @@ export function PathComparison({
               className="flex min-w-0 flex-col gap-1 rounded-lg border bg-background p-3 text-left hover:border-primary focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
             >
               <span className="flex w-full items-center gap-2 border-b pb-2">
+                {colors && (
+                  <span
+                    className="h-1 w-5 shrink-0 rounded-full"
+                    style={{ backgroundColor: colors[i] }}
+                  />
+                )}
                 <strong>Path {i + 1}</strong>
                 <span className="text-muted-foreground">
                   {path.edges.size} {path.edges.size === 1 ? "hop" : "hops"} ·{" "}
@@ -83,7 +91,7 @@ export function PathComparison({
                       >
                         <span aria-hidden="true">{reverse ? "↑" : "↓"} </span>
                         <span className="sr-only">{reverse ? "Incoming " : "Outgoing "}</span>
-                        {edgeCaption(via)}
+                        {relationshipName(via)}
                         {isStructure(via) ? " · Structure" : ""}
                       </span>
                     )}

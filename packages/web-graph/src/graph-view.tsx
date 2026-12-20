@@ -1,3 +1,5 @@
+import { routeOverlay } from "./route-overlay.ts";
+import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
 import { ConnectionFinder } from "./connection-finder.tsx";
 import { PathCards, pathSnapshot } from "./path-cards.tsx";
@@ -357,6 +359,17 @@ export function GraphView({
 
   const { selection, selectNode: inspect } = state;
   const [trace, setTrace] = useState<{ from?: string; to?: string; route?: string }>();
+  const [overlayOn, setOverlayOn] = useState(false);
+  const [trail, setTrail] = useState<
+    {
+      from: string;
+      to: string;
+      route: string;
+      cards: boolean;
+      overlay: boolean;
+      comparing: boolean;
+    }[]
+  >([]);
   const [comparing, setComparing] = useState(false);
   const [cards, setCards] = useState(false);
   const [finding, setFinding] = useState<string>();
@@ -453,7 +466,10 @@ export function GraphView({
     [backgroundModel, pathStart, pathEnd],
   );
   useEffect(() => {
-    if (paths.length < 2) setComparing(false);
+    if (paths.length < 2) {
+      setComparing(false);
+      setOverlayOn(false);
+    }
   }, [paths.length]);
   const path = paths.find((p) => p.key === trace?.route) ?? paths[0];
   // Keep the underlying drawing intact for comparing alternatives. The
@@ -506,6 +522,7 @@ export function GraphView({
       if (!expansionSource || expansionSource.add(slice) === false) return;
       setPendingPath({ from, to, data });
     } else setTrace({ from, to });
+    rememberPath();
     setFinding(undefined);
     setCards(false);
     setPreview(undefined);
@@ -734,6 +751,49 @@ export function GraphView({
   const noCanvas = !hasUsableCanvas();
   const useTable = forceTable || noCanvas || tableRequested;
   const isEmpty = model.nodes.length === 0;
+  const overlay = useMemo(
+    () =>
+      overlayOn && !cards && !useTable && paths.length > 1 ? routeOverlay(paths, theme) : undefined,
+    [overlayOn, cards, useTable, paths, theme],
+  );
+  const available = new Map(data.nodes.map((n) => [n.id, n]));
+  const recent = trail.filter((t) => available.has(t.from) && available.has(t.to));
+  function rememberPath() {
+    if (!path || !pathStart || !pathEnd) return;
+    const entry = {
+      from: pathStart.id,
+      to: pathEnd.id,
+      route: path.key,
+      cards,
+      overlay: overlayOn,
+      comparing,
+    };
+    setTrail((list) =>
+      [entry, ...list.filter((t) => t.route !== entry.route || t.from !== entry.from)].slice(0, 12),
+    );
+  }
+  function explore(node: GraphNode) {
+    setPendingPath(undefined);
+    setPathNotice("");
+    setFinding(node.id);
+  }
+  function restore(index: number) {
+    const target = recent[index];
+    if (!target) return;
+    rememberPath();
+    leaveFocus();
+    setPerspective("all");
+    setPreview(undefined);
+    state.clearSelection();
+    state.setQuery("");
+    setFinding(undefined);
+    setPendingPath(undefined);
+    setPathNotice("");
+    setTrace({ from: target.from, to: target.to, route: target.route });
+    setCards(target.cards);
+    setComparing(target.comparing);
+    setOverlayOn(target.overlay);
+  }
 
   return (
     <div
@@ -860,6 +920,34 @@ export function GraphView({
           >
             <Network className="size-3.5" /> Find connections
           </button>
+          {recent.length > 0 && !finderOrigin && (
+            <>
+              <button
+                type="button"
+                className="h-7 rounded-md border px-2 hover:bg-accent"
+                title={captionOf(available.get(recent[0]!.to)!)}
+                onClick={() => restore(0)}
+              >
+                Previous path
+              </button>
+              <GraphDropdown
+                label="Path history"
+                value=""
+                className="max-w-40"
+                options={[
+                  { value: "", label: "History · " + recent.length },
+                  ...recent.map((t, i) => ({
+                    value: String(i),
+                    label:
+                      captionOf(available.get(t.from)!) + " → " + captionOf(available.get(t.to)!),
+                  })),
+                ]}
+                onChange={(v) => {
+                  if (v) restore(Number(v));
+                }}
+              />
+            </>
+          )}
           {types.size > 1 && (
             <GraphDropdown
               label="Filter relationships"
@@ -873,11 +961,11 @@ export function GraphView({
                 { value: "", label: "All relationships" },
                 ...[...types].map(([type, count]) => ({
                   value: "#" + type,
-                  label: (type || "Untyped") + " · " + count,
+                  label: (type ? relationshipName({ type }) : "Untyped") + " · " + count,
                 })),
                 ...[...types.keys()].map((type, i) => ({
                   value: "!" + type,
-                  label: "All except " + (type || "Untyped"),
+                  label: "All except " + (type ? relationshipName({ type }) : "Untyped"),
                   separator: i === 0,
                 })),
               ]}
@@ -954,7 +1042,10 @@ export function GraphView({
                   <button
                     type="button"
                     aria-expanded={comparing}
-                    onClick={() => setComparing(!comparing)}
+                    onClick={() => {
+                      setComparing(!comparing);
+                      if (!comparing && !cards) setOverlayOn(true);
+                    }}
                     className="h-7 rounded-md border bg-background px-2 font-medium hover:bg-accent aria-expanded:bg-primary aria-expanded:text-primary-foreground"
                   >
                     Compare paths
@@ -971,6 +1062,31 @@ export function GraphView({
                 >
                   <PanelsTopLeft className="size-3.5" />
                   Path only
+                </button>
+                {paths.length > 1 && !useTable && (
+                  <button
+                    type="button"
+                    aria-pressed={!!overlay}
+                    className="h-7 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    onClick={() => {
+                      setCards(false);
+                      setOverlayOn(!overlay);
+                      state.clearSelection();
+                    }}
+                  >
+                    Overlay
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="h-7 rounded-md border bg-background px-2 hover:bg-accent"
+                  onClick={() =>
+                    explore(
+                      path.steps.find((s) => s.node.id === selection.node?.id)?.node ?? pathEnd!,
+                    )
+                  }
+                >
+                  Explore further
                 </button>
                 {snapshot ? (
                   pathHelp?.(snapshot)
@@ -993,14 +1109,50 @@ export function GraphView({
           restart={() => setTrace({ from: selection.node?.id })}
           swap={() => setTrace({ from: trace.to, to: trace.from, route: path?.key })}
           fit={
-            cards || useTable || !path ? undefined : () => canvasRef.current?.fitPath(path.nodes)
+            cards || useTable || !path
+              ? undefined
+              : () => canvasRef.current?.fitPath(overlay?.nodes ?? path.nodes)
           }
-          close={() => setTrace(undefined)}
+          close={() => {
+            rememberPath();
+            setTrace(undefined);
+          }}
         />
+      )}
+      {overlay && !finderOrigin && variant === "full" && (
+        <div
+          role="group"
+          aria-label="Path overlay"
+          className="flex flex-wrap items-center gap-1 text-xs"
+        >
+          {paths.map((p, i) => (
+            <button
+              type="button"
+              key={p.key}
+              aria-pressed={p.key === path?.key}
+              className="inline-flex items-center gap-2 rounded-md border px-2 py-1 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+              onClick={() => {
+                setTrace({ ...trace, route: p.key });
+                state.clearSelection();
+              }}
+            >
+              <span
+                className="h-1 w-5 rounded-full"
+                style={{ backgroundColor: overlay.colors[i] }}
+              />
+              Path {i + 1} · {p.edges.size}
+            </button>
+          ))}
+          <span className="inline-flex items-center gap-2 px-2 text-muted-foreground">
+            <span className="h-0.5 w-5 bg-foreground" />
+            Shared segments
+          </span>
+        </div>
       )}
       {comparing && path && paths.length > 1 && trace && variant === "full" && !finderOrigin && (
         <PathComparison
           paths={paths}
+          colors={overlay?.colors}
           active={path}
           caption={captionOf}
           kind={kindOf}
@@ -1089,12 +1241,14 @@ export function GraphView({
                   {size.width > 0 && size.height > 0 && (
                     <GraphCanvas
                       entryId={entry?.id}
-                      highlights={path?.nodes ?? highlights}
-                      pathEdges={path?.edges}
+                      highlights={overlay?.nodes ?? path?.nodes ?? highlights}
+                      routeInk={overlay?.ink}
+                      activeEdges={overlay && path?.edges}
+                      pathEdges={overlay?.edges ?? path?.edges}
                       model={model}
                       styleMap={styleMap}
                       theme={theme}
-                      state={{ ...state, selectNode }}
+                      state={{ ...state, selectNode: overlay ? inspect : selectNode }}
                       width={size.width}
                       height={size.height}
                       onExpandNode={requestExpand}
@@ -1175,6 +1329,7 @@ export function GraphView({
                     />
                   ) : (
                     <GraphConnections
+                      explore={() => explore(selection.node!)}
                       focused={focusId === selection.node.id}
                       onFocus={(node) => (focusId === node.id ? leaveFocus() : navigateFocus(node))}
                       color={(n) => styleMap.colorForLabel(primaryLabel(n))}

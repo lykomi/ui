@@ -9,7 +9,7 @@ import {
   type Ref,
 } from "react";
 import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
-import { edgeCaption, primaryLabel, type GraphEdge, type GraphNode } from "./model.ts";
+import { relationshipName, primaryLabel, type GraphEdge, type GraphNode } from "./model.ts";
 import {
   paintEdgeLabel,
   paintNode,
@@ -55,6 +55,8 @@ export interface GraphCanvasHandle {
 export interface GraphCanvasProps {
   entryId?: string;
   highlights: ReadonlySet<string>;
+  routeInk?: ReadonlyMap<string, string>;
+  activeEdges?: ReadonlySet<string>;
   pathEdges?: ReadonlySet<string>;
   model: GraphModel;
   styleMap: GraphStyleMap;
@@ -275,6 +277,8 @@ function cohesionForce() {
 export function GraphCanvas({
   entryId,
   highlights,
+  routeInk,
+  activeEdges,
   pathEdges,
   model,
   styleMap,
@@ -550,7 +554,7 @@ export function GraphCanvas({
     // cannot read is a smaller loss than a `Metropolis` you cannot read.
     for (const link of model.links) {
       // What is painted is what is measured: the caption when there is one.
-      const text = (link as EngineLink).caption || (link as EngineLink).type;
+      const text = relationshipName(link as EngineLink);
       if (!text) continue;
       const source = screens.get(String((link.source as EngineNode)?.id ?? link.source));
       const target = screens.get(String((link.target as EngineNode)?.id ?? link.target));
@@ -728,6 +732,7 @@ export function GraphCanvas({
   );
 
   const linkColor = (link: Pick<EngineLink, "id" | "emphasis">) => {
+    if (routeInk?.has(link.id)) return routeInk.get(link.id)!;
     if (pathEdges) return pathEdges.has(link.id) ? theme.ring : theme.border;
     return link.emphasis === "strong" ? theme.ring : theme.mutedForeground;
   };
@@ -740,7 +745,7 @@ export function GraphCanvas({
       if (!captioned.has(`${EDGE_LABEL_PREFIX}${(link as EngineLink).id}`)) return;
       paintEdgeLabel(
         link,
-        edgeCaption(link as EngineLink),
+        relationshipName(link as EngineLink),
         theme,
         ctx,
         globalScale,
@@ -823,7 +828,13 @@ export function GraphCanvas({
       linkColor={linkColor}
       linkLineDash={(link) => (isStructure(link as unknown as GraphEdge) ? [4, 4] : null)}
       linkWidth={(link) =>
-        pathEdges ? (pathEdges.has(link.id) ? 2.5 : 0.6) : EDGE_WIDTH[link.emphasis ?? "normal"]
+        pathEdges
+          ? pathEdges.has(link.id)
+            ? activeEdges?.has(link.id)
+              ? 4
+              : 2.5
+            : 0.6
+          : EDGE_WIDTH[link.emphasis ?? "normal"]
       }
       linkDirectionalArrowLength={(link) =>
         pathEdges ? (pathEdges.has(link.id) ? 6 : 0) : EDGE_ARROW[link.emphasis ?? "normal"]

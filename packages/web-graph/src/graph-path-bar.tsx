@@ -1,6 +1,6 @@
 import { Fragment, useRef, useEffect } from "react";
 import { ArrowLeftRight, LocateFixed, Route, X } from "lucide-react";
-import { edgeCaption, type GraphNode } from "./model.ts";
+import { relationshipName, type GraphNode } from "./model.ts";
 import type { tracePath } from "./graph-path.ts";
 
 const action = "shrink-0 rounded-md p-1.5 hover:bg-accent disabled:opacity-40";
@@ -64,7 +64,7 @@ export function GraphPathBar({
       <div ref={strip} className="flex min-w-0 flex-1 basis-52 items-center overflow-x-auto py-0.5">
         {steps.map(({ node, via, reverse }, i) => {
           const label = captionOf(node);
-          const relationship = via ? edgeCaption(via) : "";
+          const relationship = via ? relationshipName(via) : "";
           return (
             <Fragment key={node.id}>
               {via ? (
