@@ -174,7 +174,7 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
     // silently drops out of the conversation. Nothing fires to put it back:
     // the selection did not change. Re-running this republishes it, which is
     // the same job it already does for reopening a closed panel.
-  }, [content.title, payload, isOpen, currentPage]);
+  }, [content.sourceId, content.title, payload, isOpen, currentPage]);
 
   useEffect(() => {
     const surface = surfaceRef.current?.closest("[data-focused]");
@@ -241,6 +241,9 @@ function GraphPanelBody({ content }: { content: GraphPanelContentLike }) {
         </p>
       )}
       <GraphView
+        // Opening a saved drawing creates a fresh source. Expansions keep the
+        // source and therefore retain the current camera and search state.
+        key={content.sourceId}
         data={payload}
         onFullscreen={() => frame?.setFocused(!frame.focused)}
         isFullscreen={frame?.focused}

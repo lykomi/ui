@@ -301,8 +301,13 @@ it("opens saved results and lets readers choose an origin without changing the s
   const data = {
     ...payload,
     meta: { expanded: "n2" },
+    legend: {},
     truncated: true,
-    nodes: payload.nodes.map((n, i) => ({ ...n, workspaceName: i ? "People" : "Movies" })),
+    nodes: payload.nodes.map((n, i) => ({
+      ...n,
+      labels: ["constructor"],
+      workspaceName: i ? "People" : "Movies",
+    })),
   };
   await act(async () =>
     root.render(<GraphResultCard payload={data} title="Film credits" args={{}} open={open} />),
@@ -320,6 +325,7 @@ it("opens saved results and lets readers choose an origin without changing the s
   expect(open).toHaveBeenLastCalledWith("n2");
   await click("Movies");
   expect(container.querySelector("input")?.value).toBe("Movies");
+  expect(container.textContent).toContain("constructor");
   await click("Metropolis");
   expect(open).toHaveBeenLastCalledWith("n1");
   expect(data.meta.expanded).toBe("n2");

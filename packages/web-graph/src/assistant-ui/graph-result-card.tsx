@@ -3,6 +3,7 @@ import { Button } from "@lykomi/web-primitives";
 import { Network, Route, ArrowUpRight, Layers } from "lucide-react";
 import {
   primaryLabel,
+  hasOwn,
   resolveCaption,
   relationshipName,
   type GraphPayload,
@@ -26,7 +27,9 @@ export function GraphResultCard({
   const [sources, setSources] = useState(false);
   const [filter, setFilter] = useState("");
   const { nodes, edges, legend } = payload;
-  const caption = (n: GraphNode) => resolveCaption(n, legend?.[primaryLabel(n)]?.captionKey);
+  const typeInfo = (n: GraphNode) =>
+    legend && hasOwn(legend, primaryLabel(n)) ? legend[primaryLabel(n)] : undefined;
+  const caption = (n: GraphNode) => resolveCaption(n, typeInfo(n)?.captionKey);
   const entry = nodes.find((n) => n.id === payload.meta?.expanded);
   const origin = entry ?? nodes[0];
   const groups = new Map<string, number>();
@@ -42,7 +45,7 @@ export function GraphResultCard({
   const top = (counts: Map<string, number>) => [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const matching = sources
     ? nodes.filter((n) =>
-        [caption(n), n.workspaceName, legend?.[primaryLabel(n)]?.name ?? primaryLabel(n)]
+        [caption(n), n.workspaceName, typeInfo(n)?.name ?? primaryLabel(n)]
           .join(" ")
           .toLowerCase()
           .includes(filter.trim().toLowerCase()),
@@ -165,7 +168,7 @@ export function GraphResultCard({
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-medium">{caption(n)}</span>
                   <span className="text-muted-foreground">
-                    {[legend?.[primaryLabel(n)]?.name ?? primaryLabel(n), n.workspaceName]
+                    {[typeInfo(n)?.name ?? primaryLabel(n), n.workspaceName]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
