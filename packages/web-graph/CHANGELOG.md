@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.10.0
+
+### Minor Changes
+
+- 7561546: Expand directly at a node, display optional discovery hints, group nodes by workspace and keep the force layout stable across filters.
+
 ## 0.9.0
 
 ### Minor Changes
