@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.7.0
+
+### Minor Changes
+
+- f095624: Compare alternative routes side by side, distinguish destinations by location and support host-provided path searches beyond the loaded graph.
+
 ## 0.6.0
 
 ### Minor Changes
