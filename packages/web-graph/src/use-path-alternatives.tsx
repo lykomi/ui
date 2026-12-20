@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import { connectionSlice } from "./connection-search.ts";
+import { connectionSlice, discover } from "./connection-search.ts";
 import type { ExpansionSource } from "./exploration.ts";
-import type { GraphPayload } from "./model.ts";
+import { mergeGraphPayloads, type GraphPayload } from "./model.ts";
 
 type Search = {
   from: string;
@@ -21,7 +21,7 @@ export function usePathAlternatives(
   const [job, setJob] = useState<Search>();
 
   function search(from: string, to: string) {
-    if (source?.paths) setJob({ from, to, data, source });
+    if (source) setJob({ from, to, data, source });
   }
   const active =
     job &&
@@ -43,15 +43,19 @@ export function usePathAlternatives(
       try {
         const a = data.nodes.find((n) => n.id === from);
         const b = data.nodes.find((n) => n.id === to);
-        if (!a || !b || !source.paths) return;
-        const result = await source.paths(a, b, signal);
-        if (signal.aborted || !result) return;
-        const slice = connectionSlice(result, from, to);
+        if (!a || !b) return;
+        const server = await source.paths?.(a, b, signal);
+        if (signal.aborted) return;
+        const result = server
+          ? { graph: mergeGraphPayloads(data, server), partial: !!server.truncated }
+          : await discover(data, a, source, signal, b);
+        if (signal.aborted) return;
+        const slice = connectionSlice(result.graph, from, to);
         const known = new Set(data.edges.map((e) => e.id));
         if (slice?.edges.some((e) => !known.has(e.id)) && source.add(slice) === false) {
           return "failed" as const;
         }
-        if (result.truncated) return "partial" as const;
+        if (result.partial) return "partial" as const;
       } catch {
         return "failed" as const;
       }

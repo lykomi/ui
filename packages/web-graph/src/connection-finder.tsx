@@ -110,7 +110,7 @@ export function ConnectionFinder({
         return;
       }
       const destination = goal && ("nodes" in goal ? goal.nodes.find((n) => n.id === id) : goal);
-      if (destination && typeof id === "string" && source?.paths) {
+      if (destination && typeof id === "string" && source) {
         const available = goal && "nodes" in goal ? mergeGraphPayloads(graph, goal) : graph;
         const direct = available.edges.filter(
           (e) =>

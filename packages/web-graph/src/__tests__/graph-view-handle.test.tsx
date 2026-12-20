@@ -577,3 +577,35 @@ it.each(["complete", "close", "fail"])(
     }
   },
 );
+
+it.each([true, false])(
+  "discovers local alternatives when a path host delegates (host %s)",
+  async (host) => {
+    const load = vi.fn(async ({ id }: { id: string }) => ({
+      ...payload,
+      nodes: [...payload.nodes, { id: "a" }],
+      edges: [{ id: "edge" + id, source: id, target: "a", type: "X" }],
+    }));
+    const add = vi.fn();
+    const paths = host ? vi.fn(async () => null) : undefined;
+    act(() =>
+      root.render(
+        <GraphView
+          key="fallback"
+          forceTable
+          data={{ ...payload, meta: { findFrom: "n1" } }}
+          expansionSource={{ load, add, paths }}
+        />,
+      ),
+    );
+    const finder = container.querySelector("section[aria-label='Find connections']")!;
+    await act(async () =>
+      [...finder.querySelectorAll("button")]
+        .find((b) => b.textContent?.includes("Fritz Lang"))!
+        .click(),
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(add.mock.calls[0]![0].nodes).toHaveLength(3);
+    expect(container.textContent).toContain("1 hop");
+  },
+);
