@@ -42,6 +42,7 @@ export interface GraphToolbarProps {
   showsTable?: boolean;
   onToggleTable?: () => void;
   /** How nodes are arranged, and how to change it; omitted, no choice is offered. */
+  canGroup?: boolean;
   layout?: GraphLayout;
   onLayoutChange?: (layout: GraphLayout) => void;
   className?: string;
@@ -65,6 +66,7 @@ export function GraphToolbar({
   onUnpinAll,
   showsTable,
   onToggleTable,
+  canGroup,
   layout,
   onLayoutChange,
   className,
@@ -138,7 +140,11 @@ export function GraphToolbar({
           <GraphDropdown
             label="Layout"
             value={layout}
-            options={LAYOUTS}
+            options={
+              canGroup || layout === "workspace"
+                ? [...LAYOUTS, { value: "workspace" as const, label: "Workspaces" }]
+                : LAYOUTS
+            }
             onChange={onLayoutChange}
           />
         )}

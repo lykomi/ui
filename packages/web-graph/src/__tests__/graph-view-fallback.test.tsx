@@ -183,7 +183,8 @@ it("previews new links without applying them and navigates the focus history", a
 
 it("opens the preview source and explores from the hovered node independently of inspection", async () => {
   const { NodePreview } = await import("../node-preview.tsx");
-  const inspect = vi.fn(),
+  const expand = vi.fn(),
+    inspect = vi.fn(),
     explore = vi.fn(),
     open = vi.fn(),
     close = vi.fn();
@@ -196,6 +197,7 @@ it("opens the preview source and explores from the hovered node independently of
     act(() =>
       root.render(
         <NodePreview
+          onExpand={expand}
           node={{ ...node, details: [{ ...node.details[0], href }] }}
           caption="Cross reference"
           kind="Record"
@@ -217,6 +219,9 @@ it("opens the preview source and explores from the hovered node independently of
   expect(container.textContent).toContain("More neighbours");
   const button = (name: string) =>
     Array.from(container.querySelectorAll("button")).find((b) => b.textContent === name);
+  act(() => button("Quick expand")!.click());
+  expect(expand).toHaveBeenCalledOnce();
+  expect(explore).not.toHaveBeenCalled();
   act(() => button("Quick explore")!.click());
   expect(explore).toHaveBeenCalledWith(node);
   expect(inspect).not.toHaveBeenCalled();
@@ -244,4 +249,48 @@ it("marks only nodes with known neighbours outside the loaded graph, in both dir
   expect([...moreNeighbours(payload)]).toEqual([]);
   expect([...moreNeighbours(payload, page)]).toEqual(["n1", "n2"]);
   expect([...moreNeighbours(page, page)]).toEqual([]);
+});
+
+it("keeps hints and workspace positions independent of force pins", async () => {
+  const { reconcileGraphModel } = await import("../use-graph-model.ts");
+  const { groupWorkspaces } = await import("../workspace-layout.ts");
+  const { moreNeighbours } = await import("../more-neighbours.ts");
+  const page = {
+    ...payload,
+    nodes: payload.nodes.map((n, i) => ({
+      ...n,
+      workspaceName: i ? "Library" : "Archive",
+      hasMoreConnections: i === 1,
+    })),
+  };
+  const { model, cache } = reconcileGraphModel(page, new Map());
+  expect([...moreNeighbours(page)]).toEqual(["n2"]);
+  model.nodes[0].fx = 72;
+  model.links[0].source = model.nodes[1];
+  const grouped = groupWorkspaces(model);
+  expect(grouped.regions.map((r) => r.name)).toEqual(["Archive", "Library"]);
+  expect(grouped.model.links[0].source).toBe("n2");
+  expect(grouped.model.nodes[0].fx).not.toBe(72);
+  expect(model.nodes[0].fx).toBe(72);
+  expect(reconcileGraphModel(payload, cache).model.nodes[1].hasMoreConnections).toBeUndefined();
+});
+
+it("refreshes a selection made from a layout copy on data changes", async () => {
+  const { useGraphViewState } = await import("../use-graph-view-state.ts");
+  function Example({ data }: { data: GraphPayload }) {
+    const state = useGraphViewState(data, (n) => n.id);
+    return (
+      <button onClick={() => state.selectNode({ ...data.nodes[0] })}>
+        {state.selection.node?.caption}
+      </button>
+    );
+  }
+  act(() => root.render(<Example data={payload} />));
+  act(() => container.querySelector("button")!.click());
+  act(() =>
+    root.render(
+      <Example data={{ ...payload, nodes: [{ ...payload.nodes[0], caption: "Updated" }] }} />,
+    ),
+  );
+  expect(container.textContent).toBe("Updated");
 });
