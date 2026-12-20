@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.12.0
+
+### Minor Changes
+
+- 935d7fe: Restore graph layouts, filters and path presentation with portable view settings. Update the Neo4j starter.
+
 ## 0.11.0
 
 ### Minor Changes
