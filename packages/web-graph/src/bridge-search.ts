@@ -49,7 +49,11 @@ export function startBridge(
   if (!pivot) return;
   return (async () => {
     try {
-      return await source.load(pivot, { direction: "both", perspective: "connections" }, signal);
+      return await source.load(
+        pivot,
+        { direction: "both", perspective: "connections", pathProbe: true },
+        signal,
+      );
     } catch {
       return null;
     }
@@ -87,7 +91,7 @@ export async function bridgeSearch(
           ? await pending
           : await source.load(
               pivot!,
-              { direction: "both", perspective: "connections" },
+              { direction: "both", perspective: "connections", pathProbe: true },
               controller.signal,
             );
         if (!page || controller.signal.aborted) return;

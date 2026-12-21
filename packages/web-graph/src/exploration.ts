@@ -6,6 +6,8 @@ export interface ExpansionFilter {
   perspective: Perspective;
   direction: Direction;
   relationshipType?: string;
+  /** Optional compact read for finding routes, never for expansion previews. */
+  pathProbe?: boolean;
 }
 export interface ExpansionSource {
   lookup?: ConnectionLookup;

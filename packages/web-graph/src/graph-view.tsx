@@ -1,7 +1,7 @@
 import { useExplorationHistory } from "./use-exploration-history.tsx";
 import { usePathAlternatives } from "./use-path-alternatives.tsx";
 import { groupWorkspaces } from "./workspace-layout.ts";
-import { moreNeighbours, expansionSummaries } from "./more-neighbours.ts";
+import { useExpansionEvidence } from "./use-expansion-evidence.ts";
 import { routeOverlay } from "./route-overlay.ts";
 import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
@@ -374,9 +374,7 @@ export function GraphView({
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
   const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
-  const [discovered, recordDiscovery] = useState<GraphPayload>();
-  const summaries = useMemo(() => expansionSummaries(data, discovered), [data, discovered]);
-  const more = useMemo(() => moreNeighbours(data, discovered), [data, discovered]);
+  const { recordDiscovery, more, summaries } = useExpansionEvidence(data, expansionSource);
 
   // A `Map`, not `{}`. Labels come from the payload and the payload is
   // source-neutral — nothing stops a graph from having a label called
