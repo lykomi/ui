@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { bridgeSearch } from "../bridge-search.ts";
+import { bridgeSearch, startBridge } from "../bridge-search.ts";
 import { emptyGraphPayload } from "../model.ts";
 import { moreNeighbours, expansionSummaries } from "../more-neighbours.ts";
 
@@ -51,4 +51,33 @@ it("counts a new edge between existing nodes in both directions once", () => {
     page = drawing("ab", "ac", "ac");
   expect([...moreNeighbours(base, page)]).toEqual(["a", "c"]);
   expect(expansionSummaries(base, page).get("c")).toContain("× 1");
+});
+
+it("starts a single workspace crossing before a wide destination resolves", async () => {
+  const base = drawing("ab", "fa", "ag");
+  const graph = {
+    ...base,
+    nodes: base.nodes.map((n) =>
+      n.id === "b" ? { ...n, properties: { sourceWorkspaceId: "other" } } : n,
+    ),
+  };
+  const source = { add: vi.fn(), load: vi.fn().mockResolvedValue(drawing("cb", "hb")) };
+  const signal = new AbortController().signal;
+  expect(startBridge(base, "a", source, signal)).toBeUndefined();
+  const pending = startBridge(graph, "a", source, signal);
+  expect(source.load).toHaveBeenCalledTimes(1);
+  const first = vi.fn();
+  const result = await bridgeSearch(
+    drawing("ab", "fa", "ag", "cd", "hd", "id"),
+    drawing("cd", "hd", "id"),
+    "a",
+    "d",
+    source,
+    signal,
+    first,
+    pending,
+  );
+  expect(result?.edges).toHaveLength(5);
+  expect(first).not.toHaveBeenCalled();
+  expect(source.load).toHaveBeenCalledTimes(1);
 });
