@@ -1,5 +1,11 @@
 # create-lykomi-app
 
+## 0.13.40
+
+### Patch Changes
+
+- 2e23726: Find connecting paths through a narrow destination sooner, restore previous views, and clarify expansion hints and preview actions. Update the graph starter.
+
 ## 0.13.39
 
 ### Patch Changes
