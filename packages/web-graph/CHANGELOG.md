@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.15.1
+
+### Patch Changes
+
+- 99620c0: Compare workspace identities and prefer a distinct relationship branch across several workspaces. Update the graph starter.
+
 ## 0.15.0
 
 ### Minor Changes

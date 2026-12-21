@@ -1,5 +1,11 @@
 # create-lykomi-app
 
+## 0.13.41
+
+### Patch Changes
+
+- 99620c0: Compare workspace identities and prefer a distinct relationship branch across several workspaces. Update the graph starter.
+
 ## 0.13.40
 
 ### Patch Changes
