@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.15.0
+
+### Minor Changes
+
+- 2e23726: Find connecting paths through a narrow destination sooner, restore previous views, and clarify expansion hints and preview actions. Update the graph starter.
+
 ## 0.14.0
 
 ### Minor Changes
