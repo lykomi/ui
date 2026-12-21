@@ -7,13 +7,15 @@ export function useExplorationHistory<T>(
   restore: (value: T) => void,
   enabled: boolean,
   scope: string,
+  previous?: (value: T) => T[],
 ) {
   const key = JSON.stringify(current);
-  const [timeline, setTimeline] = useState(() => ({
-    scope,
-    entries: [{ key, current }],
-    index: 0,
-  }));
+  const [timeline, setTimeline] = useState(() => {
+    const entries = [...(previous?.(current) ?? []).slice(-39), current]
+      .map((value) => ({ key: JSON.stringify(value), current: value }))
+      .filter((entry, i, all) => entry.key !== all[i + 1]?.key);
+    return { scope, entries, index: entries.length - 1 };
+  });
   useEffect(() => {
     if (!enabled) return;
     setTimeline((prev) => {
