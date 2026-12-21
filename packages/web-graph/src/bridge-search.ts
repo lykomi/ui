@@ -2,14 +2,9 @@ import { isStructure, type ExpansionSource } from "./exploration.ts";
 import { mergeGraphPayloads, type GraphPayload } from "./model.ts";
 import { connectionSlice } from "./connection-search.ts";
 
-// Start at most one speculative read on an explicit destination choice.
-// A single workspace crossing can join two large hubs in either direction.
-export function startBridge(
-  graph: GraphPayload,
-  from: string,
-  source: ExpansionSource,
-  signal: AbortSignal,
-) {
+// A host may annotate every node, or only nodes from another workspace.
+// Compare identities when available. Never infer identity from display text.
+function singleBranch(graph: GraphPayload, from: string) {
   const adjacent = new Set<string>();
   for (const e of graph.edges) {
     if (isStructure(e)) continue;
@@ -18,9 +13,39 @@ export function startBridge(
   }
   adjacent.delete(from);
   const candidates = graph.nodes.filter((n) => adjacent.has(n.id));
-  const remote = candidates.filter((n) => !!n.properties?.sourceWorkspaceId);
-  const pivot =
-    remote.length === 1 ? remote[0] : candidates.length === 1 ? candidates[0] : undefined;
+  if (candidates.length === 1) return candidates[0];
+  const home = graph.nodes.find((n) => n.id === from)?.properties?.sourceWorkspaceId;
+  const remote = candidates.filter((n) => {
+    const workspace = n.properties?.sourceWorkspaceId;
+    return typeof workspace === "string" && workspace.length > 0 && workspace !== home;
+  });
+  if (remote.length === 1) return remote[0];
+  if (remote.length < 2) return;
+  // Several workspaces can be reachable. Prefer a unique relationship
+  // branch over a repeated fan-out. Count local branches as well.
+  const byType = new Map<string, Set<string>>();
+  for (const edge of graph.edges) {
+    if (isStructure(edge) || !edge.type) continue;
+    const id = edge.source === from ? edge.target : edge.target === from ? edge.source : undefined;
+    if (!id || id === from) continue;
+    const ids = byType.get(edge.type) ?? new Set<string>();
+    ids.add(id);
+    byType.set(edge.type, ids);
+  }
+  const singles = new Set([...byType.values()].flatMap((ids) => (ids.size === 1 ? [...ids] : [])));
+  const distinct = remote.filter((n) => singles.has(n.id));
+  return distinct.length === 1 ? distinct[0] : undefined;
+}
+
+// Start at most one speculative read on an explicit destination choice.
+// A single workspace crossing can join two large hubs in either direction.
+export function startBridge(
+  graph: GraphPayload,
+  from: string,
+  source: ExpansionSource,
+  signal: AbortSignal,
+) {
+  const pivot = singleBranch(graph, from);
   if (!pivot) return;
   return (async () => {
     try {
@@ -44,12 +69,7 @@ export async function bridgeSearch(
   first: (signal: AbortSignal) => Promise<GraphPayload | null>,
   pending?: Promise<GraphPayload | null>,
 ) {
-  const links = goal.edges.filter((e) => !isStructure(e));
-  const next = new Set(
-    links.flatMap((e) => (e.source === to ? [e.target] : e.target === to ? [e.source] : [])),
-  );
-  next.delete(to);
-  const pivot = next.size === 1 ? goal.nodes.find((n) => next.has(n.id)) : undefined;
+  const pivot = pending ? undefined : singleBranch(goal, to);
   if (
     (!pending && !pivot) ||
     !available.edges.some((e) => !isStructure(e) && (e.source === from || e.target === from))

@@ -81,3 +81,68 @@ it("starts a single workspace crossing before a wide destination resolves", asyn
   expect(first).not.toHaveBeenCalled();
   expect(source.load).toHaveBeenCalledTimes(1);
 });
+
+it.each(["a", "d"])(
+  "finds a unique crossing with fully annotated local neighbours from %s",
+  async (from) => {
+    const base = drawing("ab", "af", "ag", "bc", "cd", "hd", "id");
+    const page = (...links: string[]) => {
+      const graph = drawing(...links);
+      return {
+        ...graph,
+        nodes: graph.nodes.map((n) => ({
+          ...n,
+          properties: { sourceWorkspaceId: "afgchi".includes(n.id) ? "local" : "other" },
+        })),
+      };
+    };
+    const start = page("ab", "af", "ag");
+    const end = page("cd", "hd", "id");
+    const signal = new AbortController().signal;
+    const source = { add: vi.fn(), load: vi.fn().mockResolvedValue(page("bc")) };
+    const pending = startBridge(from === "a" ? start : end, from, source, signal);
+    const first = vi.fn();
+    const hit = await bridgeSearch(
+      base,
+      from === "a" ? end : start,
+      from,
+      from === "a" ? "d" : "a",
+      source,
+      signal,
+      first,
+      pending,
+    );
+    expect(hit?.edges.map((e) => e.id).sort()).toEqual(["ab", "bc", "cd"]);
+    expect(source.load).toHaveBeenCalledTimes(1);
+    expect(source.load.mock.calls[0]?.[0].id).toBe("b");
+    expect(first).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  "prioritizes the distinct branch across multiple workspaces (reverse %s)",
+  async (reverse) => {
+    const graph = drawing("ax", "ay", "ab");
+    const nodes = graph.nodes.map((n) =>
+      ["x", "b"].includes(n.id) ? { ...n, properties: { sourceWorkspaceId: n.id } } : n,
+    );
+    const edges = graph.edges.map((e) => ({
+      ...e,
+      type: e.target === "b" ? "FOLLOWS" : "MENTIONS",
+      ...(reverse ? { source: e.target, target: e.source } : {}),
+    }));
+    const load = vi.fn().mockResolvedValue(null);
+    const signal = new AbortController().signal;
+    await startBridge({ ...graph, nodes, edges }, "a", { load, add: vi.fn() }, signal);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls[0]?.[0].id).toBe("b");
+    expect(
+      startBridge(
+        { ...graph, nodes, edges: edges.filter((e) => e.id !== "ay") },
+        "a",
+        { load, add: vi.fn() },
+        signal,
+      ),
+    ).toBeUndefined();
+  },
+);
