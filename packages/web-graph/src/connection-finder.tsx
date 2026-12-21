@@ -1,4 +1,4 @@
-import { bridgeSearch, startBridge } from "./bridge-search.ts";
+import { frontier, bridgeSearch, startBridge } from "./bridge-search.ts";
 import { isStructure } from "./exploration.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +26,7 @@ export function ConnectionFinder({
   width,
   base,
   onDiscover,
+  onFrontier,
   origin,
   changeStart,
   source,
@@ -37,6 +38,7 @@ export function ConnectionFinder({
 }: {
   width: number;
   base: GraphPayload;
+  onFrontier?: (value?: ReturnType<typeof frontier>) => void;
   onDiscover?: (graph: GraphPayload) => void;
   origin: GraphNode;
   changeStart: (id: string) => void;
@@ -51,6 +53,12 @@ export function ConnectionFinder({
   const [remote, setRemote] = useState<ConnectionTarget[]>([]);
   const [notice, setNotice] = useState("");
   const [nearby, setNearby] = useState<GraphPayload>();
+  const [progress, setProgress] = useState<{
+    target: string;
+    start: number;
+    end?: number;
+    checked?: number;
+  }>();
   const [busy, setBusy] = useState("");
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -61,8 +69,12 @@ export function ConnectionFinder({
     setBusy("");
     setNearby(undefined);
     setNotice("");
-    return () => request.current?.abort();
-  }, [source, base]);
+    setProgress(undefined);
+    return () => {
+      request.current?.abort();
+      onFrontier?.();
+    };
+  }, [source, base, onFrontier]);
   useEffect(() => {
     setRemote([]);
     setFailed(false);
@@ -107,12 +119,24 @@ export function ConnectionFinder({
     const stop = () => probe.abort();
     signal.addEventListener("abort", stop, { once: true });
     setNotice("");
+    if (target) {
+      const start = frontier(base, origin.id);
+      onFrontier?.(start);
+      setProgress({
+        target: "load" in target ? target.label : label(target),
+        start: start.nodes.size - 1,
+      });
+    }
     setBusy(target ? "Loading destination…" : "Discovering nearby connections…");
     try {
       const pending =
         target && "load" in target && source?.paths
           ? startBridge(graph, origin.id, source, probe.signal)
           : undefined;
+      void pending?.then((page) => {
+        if (page && !probe.signal.aborted)
+          setProgress((prev) => prev && { ...prev, checked: page.edges.length });
+      });
       const goal =
         target &&
         ("load" in target && typeof target.load === "function"
@@ -131,6 +155,18 @@ export function ConnectionFinder({
         if (slice) {
           choose(id, slice, available);
           return;
+        }
+      }
+      if (destination) {
+        const end = frontier(available, destination.id);
+        setProgress((prev) => prev && { ...prev, end: end.nodes.size - 1 });
+        const start = frontier(base, origin.id);
+        if (ids.has(destination.id)) {
+          const known = frontier(base, destination.id);
+          onFrontier?.({
+            nodes: new Set([...start.nodes, ...known.nodes]),
+            edges: new Set([...start.edges, ...known.edges]),
+          });
         }
       }
       if (target) setBusy("Searching for connecting paths…");
@@ -186,7 +222,11 @@ export function ConnectionFinder({
     } finally {
       signal.removeEventListener("abort", stop);
       stop();
-      if (!signal.aborted) setBusy("");
+      if (!signal.aborted) {
+        setBusy("");
+        setProgress(undefined);
+        onFrontier?.();
+      }
     }
   }
   const row =
@@ -240,6 +280,26 @@ export function ConnectionFinder({
             )}
           </div>
         </div>
+        {progress && (
+          <div
+            aria-label="Search progress"
+            role="group"
+            className="space-y-2 border-l-2 border-dashed border-primary/40 pl-3 text-xs text-muted-foreground"
+          >
+            <div>Start · {progress.start} known neighbours</div>
+            {progress.checked !== undefined && <div>Branch checked · {progress.checked} links</div>}
+            <div className="flex items-center gap-2 text-primary">
+              <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />
+              Looking for a meeting point
+            </div>
+            <div>
+              Destination{progress.end !== undefined && " · " + progress.end + " known neighbours"}
+            </div>
+            <div className="line-clamp-2 text-sm font-medium text-foreground">
+              {progress.target}
+            </div>
+          </div>
+        )}
         <label className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-2 focus-within:ring-ring">
           <Search className="size-4" />
           <input
