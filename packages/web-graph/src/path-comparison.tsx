@@ -5,6 +5,8 @@ import type { RoutePath } from "./graph-path.ts";
 
 export function PathComparison({
   paths,
+  omitted,
+  omit,
   colors,
   active,
   caption,
@@ -14,6 +16,8 @@ export function PathComparison({
   close,
 }: {
   paths: RoutePath[];
+  omitted?: string;
+  omit: (key?: string) => void;
   colors?: string[];
   active: RoutePath;
   caption: (node: GraphNode) => string;
@@ -22,7 +26,11 @@ export function PathComparison({
   select: (key: string) => void;
   close: () => void;
 }) {
-  const common = (id: string) => paths.every((p) => p.nodes.has(id));
+  const visible = paths.filter((p) => p.key !== omitted);
+  const sharedEdges = [...active.edges].filter((id) =>
+    visible.every((p) => p.edges.has(id)),
+  ).length;
+  const common = (id: string) => visible.every((p) => p.nodes.has(id));
   const shared = active.steps.slice(1, -1).filter((s) => common(s.node.id)).length;
   return (
     <section
@@ -31,12 +39,12 @@ export function PathComparison({
     >
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-background px-3 py-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <strong>{paths.length} paths</strong>
+          <strong>{visible.length} paths</strong>
           <span className="text-muted-foreground">
             {shared
               ? shared + " shared intermediate " + (shared === 1 ? "node" : "nodes")
               : "Only endpoints shared"}{" "}
-            · Highlighted steps differ
+            · {sharedEdges} shared {sharedEdges === 1 ? "link" : "links"}
           </span>
         </div>
         <button
@@ -48,11 +56,29 @@ export function PathComparison({
           <X className="size-4" />
         </button>
       </div>
+      {paths.length === 3 && (
+        <div role="group" aria-label="Compare routes" className="flex flex-wrap gap-1 px-2 pt-2">
+          {[undefined, ...paths].map((skip) => (
+            <button
+              type="button"
+              key={skip?.key ?? "all"}
+              aria-pressed={skip?.key === omitted}
+              className="rounded-md border bg-background px-2 py-1 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              onClick={() => omit(skip?.key)}
+            >
+              {skip
+                ? "Paths " + paths.flatMap((p, i) => (p === skip ? [] : [i + 1])).join(" + ")
+                : "All paths"}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className="grid gap-2 p-2"
         style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 16rem),1fr))" }}
       >
         {paths.map((path, i) => {
+          if (path.key === omitted) return null;
           const current = active.key === path.key;
           return (
             <button
@@ -84,7 +110,7 @@ export function PathComparison({
                       <span
                         className={
                           "block py-1 pl-3 " +
-                          (paths.every((p) => p.edges.has(via.id))
+                          (visible.every((p) => p.edges.has(via.id))
                             ? "text-muted-foreground"
                             : "font-medium text-primary")
                         }

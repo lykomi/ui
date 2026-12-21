@@ -46,7 +46,7 @@ export function usePathAlternatives(
         const a = data.nodes.find((n) => n.id === from);
         const b = data.nodes.find((n) => n.id === to);
         if (!a || !b) return;
-        const server = await source.paths?.(a, b, signal);
+        const server = await source.paths?.(a, b, signal, "alternatives");
         if (signal.aborted) return;
         const seed = available === data ? data : mergeGraphPayloads(available, data);
         const result = server
