@@ -119,3 +119,17 @@ export async function bridgeSearch(
     cancel();
   }
 }
+
+// Only paint existing links. A highlighted spoke is a search branch, not
+// evidence of a complete path to the destination.
+export function frontier(graph: GraphPayload, id: string) {
+  const nodes = new Set([id]),
+    edges = new Set<string>();
+  for (const e of graph.edges) {
+    if (isStructure(e) || e.source === e.target) continue;
+    if (e.source !== id && e.target !== id) continue;
+    nodes.add(e.source === id ? e.target : e.source);
+    edges.add(e.id);
+  }
+  return { nodes, edges };
+}

@@ -373,6 +373,7 @@ export function GraphView({
   );
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
+  const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
   const [discovered, recordDiscovery] = useState<GraphPayload>();
   const summaries = useMemo(() => expansionSummaries(data, discovered), [data, discovered]);
   const more = useMemo(() => moreNeighbours(data, discovered), [data, discovered]);
@@ -1474,10 +1475,10 @@ export function GraphView({
                       summaries={summaries}
                       more={more}
                       entryId={entry?.id}
-                      highlights={overlay?.nodes ?? path?.nodes ?? highlights}
-                      routeInk={overlay?.ink}
-                      activeEdges={overlay && path?.edges}
-                      pathEdges={overlay?.edges ?? path?.edges}
+                      highlights={frontier?.nodes ?? overlay?.nodes ?? path?.nodes ?? highlights}
+                      routeInk={frontier ? undefined : overlay?.ink}
+                      activeEdges={frontier ? undefined : overlay && path?.edges}
+                      pathEdges={frontier?.edges ?? overlay?.edges ?? path?.edges}
                       simulation={layout === "force" || grouping ? fullModel : model}
                       regions={grouping?.regions}
                       model={model}
@@ -1513,6 +1514,7 @@ export function GraphView({
           </div>
           {finderOrigin ? (
             <ConnectionFinder
+              onFrontier={setFrontier}
               width={size.width}
               onDiscover={recordDiscovery}
               key={finderOrigin.id}

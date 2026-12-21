@@ -146,3 +146,20 @@ it.each([false, true])(
     ).toBeUndefined();
   },
 );
+
+it("paints only admitted spokes on both sides, excluding structure", async () => {
+  const { frontier } = await import("../bridge-search.ts");
+  const g = drawing("ab", "ca", "bd", "ae", "aa");
+  g.edges[3]!.type = "HAS_CHILD";
+  const branch = frontier(g, "a");
+  expect([...branch.nodes]).toEqual(["a", "b", "c"]);
+  expect([...branch.edges]).toEqual(["ab", "ca"]);
+});
+
+it("counts distinct neighbours and workspaces across preview directions", () => {
+  const g = drawing("ab", "ba", "ca");
+  const preview = { ...g, nodes: g.nodes.map((n) => ({ ...n, workspaceName: "Design" })) };
+  expect(expansionSummaries(drawing("ad"), preview).get("a")).toContain(
+    "2 connected items · 1 workspace",
+  );
+});
