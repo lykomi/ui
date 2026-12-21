@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.18.0
+
+### Minor Changes
+
+- e54f718: Search accessible destinations directly, show elapsed time and depth limits, and offer a deeper search without losing the destination. Keep quick expansion stable during graph updates and prefer less crowded paths on ties.
+
 ## 0.17.0
 
 ### Minor Changes
