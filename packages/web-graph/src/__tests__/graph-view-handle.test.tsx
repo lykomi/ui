@@ -696,3 +696,28 @@ it("shows a first server route and compares only the two selected alternatives",
   await click("All paths", panel);
   expect(panel.textContent).toContain("Via a");
 });
+
+it("skips invalid intermediate snapshots when hiding a path endpoint", () => {
+  act(() =>
+    root.render(
+      <GraphView
+        key="settled"
+        data={payload}
+        initialView={{ trace: { from: '["id","n1"]', to: '["id","n2"]', cards: true } }}
+      />,
+    ),
+  );
+  const travel = (way: string) =>
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="' + way + ' in exploration"]')!
+        .click(),
+    );
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeTruthy();
+  hideLabel("Person");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+  travel("Back");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeTruthy();
+  travel("Forward");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+});

@@ -35,7 +35,7 @@ export function PathComparison({
   return (
     <section
       aria-label="Compare paths"
-      className="shrink-0 max-h-[42%] overflow-y-auto rounded-lg border bg-muted/30 text-xs"
+      className="shrink-0 max-h-[36%] overflow-y-auto rounded-lg border bg-muted/30 text-xs"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-background px-3 py-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3">
@@ -58,7 +58,7 @@ export function PathComparison({
       </div>
       {paths.length === 3 && (
         <div role="group" aria-label="Compare routes" className="flex flex-wrap gap-1 px-2 pt-2">
-          {[undefined, ...paths].map((skip) => (
+          {[undefined, ...paths.slice().reverse()].map((skip) => (
             <button
               type="button"
               key={skip?.key ?? "all"}
@@ -75,7 +75,7 @@ export function PathComparison({
       )}
       <div
         className="grid gap-2 p-2"
-        style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 16rem),1fr))" }}
+        style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 11rem),1fr))" }}
       >
         {paths.map((path, i) => {
           if (path.key === omitted) return null;
@@ -86,9 +86,9 @@ export function PathComparison({
               key={path.key}
               aria-pressed={current}
               onClick={() => select(path.key)}
-              className="flex min-w-0 flex-col gap-1 rounded-lg border bg-background p-3 text-left hover:border-primary focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
+              className="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-background p-2 text-left hover:border-primary focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
             >
-              <span className="flex w-full items-center gap-2 border-b pb-2">
+              <span className="flex w-full flex-wrap items-center gap-1.5 border-b pb-2">
                 {colors && (
                   <span
                     className="h-1 w-5 shrink-0 rounded-full"
@@ -100,7 +100,7 @@ export function PathComparison({
                   {path.edges.size} {path.edges.size === 1 ? "hop" : "hops"} ·{" "}
                   {path.structural ? "Includes structure" : "Connections"}
                 </span>
-                {current && <Check className="ml-auto size-4 shrink-0 text-primary" />}
+                {current && <Check className="ml-auto size-4 shrink-0 text-foreground" />}
               </span>
               {path.steps.map(({ node, via, reverse }) => {
                 const differs = !common(node.id);
@@ -109,10 +109,10 @@ export function PathComparison({
                     {via && (
                       <span
                         className={
-                          "block py-1 pl-3 " +
+                          "block py-0.5 pl-3 " +
                           (visible.every((p) => p.edges.has(via.id))
                             ? "text-muted-foreground"
-                            : "font-medium text-primary")
+                            : "font-semibold text-foreground")
                         }
                       >
                         <span aria-hidden="true">{reverse ? "↑" : "↓"} </span>
@@ -123,7 +123,7 @@ export function PathComparison({
                     )}
                     <span
                       className={
-                        "flex items-start gap-2 rounded-md p-1.5 " +
+                        "flex items-start gap-2 rounded-md px-1.5 py-1 " +
                         (differs ? "bg-primary/10 font-medium" : "text-muted-foreground")
                       }
                     >

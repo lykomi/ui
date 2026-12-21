@@ -843,10 +843,17 @@ export function GraphView({
       hidden: [...state.hiddenLabels],
       marks: [...marks],
       history,
-      trace,
-      cards,
-      overlayOn,
-      comparing,
+      // Record the same settled state as the endpoint and path validation
+      // effects, even on the first render after a label/filter change.
+      trace:
+        trace?.from !== undefined && !pathStart
+          ? {}
+          : trace?.to !== undefined && !pathEnd
+            ? { from: trace.from }
+            : trace,
+      cards: !!path && cards,
+      overlayOn: paths.length > 1 && overlayOn,
+      comparing: paths.length > 1 && comparing,
       excluded: omitted,
     },
     (v) => {
