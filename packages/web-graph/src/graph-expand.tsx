@@ -2,7 +2,13 @@ import { GraphDropdown, directions } from "./graph-dropdown.tsx";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, LoaderCircle, X } from "lucide-react";
 import { expansionSlice, type ExpansionSource, type ExpansionFilter } from "./exploration.ts";
-import { primaryLabel, resolveCaption, type GraphNode, type GraphPayload } from "./model.ts";
+import {
+  relationshipName,
+  primaryLabel,
+  resolveCaption,
+  type GraphNode,
+  type GraphPayload,
+} from "./model.ts";
 
 export function GraphExpand({
   node,
@@ -16,13 +22,15 @@ export function GraphExpand({
 }: {
   node: GraphNode;
   base: GraphPayload;
-  onDiscover?: (graph: GraphPayload) => void;
+  onDiscover?: (graph: GraphPayload, anchor?: string) => void;
   source: ExpansionSource;
   initial: ExpansionFilter;
   captionKeys?: Record<string, string>;
   onClose: () => void;
   onAdded: (slice: GraphPayload) => void;
 }) {
+  const [workspace, setWorkspace] = useState("");
+  const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpansionFilter>(initial);
   const [types, setTypes] = useState(
@@ -36,13 +44,24 @@ export function GraphExpand({
   useEffect(() => {
     let current = true;
     setQuery("");
+    setWorkspace("");
+    setKind("");
+    const controller = new AbortController();
     setResult(undefined);
     setError(false);
-    void load(node, filter)
+    void load(node, filter, controller.signal)
       .then((payload) => {
         if (!current) return;
         setResult(payload);
-        if (payload) onDiscover?.(payload);
+        if (payload)
+          onDiscover?.(
+            payload,
+            filter.direction === "both" &&
+              filter.perspective !== "structure" &&
+              !filter.relationshipType
+              ? node.id
+              : undefined,
+          );
         if (payload)
           setTypes(
             (prev) => new Set([...prev, ...payload.edges.flatMap((e) => (e.type ? [e.type] : []))]),
@@ -55,23 +74,42 @@ export function GraphExpand({
       });
     return () => {
       current = false;
+      controller.abort();
     };
   }, [node, base, load, filter, retry, onDiscover]);
   const legend = { ...base.legend, ...result?.legend };
-  const keys = new Map(Object.entries(legend).map(([label, hint]) => [label, hint.captionKey]));
+  const labels = new Map(Object.entries(legend));
+  const keys = new Map([...labels].map(([label, hint]) => [label, hint.captionKey]));
   for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
   const available = result && expansionSlice(result, base, node.id, filter);
   const byId = new Map(available?.nodes.map((n) => [n.id, n]));
   const search = query.trim().toLowerCase();
   const captions = new Map<string, string>();
+  const spaces = new Map<string, { name: string; count: number }>(),
+    kinds = new Map<string, { name: string; count: number }>();
+  const typeCounts = new Map<string, number>();
+  function count(map: typeof spaces, id: string, name: string) {
+    map.set(id, { name, count: (map.get(id)?.count ?? 0) + 1 });
+  }
+  const workspaceKey = (n: GraphNode) =>
+    String(n.properties?.sourceWorkspaceId || n.workspaceName || "");
   const matches = (available?.edges ?? []).filter((e) => {
     const other = byId.get(e.source === node.id ? e.target : e.source);
+    if (e.type) typeCounts.set(e.type, (typeCounts.get(e.type) ?? 0) + 1);
+    if (other) {
+      const key = primaryLabel(other);
+      if (other.workspaceName) count(spaces, workspaceKey(other), other.workspaceName);
+      if (key) count(kinds, key, labels.get(key)?.name ?? key);
+    }
     const caption = other
       ? resolveCaption(other, keys.get(primaryLabel(other)))
       : e.caption || "Related";
     captions.set(e.id, caption);
+    if (workspace && (!other || workspaceKey(other) !== workspace)) return false;
+    if (kind && (!other || primaryLabel(other) !== kind)) return false;
     return (
       !search ||
+      other?.workspaceName?.toLowerCase().includes(search) ||
       caption.toLowerCase().includes(search) ||
       (e.type ?? "").split("_").join(" ").toLowerCase().includes(search)
     );
@@ -142,7 +180,12 @@ export function GraphExpand({
           className="w-full"
           options={[
             { value: "", label: "All types in category" },
-            ...[...types].map((value) => ({ value, label: value })),
+            ...[...types].map((value) => ({
+              value,
+              label:
+                relationshipName({ type: value }) +
+                (typeCounts.has(value) ? " · " + typeCounts.get(value) : ""),
+            })),
           ]}
           onChange={(value) =>
             setFilter({ ...filter, relationshipType: value || undefined, perspective: "all" })
@@ -196,6 +239,40 @@ export function GraphExpand({
             </div>
           ) : (
             <>
+              {[
+                { map: spaces, value: workspace, change: setWorkspace, label: "workspaces" },
+                { map: kinds, value: kind, change: setKind, label: "item types" },
+              ].map(({ map, value, change, label }) => {
+                return map.size > 1 ? (
+                  <GraphDropdown
+                    key={label}
+                    label={"Filter " + label}
+                    value={value}
+                    onChange={change}
+                    className="w-full"
+                    options={[
+                      { value: "", label: "All " + label },
+                      ...[...map].map(([value, { name, count }]) => ({
+                        value,
+                        label: name + " · " + count,
+                      })),
+                    ]}
+                  />
+                ) : null;
+              })}
+              {!matches.length && (workspace || kind) && (
+                <button
+                  type="button"
+                  className="text-primary"
+                  onClick={() => {
+                    setWorkspace("");
+                    setKind("");
+                    setQuery("");
+                  }}
+                >
+                  No matches · Clear filters
+                </button>
+              )}
               {(available?.edges.length ?? 0) > 6 && (
                 <div className="space-y-1.5">
                   <input
@@ -235,7 +312,7 @@ export function GraphExpand({
                       className="flex w-full justify-between py-1 font-semibold"
                       onClick={() => toggle(ids)}
                     >
-                      {name.split("_").join(" ")}{" "}
+                      {relationshipName({ type: name })}{" "}
                       <span>
                         {ids.filter((id) => chosen.has(id)).length} / {ids.length}
                       </span>
@@ -245,6 +322,14 @@ export function GraphExpand({
                       .map((e) => {
                         const outgoing = e.source === node.id;
 
+                        const peer = byId.get(outgoing ? e.target : e.source);
+                        const type = peer && primaryLabel(peer);
+                        const context = [
+                          type && (labels.get(type)?.name ?? type),
+                          peer?.workspaceName,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
                         const Icon = outgoing ? ArrowUpRight : ArrowDownLeft;
                         return (
                           <label
@@ -260,8 +345,13 @@ export function GraphExpand({
                               aria-label={outgoing ? "Outgoing" : "Incoming"}
                               className="size-3 shrink-0"
                             />
-                            <span className="truncate" title={captions.get(e.id)}>
-                              {captions.get(e.id)}
+                            <span className="min-w-0" title={captions.get(e.id)}>
+                              <span className="line-clamp-2 break-words">{captions.get(e.id)}</span>
+                              {context && (
+                                <span className="block truncate text-muted-foreground">
+                                  {context}
+                                </span>
+                              )}
                             </span>
                           </label>
                         );
