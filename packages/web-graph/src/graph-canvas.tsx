@@ -901,6 +901,7 @@ export function GraphCanvas({
   const [anchor, setAnchor] = useState<{ gap: number; id: string; x: number; y: number }>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
+  const overBadge = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => {
     clearTimeout(timer.current);
     held.current = false;
@@ -917,7 +918,7 @@ export function GraphCanvas({
   }
   function hover(node: EngineNode | null) {
     setHoveredId(node ? String(node.id) : null);
-    if (!preview || held.current) return;
+    if (!preview || held.current || quick || overBadge.current?.matches(":hover")) return;
     if (!node) {
       leave();
       return;
@@ -940,8 +941,10 @@ export function GraphCanvas({
     setQuick({ id: node.id, ...engine.graph2ScreenCoords(node.x, node.y) });
   }
   useEffect(() => {
-    setQuick(undefined);
-  }, [model.nodes, hiddenLabels, quickEnabled]);
+    // Merging background routes rebuilds the model. Keep a live preview
+    // anchored to its id while the same node is still drawn.
+    if (quick && (!quickEnabled || !drawn.has(quick.id))) setQuick(undefined);
+  }, [quick, drawn, quickEnabled]);
   useEffect(() => {
     if (!quick) return;
     const dismiss = (e: KeyboardEvent) => {
@@ -1105,8 +1108,21 @@ export function GraphCanvas({
             title={summaries?.get(n.id) ?? title}
             aria-description={summaries?.get(n.id)}
             aria-label={title}
-            onPointerEnter={close}
-            onClick={() => openQuick(n)}
+            onPointerEnter={(event) => {
+              overBadge.current = event.currentTarget;
+              close();
+            }}
+            onPointerLeave={() => {
+              overBadge.current = null;
+            }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              close();
+            }}
+            onClick={() => {
+              overBadge.current = null;
+              openQuick(n);
+            }}
             className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary"
           >
             +
