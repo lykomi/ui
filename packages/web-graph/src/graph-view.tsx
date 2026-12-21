@@ -885,6 +885,33 @@ export function GraphView({
       (Array.isArray(initialHistory) ? initialHistory.slice(-12) : []).flatMap((value) => {
         const restored = restoreView(data, value);
         if (value?.trace && !restored.trace) return [];
+        // Seed only states that survive the same filters, model cap and
+        // route checks used when navigating. A normalized edit loses Forward.
+        if (restored.trace) {
+          const { from, to } = restored.trace;
+          const visible = project(
+            data,
+            entryId,
+            undefined,
+            {
+              direction: entryId ? restored.direction : "both",
+              perspective: restored.perspective ?? "all",
+            },
+            restored.relation,
+          );
+          const ids = new Set(visible.nodes.map((n) => n.id));
+          const nodes = original.nodes.filter(
+            (n) => ids.has(n.id) && !restored.hiddenLabels.includes(primaryLabel(n)),
+          );
+          if (!nodes.some((n) => n.id === from)) return [];
+          if (to) {
+            const edges = new Set(visible.edges.map((e) => e.id));
+            const links = original.links.filter((e) => edges.has(e.id));
+            const count = tracePaths({ nodes, links }, from, to, 2).length;
+            if (!count) return [];
+            if (count < 2) restored.overlay = restored.comparing = false;
+          }
+        }
         return [
           {
             ...current,

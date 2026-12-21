@@ -108,7 +108,7 @@ export function NodePreview({
             options.explore(node);
           }}
         >
-          <Network aria-hidden className="size-3.5 shrink-0" />
+          {w >= 276 && <Network aria-hidden className="size-3.5 shrink-0" />}
           Quick explore
         </button>
         <button
@@ -131,7 +131,7 @@ export function NodePreview({
               onClick={close}
             >
               Open
-              <ArrowUpRight className="size-3.5" />
+              {w >= 276 && <ArrowUpRight className="size-3.5" />}
             </a>
           ) : (
             <button
@@ -143,7 +143,7 @@ export function NodePreview({
               }}
             >
               Open
-              <ArrowUpRight className="size-3.5" />
+              {w >= 276 && <ArrowUpRight className="size-3.5" />}
             </button>
           ))}
       </div>

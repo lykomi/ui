@@ -741,3 +741,35 @@ it("restores past views against the current drawing and skips expired destinatio
     container.querySelector<HTMLButtonElement>('[aria-label="Back in exploration"]')!.disabled,
   ).toBe(true);
 });
+
+it.each([true, false])(
+  "retains Forward when routes have disappeared (connected %s)",
+  (connected) => {
+    act(() =>
+      root.render(
+        <GraphView
+          key="changed"
+          data={connected ? payload : { ...payload, edges: [] }}
+          initialHistory={[
+            { hiddenLabels: ["Movie"] },
+            {
+              trace: {
+                from: '["id","n1"]',
+                to: '["id","n2"]',
+                cards: true,
+                comparing: true,
+                overlay: true,
+              },
+            },
+          ]}
+        />,
+      ),
+    );
+    const travel = (way: string) =>
+      container.querySelector<HTMLButtonElement>('[aria-label="' + way + ' in exploration"]')!;
+    act(() => travel("Back").click());
+    expect(travel("Forward").disabled).toBe(false);
+    act(() => travel("Forward").click());
+    expect(travel("Forward").disabled).toBe(true);
+  },
+);
