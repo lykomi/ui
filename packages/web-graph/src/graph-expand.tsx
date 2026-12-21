@@ -78,7 +78,8 @@ export function GraphExpand({
     };
   }, [node, base, load, filter, retry, onDiscover]);
   const legend = { ...base.legend, ...result?.legend };
-  const keys = new Map(Object.entries(legend).map(([label, hint]) => [label, hint.captionKey]));
+  const labels = new Map(Object.entries(legend));
+  const keys = new Map([...labels].map(([label, hint]) => [label, hint.captionKey]));
   for (const [label, key] of Object.entries(captionKeys ?? {})) keys.set(label, key);
   const available = result && expansionSlice(result, base, node.id, filter);
   const byId = new Map(available?.nodes.map((n) => [n.id, n]));
@@ -98,7 +99,7 @@ export function GraphExpand({
     if (other) {
       const key = primaryLabel(other);
       if (other.workspaceName) count(spaces, workspaceKey(other), other.workspaceName);
-      if (key) count(kinds, key, legend[key]?.name ?? key);
+      if (key) count(kinds, key, labels.get(key)?.name ?? key);
     }
     const caption = other
       ? resolveCaption(other, keys.get(primaryLabel(other)))
@@ -323,7 +324,10 @@ export function GraphExpand({
 
                         const peer = byId.get(outgoing ? e.target : e.source);
                         const type = peer && primaryLabel(peer);
-                        const context = [type && legend[type]?.name, peer?.workspaceName]
+                        const context = [
+                          type && (labels.get(type)?.name ?? type),
+                          peer?.workspaceName,
+                        ]
                           .filter(Boolean)
                           .join(" · ");
                         const Icon = outgoing ? ArrowUpRight : ArrowDownLeft;

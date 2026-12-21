@@ -36,7 +36,7 @@ const page = {
   ...base,
   nodes: [
     anchor,
-    { id: "b", labels: ["File"], workspaceName: "West" },
+    { id: "b", labels: ["constructor"], workspaceName: "West" },
     { id: "c", labels: ["Page"], workspaceName: "East" },
   ],
   edges: [
@@ -63,7 +63,9 @@ it("counts and adds only visible connections across workspaces", async () => {
   );
   const filter = host.querySelector<HTMLSelectElement>('[aria-label="Filter workspaces"]')!;
   expect(filter.textContent).toContain("East · 1");
-  expect(host.querySelector('[aria-label="Filter item types"]')?.textContent).toContain("File · 1");
+  expect(host.querySelector('[aria-label="Filter item types"]')?.textContent).toContain(
+    "constructor · 1",
+  );
   await act(async () => {
     filter.value = "East";
     filter.dispatchEvent(new Event("change", { bubbles: true }));
@@ -101,4 +103,19 @@ it("refreshes only affected hints after merging a route", async () => {
   expect(source.load).toHaveBeenCalledTimes(1);
   expect(more.has("a")).toBe(true);
   await act(async () => root.unmount());
+});
+it("invalidates completeness when an incident edge falls out of the cache", () => {
+  const known = rememberEvidence(
+    { page: emptyGraphPayload(), complete: new Set<string>() },
+    page,
+    "a",
+  );
+  const full = {
+    ...page,
+    edges: Array.from({ length: 2000 }, (_, i) => ({ id: "next" + i, source: "b", target: "c" })),
+  };
+  const next = rememberEvidence(known, full);
+  expect(next.page.edges).toHaveLength(2000);
+  expect(next.complete.has("a")).toBe(false);
+  expect(rememberEvidence(known, { ...page, truncated: true }, "a").complete.has("a")).toBe(false);
 });

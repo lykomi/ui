@@ -12,6 +12,7 @@ export function rememberEvidence(old: Evidence, page: GraphPayload, anchor?: str
   const complete = new Set(old.complete);
   const replace = anchor && !page.truncated;
   if (replace) complete.add(anchor);
+  else if (anchor) complete.delete(anchor);
   const prior = replace
     ? {
         ...old.page,
@@ -21,6 +22,11 @@ export function rememberEvidence(old: Evidence, page: GraphPayload, anchor?: str
       }
     : old.page;
   const merged = mergeGraphPayloads(prior, page);
+  // Dropping even one incident edge makes the cached answer incomplete.
+  for (const edge of merged.edges.slice(0, -2000)) {
+    complete.delete(edge.source);
+    complete.delete(edge.target);
+  }
   const edges = merged.edges
     .slice(-2000)
     .map(({ id, source, target, type, emphasis }) => ({ id, source, target, type, emphasis }));
