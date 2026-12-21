@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.17.0
+
+### Minor Changes
+
+- 0a660cc: Filter expansion previews by workspace and item type, retain known unadded links across explorations, and allow compact reads for path discovery.
+
 ## 0.16.0
 
 ### Minor Changes
