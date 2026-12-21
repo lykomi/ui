@@ -16,7 +16,11 @@ export interface ExpansionSource {
     signal: AbortSignal,
     phase?: "first" | "alternatives",
   ) => Promise<GraphPayload | null>;
-  load: (node: GraphNode, filter: ExpansionFilter) => Promise<GraphPayload | null>;
+  load: (
+    node: GraphNode,
+    filter: ExpansionFilter,
+    signal?: AbortSignal,
+  ) => Promise<GraphPayload | null>;
   add: (payload: GraphPayload) => unknown;
 }
 

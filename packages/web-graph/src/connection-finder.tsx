@@ -1,3 +1,4 @@
+import { bridgeSearch } from "./bridge-search.ts";
 import { isStructure } from "./exploration.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -117,8 +118,8 @@ export function ConnectionFinder({
         return;
       }
       const destination = goal && ("nodes" in goal ? goal.nodes.find((n) => n.id === id) : goal);
+      const available = goal && "nodes" in goal ? mergeGraphPayloads(graph, goal) : graph;
       if (destination && typeof id === "string" && source) {
-        const available = goal && "nodes" in goal ? mergeGraphPayloads(graph, goal) : graph;
         const slice = directRoutes(available, origin.id, id);
         if (slice) {
           choose(id, slice, available);
@@ -128,7 +129,11 @@ export function ConnectionFinder({
       if (target) setBusy("Searching for connecting paths…");
       const server =
         destination && source?.paths
-          ? await source.paths(origin, destination, signal, "first")
+          ? goal && "nodes" in goal
+            ? await bridgeSearch(available, goal, origin.id, destination.id, source, signal, (s) =>
+                source.paths!(origin, destination, s, "first"),
+              )
+            : await source.paths(origin, destination, signal, "first")
           : null;
       if (signal.aborted) return;
       const result = server

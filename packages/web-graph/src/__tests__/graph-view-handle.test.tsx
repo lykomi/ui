@@ -721,3 +721,23 @@ it("skips invalid intermediate snapshots when hiding a path endpoint", () => {
   travel("Forward");
   expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
 });
+
+it("restores past views against the current drawing and skips expired destinations", () => {
+  act(() =>
+    root.render(
+      <GraphView
+        key="reload"
+        handleRef={handle}
+        data={payload}
+        initialHistory={[{ hiddenLabels: ["Movie"] }, { trace: { from: "missing" } }]}
+      />,
+    ),
+  );
+  act(() =>
+    container.querySelector<HTMLButtonElement>('[aria-label="Back in exploration"]')!.click(),
+  );
+  expect(handle.current!.getViewState().nodes).toHaveLength(1);
+  expect(
+    container.querySelector<HTMLButtonElement>('[aria-label="Back in exploration"]')!.disabled,
+  ).toBe(true);
+});

@@ -41,7 +41,7 @@ import {
  */
 export type PanelOptions = (
   data: GraphPayload,
-) => Pick<GraphViewProps, "initialView" | "onViewChange" | "workspaceForNode">;
+) => Pick<GraphViewProps, "initialHistory" | "initialView" | "onViewChange" | "workspaceForNode">;
 type PanelProps = { content: GraphPanelContentLike; options?: PanelOptions };
 export default function GraphPanel({ content, options }: PanelProps) {
   return (
@@ -115,8 +115,8 @@ function GraphPanelBody({ content, options }: PanelProps) {
         ? {
             lookup: expander.lookup,
             paths: expander.paths,
-            load: (node: GraphNode, filter: ExpansionFilter) =>
-              expander(node, { hops: 1, ...filter }),
+            load: (node: GraphNode, filter: ExpansionFilter, signal?: AbortSignal) =>
+              expander(node, { hops: 1, ...filter, ...(signal ? { signal } : {}) }),
             add: (slice: GraphPayload) => {
               if (
                 graphWorkspaceStore.getState().handle !== handleRef.current ||

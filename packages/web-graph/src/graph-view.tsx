@@ -152,6 +152,7 @@ import {
   type GraphWorkspaceResolver,
 } from "./view-settings.ts";
 export interface GraphViewProps {
+  initialHistory?: GraphViewSettings[];
   initialView?: GraphViewSettings;
   onViewChange?: (view: GraphViewSettings) => void;
   workspaceForNode?: GraphWorkspaceResolver;
@@ -237,6 +238,7 @@ function usePrefersReducedMotion(): boolean {
  */
 export function GraphView({
   data,
+  initialHistory,
   initialView,
   onViewChange,
   workspaceForNode,
@@ -879,6 +881,26 @@ export function GraphView({
     },
     variant === "full" && !finderOrigin && !pendingPath,
     JSON.stringify([entryId, original.nodes[0]?.id]),
+    (current) =>
+      (Array.isArray(initialHistory) ? initialHistory.slice(-12) : []).flatMap((value) => {
+        const restored = restoreView(data, value);
+        if (value?.trace && !restored.trace) return [];
+        return [
+          {
+            ...current,
+            layout: restored.layout,
+            perspective: restored.perspective ?? ("all" as const),
+            direction: restored.direction,
+            relation: restored.relation,
+            accent: restored.accent,
+            hidden: restored.hiddenLabels,
+            trace: restored.trace,
+            cards: restored.cards,
+            comparing: restored.comparing,
+            overlayOn: restored.overlay,
+          },
+        ];
+      }),
   );
   const overlay = useMemo(
     () =>

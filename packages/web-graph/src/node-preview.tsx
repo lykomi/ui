@@ -94,7 +94,7 @@ export function NodePreview({
           {summary ?? "More neighbours available to expand"}
         </p>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-1.5">
+      <div className="mt-3 grid auto-rows-fr grid-cols-2 gap-1.5 [&>:last-child:nth-child(odd)]:col-span-2">
         {onExpand && (
           <button type="button" className={button} onClick={onExpand}>
             Quick expand
@@ -102,13 +102,13 @@ export function NodePreview({
         )}
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
+          className="inline-flex items-center justify-center gap-1 rounded-md border border-transparent bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
           onClick={() => {
             close();
             options.explore(node);
           }}
         >
-          <Network className="size-3.5" />
+          <Network aria-hidden className="size-3.5 shrink-0" />
           Quick explore
         </button>
         <button

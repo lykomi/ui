@@ -45,11 +45,11 @@ it("summarises sampled connections without double counting preview edges", async
     nodes: [...base.nodes].map((n) => ({ ...n, connectionHints: [...n.connectionHints] })),
     edges: [],
   };
-  expect(expansionSummaries(data).get("a")).toBe("Includes Uses × 1");
+  expect(expansionSummaries(data).get("a")).toBe("Known connections · Uses × 1");
   expect(
     expansionSummaries(data, {
       ...data,
       edges: ["b", "c"].map((id) => ({ id, source: id, target: "a", type: "USES" })),
     }).get("a"),
-  ).toBe("Includes Uses × 2");
+  ).toBe("Known connections · Uses × 2");
 });

@@ -3,6 +3,7 @@ import type { GraphNode, GraphPayload } from "../model.ts";
 
 /** How far out an expansion reaches. */
 export interface GraphExpandOptions extends Partial<ExpansionFilter> {
+  signal?: AbortSignal;
   hops: 1 | 2;
 }
 
