@@ -59,22 +59,32 @@ export function ConnectionFinder({
     end?: number;
     checked?: number;
   }>();
+  const [retry, setRetry] = useState<ConnectionTarget>();
+  const [elapsed, setElapsed] = useState(0);
   const [busy, setBusy] = useState("");
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const active = !!busy;
+  useEffect(() => {
+    if (!active) return;
+    const start = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
   const lookup = source?.lookup;
   const text = query.trim();
   useEffect(() => {
     setBusy("");
     setNearby(undefined);
+    setRetry(undefined);
     setNotice("");
     setProgress(undefined);
     return () => {
       request.current?.abort();
       onFrontier?.();
     };
-  }, [source, base, onFrontier]);
+  }, [source, base, onFrontier, origin.id]);
   useEffect(() => {
     setRemote([]);
     setFailed(false);
@@ -110,7 +120,9 @@ export function ConnectionFinder({
   const rows = graph.nodes
     .filter((n) => n.id !== origin.id && label(n).toLowerCase().includes(text.toLowerCase()))
     .sort((a, b) => Number(ids.has(a.id)) - Number(ids.has(b.id)));
-  async function find(target?: GraphNode | ConnectionTarget) {
+  async function find(target?: GraphNode | ConnectionTarget, deeper = false) {
+    setElapsed(0);
+    setRetry(undefined);
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -129,6 +141,37 @@ export function ConnectionFinder({
     }
     setBusy(target ? "Loading destination…" : "Discovering nearby connections…");
     try {
+      if (target && "load" in target && target.loadPath && source) {
+        setBusy(deeper ? "Searching further in both directions…" : "Checking both ends…");
+        const page = await target.loadPath(signal, deeper);
+        if (signal.aborted) return;
+        if (page) {
+          const id = page.meta?.expanded;
+          if (id === origin.id) {
+            setNotice("Choose a different destination.");
+            return;
+          }
+          if (page.edges.length) {
+            if (typeof id !== "string" || !directRoutes(page, origin.id, id))
+              throw new Error("Missing path endpoints");
+            const joined = mergeGraphPayloads(graph, page);
+            const slice = directRoutes(joined, origin.id, id)!;
+            onDiscover?.(page);
+            choose(id, slice, page.meta?.morePaths === true ? joined : undefined);
+            return;
+          }
+          const limit = page.meta?.maxHops;
+          const depth = typeof limit === "number" ? " up to " + limit + " hops" : "";
+          setNotice(
+            (page.truncated ? "Search limit reached. No route confirmed" : "No connection found") +
+              depth +
+              ". " +
+              (deeper ? "Try a closer destination." : "Try a wider search."),
+          );
+          if (!deeper) setRetry(target);
+          return;
+        }
+      }
       const pending =
         target && "load" in target && source?.paths
           ? startBridge(graph, origin.id, source, probe.signal)
@@ -290,7 +333,9 @@ export function ConnectionFinder({
             {progress.checked !== undefined && <div>Branch checked · {progress.checked} links</div>}
             <div className="flex items-center gap-2 text-primary">
               <span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />
-              Looking for a meeting point
+              {elapsed >= 2
+                ? "Looking for a meeting point · " + elapsed + " s"
+                : "Looking for a meeting point"}
             </div>
             <div>
               Destination{progress.end !== undefined && " · " + progress.end + " known neighbours"}
@@ -298,6 +343,19 @@ export function ConnectionFinder({
             <div className="line-clamp-2 text-sm font-medium text-foreground">
               {progress.target}
             </div>
+            <button
+              type="button"
+              className="font-medium text-primary"
+              onClick={() => {
+                request.current?.abort();
+                setBusy("");
+                setProgress(undefined);
+                onFrontier?.();
+                setNotice("Search stopped.");
+              }}
+            >
+              Stop search
+            </button>
           </div>
         )}
         <label className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-2 focus-within:ring-ring">
@@ -308,6 +366,7 @@ export function ConnectionFinder({
             aria-label="Find destination"
             value={query}
             onChange={(e) => {
+              setRetry(undefined);
               setQuery(e.target.value);
               setNotice("");
             }}
@@ -352,6 +411,17 @@ export function ConnectionFinder({
                   ? "No matching destinations."
                   : "")}
         </div>
+        {!busy && retry && (
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-md border border-primary/40 px-3 py-2 text-xs font-medium text-primary hover:bg-accent"
+            onClick={() => void find(retry, true)}
+          >
+            <Network className="size-4 shrink-0" />
+            <span className="shrink-0">Search deeper</span>
+            <span className="truncate text-muted-foreground">{retry.label}</span>
+          </button>
+        )}
         {!busy && (
           <>
             {remote.length > 0 && (

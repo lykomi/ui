@@ -84,6 +84,9 @@ export interface ConnectionTarget {
   label: string;
   detail?: string;
   location?: string;
+  /** One admitted read from the lookup origin. Set meta.expanded to the
+   * destination on success. Null delegates to neighbourhood discovery. */
+  loadPath?: (signal: AbortSignal, deeper: boolean) => Promise<GraphPayload | null>;
   load: (signal: AbortSignal) => Promise<GraphPayload>;
 }
 export type ConnectionLookup = (

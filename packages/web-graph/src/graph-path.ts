@@ -56,6 +56,15 @@ export function tracePaths(
     adjacent.get(a)!.push({ node: target, via, reverse: false });
     adjacent.get(b)!.push({ node: source, via, reverse: true });
   }
+  // On equal length routes prefer a specific intermediary to a busy
+  // shared hub. Count unique neighbours, not parallel relationship facts.
+  const degrees = new Map(
+    [...adjacent].map(([id, steps]) => [id, new Set(steps.map((step) => step.node.id)).size]),
+  );
+  const crowding = (path: RoutePath) =>
+    path.steps.slice(1, -1).reduce((sum, step) => sum + (degrees.get(step.node.id) ?? 0), 0);
+  for (const steps of adjacent.values())
+    steps.sort((a, b) => (degrees.get(a.node.id) ?? 0) - (degrees.get(b.node.id) ?? 0));
   // Prefer a chain of knowledge links even when membership in a shared
   // container offers a shorter route. Preserve the actual edge direction.
   function shortest(
@@ -105,7 +114,9 @@ export function tracePaths(
     pending.set(seed.key, seed);
     let budget = 48;
     while (pending.size) {
-      const best = [...pending.values()].sort((a, b) => a.edges.size - b.edges.size)[0]!;
+      const best = [...pending.values()].sort(
+        (a, b) => a.edges.size - b.edges.size || crowding(a) - crowding(b),
+      )[0]!;
       pending.delete(best.key);
       accepted.push(best);
       if (!paths.some((p) => p.key === best.key)) paths.push(best);
