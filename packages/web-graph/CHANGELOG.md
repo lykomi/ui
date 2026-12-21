@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.16.0
+
+### Minor Changes
+
+- a53b5db: Show confirmed branches while finding paths, with a live destination preview and workspace and item hints for expansion.
+
 ## 0.15.1
 
 ### Patch Changes
