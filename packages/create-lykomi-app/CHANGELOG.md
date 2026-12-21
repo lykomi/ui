@@ -1,5 +1,11 @@
 # create-lykomi-app
 
+## 0.13.39
+
+### Patch Changes
+
+- ea3552b: Update the graph starter to support progressive discovery and route comparison.
+
 ## 0.13.38
 
 ### Patch Changes

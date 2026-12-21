@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.14.0
+
+### Minor Changes
+
+- ea3552b: Compare selected pairs of paths on the graph, open multi-hop routes progressively, navigate exploration history and preview sampled relationship counts.
+
 ## 0.13.0
 
 ### Minor Changes
