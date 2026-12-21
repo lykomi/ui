@@ -26,6 +26,7 @@ export interface GraphViewState {
 
   /** Labels the user has hidden by clicking the legend. */
   hiddenLabels: Set<string>;
+  setHiddenLabels: (labels: Set<string>) => void;
   toggleLabel: (label: string) => void;
   showAllLabels: () => void;
 
@@ -212,6 +213,7 @@ export function useGraphViewState(
     setQuery,
     matchedIds,
     hiddenLabels,
+    setHiddenLabels,
     toggleLabel,
     showAllLabels,
     pinnedIds,

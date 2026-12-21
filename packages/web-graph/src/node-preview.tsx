@@ -23,6 +23,7 @@ export function NodePreview({
   height,
   onExpand,
   more,
+  summary,
   close,
   hold,
   leave,
@@ -37,6 +38,7 @@ export function NodePreview({
   width: number;
   height: number;
   onExpand?: () => void;
+  summary?: string;
   more: boolean;
   close: () => void;
   hold: () => void;
@@ -88,7 +90,9 @@ export function NodePreview({
         </p>
       )}
       {more && (
-        <p className="mt-1 text-xs text-muted-foreground">More neighbours available to expand</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {summary ?? "More neighbours available to expand"}
+        </p>
       )}
       <div className="mt-3 grid grid-cols-2 gap-1.5">
         {onExpand && (

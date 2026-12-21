@@ -631,3 +631,93 @@ it("keeps a second route from a destination lookup without adding unrelated neig
   expect(slice?.edges.map((e) => e.id)).toEqual(["e1", "x", "y"]);
   expect(slice?.nodes.map((n) => n.id)).toEqual(["n1", "n2", "a"]);
 });
+
+it("restores label visibility and drops forward history after branching", () => {
+  hideLabel("Movie");
+  const travel = (way: string) =>
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="' + way + ' in exploration"]')!
+        .click(),
+    );
+  travel("Back");
+  expect(handle.current!.getViewState().nodes).toHaveLength(2);
+  travel("Forward");
+  expect(handle.current!.getViewState().nodes).toHaveLength(1);
+  travel("Back");
+  hideLabel("Person");
+  expect(
+    container.querySelector<HTMLButtonElement>('[aria-label="Forward in exploration"]')!.disabled,
+  ).toBe(true);
+});
+
+it("shows a first server route and compares only the two selected alternatives", async () => {
+  const graph = (ids: string[]): GraphPayload => ({
+    ...payload,
+    nodes: [...payload.nodes, ...ids.map((id) => ({ id, caption: "Via " + id }))],
+    edges: ids.flatMap((id) => [
+      { id: id + "1", source: "n1", target: id, type: "USES" },
+      { id: id + "2", source: id, target: "n2", type: "USES" },
+    ]),
+  });
+  let finish!: (g: GraphPayload) => void;
+  const paths = vi
+    .fn()
+    .mockResolvedValueOnce({ ...graph(["a"]), meta: { morePaths: true } })
+    .mockImplementationOnce(
+      () =>
+        new Promise<GraphPayload>((resolve) => {
+          finish = resolve;
+        }),
+    );
+  const source = { paths, add: (g: GraphPayload) => render(g), load: vi.fn() };
+  function render(data: GraphPayload) {
+    root.render(<GraphView key="progress" data={data} expansionSource={source} forceTable />);
+  }
+  act(() => render(graph([])));
+  const click = async (label: string, scope: Element = container) =>
+    act(async () => {
+      [...scope.querySelectorAll("button")]
+        .find((b) => b.textContent?.trim().startsWith(label))!
+        .click();
+    });
+  await click("Find connections");
+  await click("Fritz Lang", container.querySelector("section[aria-label='Find connections']")!);
+  expect(paths.mock.calls.map((c) => c[3])).toEqual(["first", "alternatives"]);
+  expect(container.textContent).toContain("Finding alternative paths");
+  expect(container.textContent).toContain("2 hops");
+  await act(async () => finish(graph(["a", "b", "c"])));
+  await click("Compare paths");
+  const panel = container.querySelector("section[aria-label='Compare paths']")!;
+  await click("Paths 2 + 3", panel);
+  expect(panel.textContent).not.toContain("Via a");
+  expect(panel.textContent).toContain("Via b");
+  expect(panel.textContent).toContain("Via c");
+  await click("All paths", panel);
+  expect(panel.textContent).toContain("Via a");
+});
+
+it("skips invalid intermediate snapshots when hiding a path endpoint", () => {
+  act(() =>
+    root.render(
+      <GraphView
+        key="settled"
+        data={payload}
+        initialView={{ trace: { from: '["id","n1"]', to: '["id","n2"]', cards: true } }}
+      />,
+    ),
+  );
+  const travel = (way: string) =>
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="' + way + ' in exploration"]')!
+        .click(),
+    );
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeTruthy();
+  hideLabel("Person");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+  travel("Back");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeTruthy();
+  travel("Forward");
+  expect(container.querySelector('[aria-label="Path cards"]')).toBeNull();
+});

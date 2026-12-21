@@ -9,8 +9,13 @@ export interface ExpansionFilter {
 }
 export interface ExpansionSource {
   lookup?: ConnectionLookup;
-  /** A host may search beyond the visible drawing. Null delegates to local discovery. */
-  paths?: (from: GraphNode, to: GraphNode, signal: AbortSignal) => Promise<GraphPayload | null>;
+  /** A host may search beyond the visible drawing. For a first batch, set meta.morePaths to continue in the background. Null delegates to local discovery. */
+  paths?: (
+    from: GraphNode,
+    to: GraphNode,
+    signal: AbortSignal,
+    phase?: "first" | "alternatives",
+  ) => Promise<GraphPayload | null>;
   load: (node: GraphNode, filter: ExpansionFilter) => Promise<GraphPayload | null>;
   add: (payload: GraphPayload) => unknown;
 }

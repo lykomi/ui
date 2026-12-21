@@ -16,12 +16,6 @@ import {
 // Keep unrelated branches out of the visible graph.
 export function directRoutes(available: GraphPayload, from: string, to: string) {
   const edges = available.edges.filter((e) => !isStructure(e));
-  if (
-    !edges.some(
-      (e) => (e.source === from && e.target === to) || (e.source === to && e.target === from),
-    )
-  )
-    return;
   return connectionSlice({ ...available, edges }, from, to);
 }
 
@@ -133,7 +127,9 @@ export function ConnectionFinder({
       }
       if (target) setBusy("Searching for connecting paths…");
       const server =
-        destination && source?.paths ? await source.paths(origin, destination, signal) : null;
+        destination && source?.paths
+          ? await source.paths(origin, destination, signal, "first")
+          : null;
       if (signal.aborted) return;
       const result = server
         ? { graph: mergeGraphPayloads(graph, server), partial: !!server.truncated }
@@ -161,7 +157,11 @@ export function ConnectionFinder({
         );
         return;
       }
-      choose(id, { ...slice, truncated: result.partial || slice.truncated });
+      choose(
+        id,
+        { ...slice, truncated: result.partial || slice.truncated },
+        server?.meta?.morePaths === true ? result.graph : undefined,
+      );
     } catch {
       if (!signal.aborted) setNotice("Could not load this connection. Try another item or retry.");
     } finally {

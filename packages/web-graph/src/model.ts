@@ -33,6 +33,8 @@ export interface GraphNode {
   workspaceName?: string;
   /** Optional, permission-checked evidence of another connection. */
   hasMoreConnections?: boolean;
+  /** Sampled additional connections by relationship, never a total degree. */
+  connectionHints?: { type: string; count: number }[];
   /** Stable identity. Edges reference nodes by this value. */
   id: string;
   /**
@@ -140,6 +142,11 @@ const isNode = (value: unknown): value is GraphNode =>
   typeof value.id === "string" &&
   value.id.length > 0 &&
   isStringArray(value.labels) &&
+  (value.connectionHints === undefined ||
+    (Array.isArray(value.connectionHints) &&
+      value.connectionHints.every(
+        (h) => h && typeof h.type === "string" && Number.isSafeInteger(h.count) && h.count > 0,
+      ))) &&
   (value.hasMoreConnections === undefined || typeof value.hasMoreConnections === "boolean") &&
   (value.workspaceName === undefined || typeof value.workspaceName === "string") &&
   (value.caption === undefined || typeof value.caption === "string") &&

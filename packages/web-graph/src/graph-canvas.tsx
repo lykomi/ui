@@ -65,6 +65,7 @@ export interface GraphCanvasProps {
   imageLabel?: string;
   preview?: PreviewOptions;
   quickExpand?: (node: GraphNode, close: () => void, quick: boolean) => ReactNode;
+  summaries?: ReadonlyMap<string, string>;
   more?: ReadonlySet<string>;
   highlights: ReadonlySet<string>;
   routeInk?: ReadonlyMap<string, string>;
@@ -294,6 +295,7 @@ export function GraphCanvas({
   imageLabel,
   preview,
   quickExpand,
+  summaries,
   more,
   highlights,
   routeInk,
@@ -1100,7 +1102,8 @@ export function GraphCanvas({
               else buttons.current.delete(n.id);
             }}
             type="button"
-            title={title}
+            title={summaries?.get(n.id) ?? title}
+            aria-description={summaries?.get(n.id)}
             aria-label={title}
             onPointerEnter={close}
             onClick={() => openQuick(n)}
@@ -1153,6 +1156,7 @@ export function GraphCanvas({
           height={height}
           caption={styleMap.styleForNode(shown).caption}
           kind={styleMap.nameForLabel(primaryLabel(shown))}
+          summary={summaries?.get(shown.id)}
           more={!!more?.has(shown.id)}
           close={close}
           hold={() => {

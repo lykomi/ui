@@ -1,6 +1,7 @@
+import { useExplorationHistory } from "./use-exploration-history.tsx";
 import { usePathAlternatives } from "./use-path-alternatives.tsx";
 import { groupWorkspaces } from "./workspace-layout.ts";
-import { moreNeighbours } from "./more-neighbours.ts";
+import { moreNeighbours, expansionSummaries } from "./more-neighbours.ts";
 import { routeOverlay } from "./route-overlay.ts";
 import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
@@ -371,6 +372,7 @@ export function GraphView({
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
   const [discovered, recordDiscovery] = useState<GraphPayload>();
+  const summaries = useMemo(() => expansionSummaries(data, discovered), [data, discovered]);
   const more = useMemo(() => moreNeighbours(data, discovered), [data, discovered]);
 
   // A `Map`, not `{}`. Labels come from the payload and the payload is
@@ -828,10 +830,62 @@ export function GraphView({
   const noCanvas = !hasUsableCanvas();
   const useTable = forceTable || noCanvas || tableRequested;
   const isEmpty = model.nodes.length === 0;
+  const [excluded, setExcluded] = useState<string>();
+  const omitted = comparing && paths.length === 3 && excluded !== path?.key ? excluded : undefined;
+  const compared = useMemo(() => paths.filter((p) => p.key !== omitted), [paths, omitted]);
+  const navigation = useExplorationHistory(
+    {
+      layout,
+      perspective,
+      direction,
+      relation,
+      accent,
+      hidden: [...state.hiddenLabels],
+      marks: [...marks],
+      history,
+      // Record the same settled state as the endpoint and path validation
+      // effects, even on the first render after a label/filter change.
+      trace:
+        trace?.from !== undefined && !pathStart
+          ? {}
+          : trace?.to !== undefined && !pathEnd
+            ? { from: trace.from }
+            : trace,
+      cards: !!path && cards,
+      overlayOn: paths.length > 1 && overlayOn,
+      comparing: paths.length > 1 && comparing,
+      excluded: omitted,
+    },
+    (v) => {
+      setFinding(undefined);
+      setPendingPath(undefined);
+      setPathNotice("");
+      setPreview(undefined);
+      state.clearSelection();
+      state.setQuery("");
+      setLayout(v.layout);
+      setPerspective(v.perspective);
+      setDirection(v.direction);
+      setRelation(v.relation);
+      setAccent(v.accent);
+      state.setHiddenLabels(new Set(v.hidden));
+      setMarks(new Set(v.marks));
+      setHistory(v.history);
+      setTrace(v.trace);
+      setCards(v.cards);
+      setOverlayOn(v.overlayOn);
+      setComparing(v.comparing);
+      setExcluded(v.excluded);
+    },
+    variant === "full" && !finderOrigin && !pendingPath,
+    JSON.stringify([entryId, original.nodes[0]?.id]),
+  );
   const overlay = useMemo(
     () =>
-      overlayOn && !cards && !useTable && paths.length > 1 ? routeOverlay(paths, theme) : undefined,
-    [overlayOn, cards, useTable, paths, theme],
+      overlayOn && !cards && !useTable && paths.length > 1
+        ? routeOverlay(compared, theme, paths)
+        : undefined,
+    [overlayOn, cards, useTable, paths, theme, compared],
   );
   const available = new Map(data.nodes.map((n) => [n.id, n]));
   const recent = trail.filter((t) => available.has(t.from) && available.has(t.to));
@@ -964,6 +1018,7 @@ export function GraphView({
       )}
       {variant === "full" && (entry || focus || fullModel.nodes.length > 0 || marks.size > 0) && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {navigation}
           <GraphPerspectives
             counts={totals}
             perspective={perspective}
@@ -1154,7 +1209,12 @@ export function GraphView({
                     aria-expanded={comparing}
                     onClick={() => {
                       setComparing(!comparing);
-                      if (!comparing && !cards) setOverlayOn(true);
+                      setExcluded(undefined);
+                      if (!comparing) {
+                        setOverlayOn(true);
+                        setCards(false);
+                        state.clearSelection();
+                      }
                     }}
                     className="h-7 rounded-md border bg-background px-2 font-medium hover:bg-accent aria-expanded:bg-primary aria-expanded:text-primary-foreground"
                   >
@@ -1235,24 +1295,26 @@ export function GraphView({
           aria-label="Path overlay"
           className="flex flex-wrap items-center gap-1 text-xs"
         >
-          {paths.map((p, i) => (
-            <button
-              type="button"
-              key={p.key}
-              aria-pressed={p.key === path?.key}
-              className="inline-flex items-center gap-2 rounded-md border px-2 py-1 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
-              onClick={() => {
-                setTrace({ ...trace, route: p.key });
-                state.clearSelection();
-              }}
-            >
-              <span
-                className="h-1 w-5 rounded-full"
-                style={{ backgroundColor: overlay.colors[i] }}
-              />
-              Path {i + 1} · {p.edges.size}
-            </button>
-          ))}
+          {paths.map((p, i) =>
+            p.key === omitted ? null : (
+              <button
+                type="button"
+                key={p.key}
+                aria-pressed={p.key === path?.key}
+                className="inline-flex items-center gap-2 rounded-md border px-2 py-1 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                onClick={() => {
+                  setTrace({ ...trace, route: p.key });
+                  state.clearSelection();
+                }}
+              >
+                <span
+                  className="h-1 w-5 rounded-full"
+                  style={{ backgroundColor: overlay.colors[i] }}
+                />
+                Path {i + 1} · {p.edges.size}
+              </button>
+            ),
+          )}
           <span className="inline-flex items-center gap-2 px-2 text-muted-foreground">
             <span className="h-0.5 w-5 bg-foreground" />
             Shared segments
@@ -1262,6 +1324,14 @@ export function GraphView({
       {comparing && path && paths.length > 1 && trace && variant === "full" && !finderOrigin && (
         <PathComparison
           paths={paths}
+          omitted={omitted}
+          omit={(key) => {
+            setExcluded(key);
+            setCards(false);
+            setOverlayOn(true);
+            if (key === path.key)
+              setTrace({ ...trace, route: paths.find((p) => p.key !== key)?.key });
+          }}
           colors={overlay?.colors}
           active={path}
           caption={captionOf}
@@ -1352,6 +1422,7 @@ export function GraphView({
                           : undefined
                       }
                       quickExpand={expansionSource ? renderExpansion : undefined}
+                      summaries={summaries}
                       more={more}
                       entryId={entry?.id}
                       highlights={overlay?.nodes ?? path?.nodes ?? highlights}

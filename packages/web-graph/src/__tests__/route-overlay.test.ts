@@ -30,3 +30,26 @@ describe("route overlay", () => {
     );
   });
 });
+
+it("summarises sampled connections without double counting preview edges", async () => {
+  const { expansionSummaries } = await import("../more-neighbours.ts");
+  const { GRAPH_PAYLOAD_KIND: kind, GRAPH_PAYLOAD_VERSION: version } = await import("../model.ts");
+  const base = {
+    kind,
+    version,
+    nodes: [{ id: "a", hasMoreConnections: true, connectionHints: [{ type: "USES", count: 1 }] }],
+    edges: [],
+  } as const;
+  const data = {
+    ...base,
+    nodes: [...base.nodes].map((n) => ({ ...n, connectionHints: [...n.connectionHints] })),
+    edges: [],
+  };
+  expect(expansionSummaries(data).get("a")).toBe("Includes Uses × 1");
+  expect(
+    expansionSummaries(data, {
+      ...data,
+      edges: ["b", "c"].map((id) => ({ id, source: id, target: "a", type: "USES" })),
+    }).get("a"),
+  ).toBe("Includes Uses × 2");
+});
