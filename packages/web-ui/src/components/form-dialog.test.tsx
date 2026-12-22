@@ -93,6 +93,9 @@ describe("FormDialog", () => {
 
     const bodyClasses = body?.className.split(/\s+/) ?? [];
     expect(bodyClasses).toEqual(expect.arrayContaining(["min-h-0", "overflow-y-auto"]));
+    // Controls at the body's edge keep their outer pixels: a gutter inside
+    // the scroll box, cancelled outside so alignment does not move.
+    expect(bodyClasses).toEqual(expect.arrayContaining(["p-1", "-m-1"]));
 
     // Title, body and actions are the three rows, in that order.
     const heading = content?.querySelector("h2");

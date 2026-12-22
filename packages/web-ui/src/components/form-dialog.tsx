@@ -66,9 +66,16 @@ export function FormDialog({
           </DialogDescription>
         </DialogHeader>
         {hasBody ? (
+          // A scrolling box clips on both axes, so a control at its edge
+          // (a radio, a checkbox, an input's focus ring) would lose its
+          // outer pixels. The gutter gives them room; the negative margin
+          // keeps the content aligned with the title and the actions.
           <div
             data-slot="form-dialog-body"
-            className={cn("min-h-0 min-w-0 overflow-y-auto overscroll-contain", bodyClassName)}
+            className={cn(
+              "-m-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-1",
+              bodyClassName,
+            )}
           >
             {children}
           </div>
