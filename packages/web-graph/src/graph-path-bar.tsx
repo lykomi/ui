@@ -6,6 +6,7 @@ import type { tracePath } from "./graph-path.ts";
 const action = "shrink-0 rounded-md p-1.5 hover:bg-accent disabled:opacity-40";
 export function GraphPathBar({
   actions,
+  compact,
   path,
   start,
   end,
@@ -19,6 +20,7 @@ export function GraphPathBar({
   restart,
 }: {
   actions?: React.ReactNode;
+  compact?: boolean;
   path: ReturnType<typeof tracePath>;
   start?: GraphNode;
   end?: GraphNode;
@@ -43,7 +45,7 @@ export function GraphPathBar({
   return (
     <section
       aria-label="Path explorer"
-      className="flex shrink-0 flex-wrap items-center gap-1 rounded-lg border border-primary/25 bg-primary/5 p-1 text-xs"
+      className="relative flex shrink-0 flex-wrap items-center gap-1 rounded-lg border border-primary/25 bg-primary/5 p-1 pr-9 text-xs"
     >
       <span
         role="status"
@@ -98,12 +100,12 @@ export function GraphPathBar({
         })}
       </div>
       {actions}
-      {selected && selected.id !== start?.id && (
+      {!compact && selected && selected.id !== start?.id && (
         <button type="button" className={action} onClick={restart} title={captionOf(selected)}>
           Start here
         </button>
       )}
-      {start && end && (
+      {!compact && start && end && (
         <button
           type="button"
           className={action}
@@ -114,7 +116,7 @@ export function GraphPathBar({
           <ArrowLeftRight className="size-4" />
         </button>
       )}
-      {fit && path && (
+      {!compact && fit && path && (
         <button
           type="button"
           className={action}
@@ -127,7 +129,7 @@ export function GraphPathBar({
       )}
       <button
         type="button"
-        className={action}
+        className={action + " absolute top-1 right-1"}
         aria-label="Close path"
         title="Close path"
         onClick={close}

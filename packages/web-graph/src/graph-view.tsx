@@ -7,7 +7,7 @@ import { relationshipName } from "./model.ts";
 import { PathComparison } from "./path-comparison.tsx";
 import { ConnectionFinder, finderWidth } from "./connection-finder.tsx";
 import { PathCards, pathSnapshot } from "./path-cards.tsx";
-import { Route, Network, PanelsTopLeft } from "lucide-react";
+import { ChevronDown, Route, Network, PanelsTopLeft, SlidersHorizontal } from "lucide-react";
 import { GraphPathBar } from "./graph-path-bar.tsx";
 import { tracePaths } from "./graph-path.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
@@ -33,7 +33,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { cn } from "@lykomi/web-primitives";
+import { Button, cn } from "@lykomi/web-primitives";
 import {
   deepEqual,
   primaryLabel,
@@ -158,8 +158,9 @@ export interface GraphViewProps {
   workspaceForNode?: GraphWorkspaceResolver;
 
   data: GraphPayload;
-  /** `inline` is the compact card form; `full` adds the details drawer. */
-  variant?: "inline" | "full";
+  /** `embedded` keeps the full explorer with its controls collapsed initially. */
+  variant?: "inline" | "full" | "embedded";
+  /** In embedded mode this sets the drawing height, excluding controls. */
   height?: number | string;
   className?: string;
   styling?: GraphStyling;
@@ -261,10 +262,14 @@ export function GraphView({
   forceTable = false,
   handleRef,
 }: GraphViewProps) {
+  const hasExplorer = variant !== "inline";
+  const [controlsExpanded, setControlsExpanded] = useState(false);
   const [inspectorWidth, setInspectorWidth] = useState(GRAPH_INSPECTOR_WIDTH);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
+  const embedded = variant === "embedded" && !(isFullscreen ?? fullscreen);
+  const showControls = !embedded || controlsExpanded;
   useEffect(() => {
     const update = () =>
       setFullscreen(Boolean(container && document.fullscreenElement === container));
@@ -304,7 +309,7 @@ export function GraphView({
     [original],
   );
   // An expansion replaces meta.expanded. Keep the entry point of this view.
-  const [start] = useState(() => (variant === "full" ? data.meta?.expanded : undefined));
+  const [start] = useState(() => (hasExplorer ? data.meta?.expanded : undefined));
   const entryId =
     typeof start === "string" && fullModel.nodes.some((n) => n.id === start) ? start : undefined;
   const [perspective, setPerspective] = useState<Perspective>(
@@ -408,7 +413,7 @@ export function GraphView({
   const [comparing, setComparing] = useState(saved.comparing);
   const [cards, setCards] = useState(saved.cards);
   const [finding, setFinding] = useState<string | undefined>(() =>
-    variant === "full" && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
+    hasExplorer && typeof data.meta?.findFrom === "string" ? data.meta.findFrom : undefined,
   );
 
   const [pendingPath, setPendingPath] = useState<{
@@ -465,7 +470,7 @@ export function GraphView({
     clearNarrowing();
   }
   function expand(node: GraphNode) {
-    if (expansionSource && variant === "full") {
+    if (expansionSource && hasExplorer) {
       if (selection.node?.id !== node.id) selectNode(node);
       setPreview(node.id);
     } else onExpandNode?.(node);
@@ -684,7 +689,7 @@ export function GraphView({
    * Framing reads this so a node is centred in what the user can SEE. Zero
    * whenever the drawer is closed, so an inline card is unaffected.
    */
-  const showsInspector = variant === "full" && Boolean(selection.node || selection.edge);
+  const showsInspector = hasExplorer && Boolean(selection.node || selection.edge);
 
   /**
    * Matches AMONG THE DRAWN NODES.
@@ -705,7 +710,7 @@ export function GraphView({
   const inspectorInset = showsInspector ? Math.min(inspectorWidth, size.width * 0.85) : 0;
   const selectionDrawn = visibleModel.nodes.some((node) => node.id === selection.node?.id);
   useEffect(() => {
-    if (!selection.node || !selectionDrawn || variant !== "full") return;
+    if (!selection.node || !selectionDrawn || !hasExplorer) return;
     const id = selection.node.id;
     let cancelled = false;
     afterDrawer(() => {
@@ -878,7 +883,7 @@ export function GraphView({
       setComparing(v.comparing);
       setExcluded(v.excluded);
     },
-    variant === "full" && !finderOrigin && !pendingPath,
+    hasExplorer && !finderOrigin && !pendingPath,
     JSON.stringify([entryId, original.nodes[0]?.id]),
     (current) =>
       (Array.isArray(initialHistory) ? initialHistory.slice(-12) : []).flatMap((value) => {
@@ -1005,6 +1010,8 @@ export function GraphView({
     setOverlayOn(target.overlay);
   }
 
+  const showPerspectives =
+    showControls && hasExplorer && (entry || focus || fullModel.nodes.length > 0 || marks.size > 0);
   return (
     <div
       ref={setContainer}
@@ -1013,46 +1020,75 @@ export function GraphView({
         fullscreen && "p-4",
         className,
       )}
-      style={{ height }}
+      style={embedded ? undefined : { height }}
     >
-      <GraphToolbar
-        query={state.query}
-        onQueryChange={state.setQuery}
-        matchCount={visibleMatchCount}
-        // The DRAWN graph, like every other count on this screen. Reading the
-        // capped-but-unfiltered model meant switching a label off left the
-        // toolbar saying "2 nodes · 1 rels" beside a canvas showing one node
-        // and no relationships.
-        nodeCount={visibleModel.nodes.length}
-        edgeCount={visibleModel.links.length}
-        onZoomToFit={() => canvasRef.current?.zoomToFit()}
-        onReheat={() => canvasRef.current?.reheat()}
-        onFullscreen={
-          onFullscreen ?? (container?.requestFullscreen ? () => void toggleFullscreen() : undefined)
-        }
-        fullscreen={isFullscreen ?? fullscreen}
-        pinnedCount={state.pinnedIds.size}
-        onUnpinAll={state.unpinAll}
-        showsTable={useTable}
-        // No control where there is no choice: a host that pinned the table
-        // with `forceTable`, or an environment with no canvas to go back to.
-        onToggleTable={
-          forceTable || noCanvas
-            ? undefined
-            : () => {
-                setCards(false);
-                setFinding(undefined);
-                setTableRequested((shown) => !shown);
-              }
-        }
-        canGroup={canGroup}
-        layout={useTable ? undefined : layout}
-        onLayoutChange={(next) => {
-          setLayoutNotice(null);
-          setLayout(next);
-        }}
-        className="shrink-0"
-      />
+      {embedded && (
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 shrink-0 gap-1.5 px-2"
+            aria-expanded={controlsExpanded}
+            onClick={() => setControlsExpanded((expanded) => !expanded)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            Graph controls
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("opacity-60", controlsExpanded && "rotate-180")}
+            />
+          </Button>
+          {!showControls && (
+            <span className="truncate pr-2 text-xs text-muted-foreground">
+              {visibleModel.nodes.length} {visibleModel.nodes.length === 1 ? "node" : "nodes"}
+              {" · "}
+              {visibleModel.links.length} {visibleModel.links.length === 1 ? "link" : "links"}
+            </span>
+          )}
+        </div>
+      )}
+      {showControls && (
+        <GraphToolbar
+          query={state.query}
+          onQueryChange={state.setQuery}
+          matchCount={visibleMatchCount}
+          // The DRAWN graph, like every other count on this screen. Reading the
+          // capped-but-unfiltered model meant switching a label off left the
+          // toolbar saying "2 nodes · 1 rels" beside a canvas showing one node
+          // and no relationships.
+          nodeCount={visibleModel.nodes.length}
+          edgeCount={visibleModel.links.length}
+          onZoomToFit={() => canvasRef.current?.zoomToFit()}
+          onReheat={() => canvasRef.current?.reheat()}
+          onFullscreen={
+            onFullscreen ??
+            (container?.requestFullscreen ? () => void toggleFullscreen() : undefined)
+          }
+          fullscreen={isFullscreen ?? fullscreen}
+          pinnedCount={state.pinnedIds.size}
+          onUnpinAll={state.unpinAll}
+          showsTable={useTable}
+          // No control where there is no choice: a host that pinned the table
+          // with `forceTable`, or an environment with no canvas to go back to.
+          onToggleTable={
+            forceTable || noCanvas
+              ? undefined
+              : () => {
+                  setCards(false);
+                  setFinding(undefined);
+                  setTableRequested((shown) => !shown);
+                }
+          }
+          canGroup={canGroup}
+          layout={useTable ? undefined : layout}
+          onLayoutChange={(next) => {
+            setLayoutNotice(null);
+            setLayout(next);
+          }}
+          className="shrink-0"
+        />
+      )}
       {layoutNotice && (
         <p role="status" className="text-muted-foreground shrink-0 pt-1 text-xs">
           {layoutNotice}
@@ -1064,7 +1100,7 @@ export function GraphView({
           Fullscreen could not open. Please try again.
         </p>
       )}
-      {variant === "full" && (entry || focus || fullModel.nodes.length > 0 || marks.size > 0) && (
+      {showPerspectives && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {navigation}
           <GraphPerspectives
@@ -1222,9 +1258,11 @@ export function GraphView({
           {pathNotice} ×
         </button>
       )}
-      {trace && variant === "full" && !finderOrigin && (
+      {trace && hasExplorer && !finderOrigin && (
         <GraphPathBar
+          compact={!showControls}
           actions={
+            showControls &&
             path && (
               <>
                 {paths.length > 1 && (
@@ -1337,7 +1375,7 @@ export function GraphView({
           }}
         />
       )}
-      {overlay && !finderOrigin && variant === "full" && (
+      {overlay && !finderOrigin && hasExplorer && (
         <div
           role="group"
           aria-label="Path overlay"
@@ -1369,7 +1407,7 @@ export function GraphView({
           </span>
         </div>
       )}
-      {comparing && path && paths.length > 1 && trace && variant === "full" && !finderOrigin && (
+      {comparing && path && paths.length > 1 && trace && hasExplorer && !finderOrigin && (
         <PathComparison
           paths={paths}
           omitted={omitted}
@@ -1400,14 +1438,16 @@ export function GraphView({
           </button>
         </div>
       )}
-      <GraphLegend
-        styleMap={styleMap}
-        counts={counts}
-        hiddenLabels={state.hiddenLabels}
-        onToggleLabel={state.toggleLabel}
-        onShowAll={state.showAllLabels}
-        className="shrink-0 pt-2"
-      />
+      {showControls && (
+        <GraphLegend
+          styleMap={styleMap}
+          counts={counts}
+          hiddenLabels={state.hiddenLabels}
+          onToggleLabel={state.toggleLabel}
+          onShowAll={state.showAllLabels}
+          className="shrink-0 pt-2"
+        />
+      )}
 
       {(model.lossy || data.truncated) && (
         <GraphLossNotice
@@ -1421,7 +1461,10 @@ export function GraphView({
           details rail would take its width from the graph for as long as
           anything is selected — so the click that means "show me more" would
           also be the click that shrinks what you are looking at. */}
-      <div className="flex min-h-0 flex-1">
+      <div
+        className={cn("flex min-h-0", embedded ? "shrink-0" : "flex-1")}
+        style={embedded ? { height } : undefined}
+      >
         <div
           ref={setCanvasHost}
           className="border-border bg-background relative min-h-0 flex-1 overflow-hidden rounded-lg border"
@@ -1465,7 +1508,7 @@ export function GraphView({
                         `Use "Show as a table" for a readable version.`
                       }
                       preview={
-                        variant === "full" && canvasHost && !finderOrigin && !(cards && path)
+                        hasExplorer && canvasHost && !finderOrigin && !(cards && path)
                           ? { explore, inspect, resolveAppLink, workspaceForNode }
                           : undefined
                       }
@@ -1497,7 +1540,7 @@ export function GraphView({
                       handleRef={canvasRef}
                       reducedMotion={reducedMotion}
                       layout={layout}
-                      clickShowsDetails={variant === "full"}
+                      clickShowsDetails={hasExplorer}
                       onLayoutUnavailable={() => {
                         setLayout("force");
                         setLayoutNotice(

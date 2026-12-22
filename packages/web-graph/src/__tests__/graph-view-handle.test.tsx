@@ -54,6 +54,36 @@ afterEach(() => {
 });
 
 describe("GraphViewHandle", () => {
+  it("keeps a saved path usable while embedded controls start collapsed", () => {
+    act(() =>
+      root.render(
+        <GraphView
+          key="embedded"
+          data={payload}
+          handleRef={handle}
+          initialView={{ trace: { from: '["id","n1"]', to: '["id","n2"]' } }}
+          variant="embedded"
+          forceTable
+        />,
+      ),
+    );
+    const controls = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Graph controls",
+    )!;
+    const path = () => container.querySelector('[aria-label="Path explorer"]');
+    expect(controls.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("Find connections");
+    expect(path()?.textContent).toContain("1 hop");
+    act(() => controls.click());
+    expect(controls.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("Find connections");
+    expect(path()?.textContent).toContain("Path only");
+    act(() => controls.click());
+    expect(path()?.textContent).toContain("1 hop");
+    act(() => path()!.querySelector<HTMLButtonElement>('[aria-label="Close path"]')!.click());
+    expect(path()).toBeNull();
+  });
+
   it("keeps ONE handle object, live across view-state changes", () => {
     // `GraphPanel` stores `handleRef.current` in the workspace at connect time
     // and reconnects only when the payload, title or panel visibility change.
