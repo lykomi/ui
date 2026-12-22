@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.19.1
+
+### Patch Changes
+
+- 55ff6fb: Start item hierarchies at the top or left and arrange neighbours by distance while preserving relationship direction.
+
 ## 0.19.0
 
 ### Minor Changes
