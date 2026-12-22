@@ -98,3 +98,57 @@ it("keeps page navigation inside the header height on narrow tables", async () =
     host.remove();
   }
 });
+
+function scroller(clientWidth: number, scrollWidth: number, scrollLeft = 0) {
+  const element = document.createElement("div");
+  Object.defineProperties(element, {
+    clientWidth: { value: clientWidth },
+    scrollWidth: { value: scrollWidth },
+  });
+  element.scrollLeft = scrollLeft;
+  element.scrollBy = vi.fn();
+  return element;
+}
+
+it("ignores rounding-sized overflow on a table that fits", async () => {
+  // Measured on a fitted table: borders and separate rounding of the two
+  // widths left 2 px of "overflow" that no scroll could reveal.
+  const element = scroller(1188, 1190);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<DataTableOverflow scroller={{ current: element }} />));
+    expect(host.querySelector("[data-table-overflow]")).toBeNull();
+    expect(host.textContent).not.toContain("Scroll to see more columns");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it.each([
+  ["left-to-right", 1],
+  ["right-to-left", -1],
+])("treats a few px short of either edge as the edge (%s)", async (_, sign) => {
+  const element = scroller(400, 1000, sign * 3);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) =>
+    host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement;
+  try {
+    await act(async () => root.render(<DataTableOverflow scroller={{ current: element }} />));
+    expect(button("Previous columns").disabled).toBe(true);
+    expect(button("Next columns").disabled).toBe(false);
+    await act(async () => {
+      element.scrollLeft = sign * 597;
+      element.dispatchEvent(new Event("scroll"));
+    });
+    expect(button("Previous columns").disabled).toBe(false);
+    expect(button("Next columns").disabled).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
