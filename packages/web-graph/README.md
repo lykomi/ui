@@ -55,6 +55,11 @@ const data = {
 larger payload back through `data` and the layout keeps the positions of nodes
 that were already there.
 
+For item graphs with a starting node, Hierarchy places the start at the top
+and Left-to-right places it at the left. Incoming and outgoing links both
+count toward each node's distance from the start. Arrows retain their
+relationship direction.
+
 Use `<GraphView data={data} variant="embedded" height={360} />` in a page or
 dashboard. The graph opens with search, filters, and layout controls collapsed.
 Readers can still inspect nodes and close an active path. A numeric `height`

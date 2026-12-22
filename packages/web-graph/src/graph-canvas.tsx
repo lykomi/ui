@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +41,7 @@ import {
 import type { GraphStyleMap } from "./use-graph-styling.ts";
 import type { GraphTheme } from "./theme.ts";
 import type { GraphViewState } from "./use-graph-view-state.ts";
+import { entryHierarchy, HIERARCHY_LEVEL_DISTANCE } from "./entry-hierarchy.ts";
 
 /** Imperative controls the host can drive through a ref. */
 export interface GraphCanvasHandle {
@@ -408,6 +410,10 @@ export function GraphCanvas({
     () => ({ nodes: simulation.nodes, links: simulation.links }),
     [simulation.nodes, simulation.links, layoutEpoch],
   );
+  const hierarchy = useMemo(() => {
+    if (layout !== "tree" && layout !== "tree-lr") return;
+    return entryHierarchy(simulation, entryId, layout === "tree" ? "y" : "x");
+  }, [simulation, entryId, layout]);
 
   useImperativeHandle(
     handleRef,
@@ -722,13 +728,25 @@ export function GraphCanvas({
   const radiusRef = useRef((node: EngineNode) => styleMap.styleForNode(node).radius);
   radiusRef.current = (node: EngineNode) => styleMap.styleForNode(node).radius;
 
+  useLayoutEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    // Install after the other forces so their velocity contributes only
+    // across each level. Align immediately before the first frame.
+    tuneForces(engine, simulation.nodes.length, (node) => radiusRef.current(node));
+    engine.d3Force("entryHierarchy", hierarchy ?? null);
+    if (hierarchy) {
+      hierarchy();
+      reheat();
+    }
+  }, [hierarchy, simulation.nodes.length, reheat]);
+
   useEffect(() => {
     if (width === 0 || height === 0) return;
     // Each genuine graph/viewport change gets one settling pass. Pointer or
     // wheel input cancels it through the handle: once the user takes control,
     // an automatic zoom-to-fit must never overwrite their camera.
     autoFitCancelledRef.current = false;
-    tuneForces(engineRef.current, simulation.nodes.length, (node) => radiusRef.current(node));
 
     const deadline = Date.now() + cooldownFor(simulation.nodes.length) + FIT_TAIL_MS;
     // Fit immediately so nothing is off-screen even for one frame.
@@ -982,10 +1000,9 @@ export function GraphCanvas({
           backgroundColor="transparent"
           // The bound on zooming by hand; framing has its own, lower one (`fit`).
           maxZoom={MAX_ZOOM}
-          dagMode={DAG_MODE[layout]}
-          dagLevelDistance={90}
-          // A cycle cannot be drawn as a hierarchy. The engine's default is to
-          // THROW; falling back to the force layout, and saying so, is the host's.
+          dagMode={hierarchy ? undefined : DAG_MODE[layout]}
+          dagLevelDistance={HIERARCHY_LEVEL_DISTANCE}
+          // A cycle in an unanchored DAG falls back to force layout.
           onDagError={() => onLayoutUnavailable?.()}
           nodeRelSize={4}
           nodeVal={(node) => (styleMap.styleForNode(node as EngineNode).radius / 4) ** 2}
