@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.19.0
+
+### Minor Changes
+
+- 38d4b5f: Add an embedded graph view with collapsible controls and a stable drawing height for pages and dashboards. Keep the path close action at the top right when path actions wrap.
+
 ## 0.18.0
 
 ### Minor Changes
