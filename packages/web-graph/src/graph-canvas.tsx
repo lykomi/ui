@@ -734,11 +734,12 @@ export function GraphCanvas({
     // Install after the other forces so their velocity contributes only
     // across each level. Align immediately before the first frame.
     tuneForces(engine, simulation.nodes.length, (node) => radiusRef.current(node));
+    const previousHierarchy = engine.d3Force("entryHierarchy");
     engine.d3Force("entryHierarchy", hierarchy ?? null);
-    if (hierarchy) {
-      hierarchy();
-      reheat();
-    }
+    hierarchy?.();
+    // Force and an anchored hierarchy both leave the engine's dagMode unset.
+    // Removing the custom force alone does not wake a settled simulation.
+    if (hierarchy || previousHierarchy) reheat();
   }, [hierarchy, simulation.nodes.length, reheat]);
 
   useEffect(() => {
