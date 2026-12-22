@@ -55,6 +55,12 @@ const data = {
 larger payload back through `data` and the layout keeps the positions of nodes
 that were already there.
 
+Use `<GraphView data={data} variant="embedded" height={360} />` in a page or
+dashboard. The graph opens with search, filters, and layout controls collapsed.
+Readers can still inspect nodes and close an active path. A numeric `height`
+sizes the drawing area, and a CSS value such as `"100%"` sizes the whole graph
+view to fit a dashboard slot with a defined height.
+
 Colours come from your app's design tokens, so light and dark mode work without
 configuration. The stylesheet is optional — without it the graph falls back to
 the host's `--chart-*` tokens, and then to a built-in palette.
