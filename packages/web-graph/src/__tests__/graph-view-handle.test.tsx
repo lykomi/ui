@@ -54,6 +54,13 @@ afterEach(() => {
 });
 
 describe("GraphViewHandle", () => {
+  it("keeps a percentage height on the embedded view so the dashboard can size the canvas", () => {
+    act(() =>
+      root.render(<GraphView data={payload} variant="embedded" height="100%" forceTable />),
+    );
+    expect(container.firstElementChild).toHaveProperty("style.height", "100%");
+  });
+
   it("keeps a saved path usable while embedded controls start collapsed", () => {
     act(() =>
       root.render(

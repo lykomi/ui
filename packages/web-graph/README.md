@@ -57,8 +57,9 @@ that were already there.
 
 Use `<GraphView data={data} variant="embedded" height={360} />` in a page or
 dashboard. The graph opens with search, filters, and layout controls collapsed.
-Readers can still inspect nodes and close an active path. `height` sizes the
-drawing area, so opening the controls keeps the graph readable.
+Readers can still inspect nodes and close an active path. A numeric `height`
+sizes the drawing area, and a CSS value such as `"100%"` sizes the whole graph
+view to fit a dashboard slot with a defined height.
 
 Colours come from your app's design tokens, so light and dark mode work without
 configuration. The stylesheet is optional — without it the graph falls back to

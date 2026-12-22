@@ -160,7 +160,7 @@ export interface GraphViewProps {
   data: GraphPayload;
   /** `embedded` keeps the full explorer with its controls collapsed initially. */
   variant?: "inline" | "full" | "embedded";
-  /** In embedded mode this sets the drawing height, excluding controls. */
+  /** Embedded views use numeric heights for the drawing and CSS heights for the whole view. */
   height?: number | string;
   className?: string;
   styling?: GraphStyling;
@@ -270,6 +270,7 @@ export function GraphView({
   const [fullscreenError, setFullscreenError] = useState(false);
   const embedded = variant === "embedded" && !(isFullscreen ?? fullscreen);
   const showControls = !embedded || controlsExpanded;
+  const fixedDrawingHeight = embedded && typeof height === "number";
   useEffect(() => {
     const update = () =>
       setFullscreen(Boolean(container && document.fullscreenElement === container));
@@ -1012,6 +1013,203 @@ export function GraphView({
 
   const showPerspectives =
     showControls && hasExplorer && (entry || focus || fullModel.nodes.length > 0 || marks.size > 0);
+  const toolbar = (
+    <GraphToolbar
+      query={state.query}
+      onQueryChange={state.setQuery}
+      matchCount={visibleMatchCount}
+      // The DRAWN graph, like every other count on this screen. Reading the
+      // capped-but-unfiltered model meant switching a label off left the
+      // toolbar saying "2 nodes · 1 rels" beside a canvas showing one node
+      // and no relationships.
+      nodeCount={visibleModel.nodes.length}
+      edgeCount={visibleModel.links.length}
+      onZoomToFit={() => canvasRef.current?.zoomToFit()}
+      onReheat={() => canvasRef.current?.reheat()}
+      onFullscreen={
+        onFullscreen ?? (container?.requestFullscreen ? () => void toggleFullscreen() : undefined)
+      }
+      fullscreen={isFullscreen ?? fullscreen}
+      pinnedCount={state.pinnedIds.size}
+      onUnpinAll={state.unpinAll}
+      showsTable={useTable}
+      // No control where there is no choice: a host that pinned the table
+      // with `forceTable`, or an environment with no canvas to go back to.
+      onToggleTable={
+        forceTable || noCanvas
+          ? undefined
+          : () => {
+              setCards(false);
+              setFinding(undefined);
+              setTableRequested((shown) => !shown);
+            }
+      }
+      canGroup={canGroup}
+      layout={useTable ? undefined : layout}
+      onLayoutChange={(next) => {
+        setLayoutNotice(null);
+        setLayout(next);
+      }}
+      className="shrink-0"
+    />
+  );
+  const perspectives = showPerspectives && (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {navigation}
+      <GraphPerspectives
+        counts={totals}
+        perspective={perspective}
+        change={(next) => {
+          setPerspective(next);
+          setRelation("");
+        }}
+        direction={direction}
+        orient={entry || focus ? setDirection : undefined}
+        anchor={focus ? captionOf(focus) : undefined}
+        back={travel(history.index - 1)}
+        forward={travel(history.index + 1)}
+        exit={leaveFocus}
+      />
+      {entry && (
+        <button
+          type="button"
+          className="max-w-64 truncate rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground"
+          title={captionOf(entry)}
+          onClick={() => {
+            if (focus) leaveFocus();
+            if (state.hiddenLabels.has(primaryLabel(entry))) state.toggleLabel(primaryLabel(entry));
+            selectNode(entry);
+            afterDrawer(() => canvasRef.current?.centerOn(entry.id));
+          }}
+        >
+          ◎ Start · {captionOf(entry)}
+        </button>
+      )}
+      <button
+        type="button"
+        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 font-medium hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+        aria-pressed={!!trace}
+        title="Trace a path through visible connections in either direction"
+        onClick={() => {
+          if (trace) return setTrace(undefined);
+          const selected = selectionDrawn ? selection.node?.id : undefined;
+          const origin = [focusId, entryId, selected].find((id) =>
+            visibleModel.nodes.some((n) => n.id === id),
+          );
+          setTrace({ from: origin, to: selected !== origin ? selected : undefined });
+        }}
+      >
+        <Route className="size-3.5" /> Trace path
+      </button>
+      <button
+        type="button"
+        className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium hover:bg-accent aria-pressed:bg-accent"
+        aria-pressed={!!finderOrigin}
+        disabled={!visibleModel.nodes.length}
+        onClick={() => {
+          const origin =
+            (selectionDrawn && selection.node) ||
+            pathStart ||
+            focus ||
+            visibleModel.nodes.find((n) => n.id === entryId) ||
+            visibleModel.nodes[0];
+          setFinding(finderOrigin ? undefined : origin?.id);
+          setPathNotice("");
+          setPendingPath(undefined);
+        }}
+      >
+        <Network className="size-3.5" /> Find connections
+      </button>
+      {recent.length > 0 && !finderOrigin && (
+        <>
+          <button
+            type="button"
+            className="h-7 rounded-md border px-2 hover:bg-accent"
+            title={captionOf(available.get(recent[0]!.to)!)}
+            onClick={() => restore(0)}
+          >
+            Previous path
+          </button>
+          <GraphDropdown
+            label="Path history"
+            value=""
+            className="max-w-40"
+            options={[
+              { value: "", label: "History · " + recent.length },
+              ...recent.map((t, i) => ({
+                value: String(i),
+                label: captionOf(available.get(t.from)!) + " → " + captionOf(available.get(t.to)!),
+              })),
+            ]}
+            onChange={(v) => {
+              if (v) restore(Number(v));
+            }}
+          />
+        </>
+      )}
+      {types.size > 1 && (
+        <GraphDropdown
+          label="Filter relationships"
+          value={relation}
+          className="max-w-56"
+          onChange={(value) => {
+            setRelation(value);
+            if (value) setPerspective("all");
+          }}
+          options={[
+            { value: "", label: "All relationships" },
+            ...[...types].map(([type, count]) => ({
+              value: "#" + type,
+              label: (type ? relationshipName({ type }) : "Untyped") + " · " + count,
+            })),
+            ...[...types.keys()].map((type, i) => ({
+              value: "!" + type,
+              label: "All except " + (type ? relationshipName({ type }) : "Untyped"),
+              separator: i === 0,
+            })),
+          ]}
+        />
+      )}
+      {(counts.size > 1 || accent) && (
+        <GraphDropdown
+          label="Highlight node type"
+          value={accent}
+          className="max-w-48"
+          onChange={setAccent}
+          options={[
+            { value: "", label: "Highlight type…" },
+            ...[...counts.keys()].map((value) => ({
+              value,
+              label: styleMap.nameForLabel(value),
+            })),
+          ]}
+        />
+      )}
+      {(marks.size > 0 || accent) && (
+        <button
+          type="button"
+          className="underline"
+          onClick={() => {
+            setMarks(new Set());
+            setAccent("");
+          }}
+        >
+          Clear highlights
+        </button>
+      )}
+    </div>
+  );
+  const legend = (
+    <GraphLegend
+      styleMap={styleMap}
+      counts={counts}
+      hiddenLabels={state.hiddenLabels}
+      onToggleLabel={state.toggleLabel}
+      onShowAll={state.showAllLabels}
+      className="shrink-0 pt-2"
+    />
+  );
+
   return (
     <div
       ref={setContainer}
@@ -1020,7 +1218,7 @@ export function GraphView({
         fullscreen && "p-4",
         className,
       )}
-      style={embedded ? undefined : { height }}
+      style={fixedDrawingHeight ? undefined : { height }}
     >
       {embedded && (
         <div className="flex min-w-0 items-center justify-between gap-2">
@@ -1048,47 +1246,20 @@ export function GraphView({
           )}
         </div>
       )}
-      {showControls && (
-        <GraphToolbar
-          query={state.query}
-          onQueryChange={state.setQuery}
-          matchCount={visibleMatchCount}
-          // The DRAWN graph, like every other count on this screen. Reading the
-          // capped-but-unfiltered model meant switching a label off left the
-          // toolbar saying "2 nodes · 1 rels" beside a canvas showing one node
-          // and no relationships.
-          nodeCount={visibleModel.nodes.length}
-          edgeCount={visibleModel.links.length}
-          onZoomToFit={() => canvasRef.current?.zoomToFit()}
-          onReheat={() => canvasRef.current?.reheat()}
-          onFullscreen={
-            onFullscreen ??
-            (container?.requestFullscreen ? () => void toggleFullscreen() : undefined)
-          }
-          fullscreen={isFullscreen ?? fullscreen}
-          pinnedCount={state.pinnedIds.size}
-          onUnpinAll={state.unpinAll}
-          showsTable={useTable}
-          // No control where there is no choice: a host that pinned the table
-          // with `forceTable`, or an environment with no canvas to go back to.
-          onToggleTable={
-            forceTable || noCanvas
-              ? undefined
-              : () => {
-                  setCards(false);
-                  setFinding(undefined);
-                  setTableRequested((shown) => !shown);
-                }
-          }
-          canGroup={canGroup}
-          layout={useTable ? undefined : layout}
-          onLayoutChange={(next) => {
-            setLayoutNotice(null);
-            setLayout(next);
-          }}
-          className="shrink-0"
-        />
-      )}
+      {embedded
+        ? showControls && (
+            <div
+              className={cn(
+                "flex shrink-0 flex-col gap-2",
+                !fixedDrawingHeight && "max-h-[min(8rem,34%)] overflow-y-auto",
+              )}
+            >
+              {toolbar}
+              {perspectives}
+              {legend}
+            </div>
+          )
+        : toolbar}
       {layoutNotice && (
         <p role="status" className="text-muted-foreground shrink-0 pt-1 text-xs">
           {layoutNotice}
@@ -1100,154 +1271,7 @@ export function GraphView({
           Fullscreen could not open. Please try again.
         </p>
       )}
-      {showPerspectives && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {navigation}
-          <GraphPerspectives
-            counts={totals}
-            perspective={perspective}
-            change={(next) => {
-              setPerspective(next);
-              setRelation("");
-            }}
-            direction={direction}
-            orient={entry || focus ? setDirection : undefined}
-            anchor={focus ? captionOf(focus) : undefined}
-            back={travel(history.index - 1)}
-            forward={travel(history.index + 1)}
-            exit={leaveFocus}
-          />
-          {entry && (
-            <button
-              type="button"
-              className="max-w-64 truncate rounded-md bg-accent px-2 py-1 font-medium text-accent-foreground"
-              title={captionOf(entry)}
-              onClick={() => {
-                if (focus) leaveFocus();
-                if (state.hiddenLabels.has(primaryLabel(entry)))
-                  state.toggleLabel(primaryLabel(entry));
-                selectNode(entry);
-                afterDrawer(() => canvasRef.current?.centerOn(entry.id));
-              }}
-            >
-              ◎ Start · {captionOf(entry)}
-            </button>
-          )}
-          <button
-            type="button"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 font-medium hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-            aria-pressed={!!trace}
-            title="Trace a path through visible connections in either direction"
-            onClick={() => {
-              if (trace) return setTrace(undefined);
-              const selected = selectionDrawn ? selection.node?.id : undefined;
-              const origin = [focusId, entryId, selected].find((id) =>
-                visibleModel.nodes.some((n) => n.id === id),
-              );
-              setTrace({ from: origin, to: selected !== origin ? selected : undefined });
-            }}
-          >
-            <Route className="size-3.5" /> Trace path
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium hover:bg-accent aria-pressed:bg-accent"
-            aria-pressed={!!finderOrigin}
-            disabled={!visibleModel.nodes.length}
-            onClick={() => {
-              const origin =
-                (selectionDrawn && selection.node) ||
-                pathStart ||
-                focus ||
-                visibleModel.nodes.find((n) => n.id === entryId) ||
-                visibleModel.nodes[0];
-              setFinding(finderOrigin ? undefined : origin?.id);
-              setPathNotice("");
-              setPendingPath(undefined);
-            }}
-          >
-            <Network className="size-3.5" /> Find connections
-          </button>
-          {recent.length > 0 && !finderOrigin && (
-            <>
-              <button
-                type="button"
-                className="h-7 rounded-md border px-2 hover:bg-accent"
-                title={captionOf(available.get(recent[0]!.to)!)}
-                onClick={() => restore(0)}
-              >
-                Previous path
-              </button>
-              <GraphDropdown
-                label="Path history"
-                value=""
-                className="max-w-40"
-                options={[
-                  { value: "", label: "History · " + recent.length },
-                  ...recent.map((t, i) => ({
-                    value: String(i),
-                    label:
-                      captionOf(available.get(t.from)!) + " → " + captionOf(available.get(t.to)!),
-                  })),
-                ]}
-                onChange={(v) => {
-                  if (v) restore(Number(v));
-                }}
-              />
-            </>
-          )}
-          {types.size > 1 && (
-            <GraphDropdown
-              label="Filter relationships"
-              value={relation}
-              className="max-w-56"
-              onChange={(value) => {
-                setRelation(value);
-                if (value) setPerspective("all");
-              }}
-              options={[
-                { value: "", label: "All relationships" },
-                ...[...types].map(([type, count]) => ({
-                  value: "#" + type,
-                  label: (type ? relationshipName({ type }) : "Untyped") + " · " + count,
-                })),
-                ...[...types.keys()].map((type, i) => ({
-                  value: "!" + type,
-                  label: "All except " + (type ? relationshipName({ type }) : "Untyped"),
-                  separator: i === 0,
-                })),
-              ]}
-            />
-          )}
-          {(counts.size > 1 || accent) && (
-            <GraphDropdown
-              label="Highlight node type"
-              value={accent}
-              className="max-w-48"
-              onChange={setAccent}
-              options={[
-                { value: "", label: "Highlight type…" },
-                ...[...counts.keys()].map((value) => ({
-                  value,
-                  label: styleMap.nameForLabel(value),
-                })),
-              ]}
-            />
-          )}
-          {(marks.size > 0 || accent) && (
-            <button
-              type="button"
-              className="underline"
-              onClick={() => {
-                setMarks(new Set());
-                setAccent("");
-              }}
-            >
-              Clear highlights
-            </button>
-          )}
-        </div>
-      )}
+      {!embedded && perspectives}
       {alternatives.status}
       {pathNotice && (
         <button
@@ -1438,16 +1462,7 @@ export function GraphView({
           </button>
         </div>
       )}
-      {showControls && (
-        <GraphLegend
-          styleMap={styleMap}
-          counts={counts}
-          hiddenLabels={state.hiddenLabels}
-          onToggleLabel={state.toggleLabel}
-          onShowAll={state.showAllLabels}
-          className="shrink-0 pt-2"
-        />
-      )}
+      {!embedded && legend}
 
       {(model.lossy || data.truncated) && (
         <GraphLossNotice
@@ -1462,8 +1477,8 @@ export function GraphView({
           anything is selected — so the click that means "show me more" would
           also be the click that shrinks what you are looking at. */}
       <div
-        className={cn("flex min-h-0", embedded ? "shrink-0" : "flex-1")}
-        style={embedded ? { height } : undefined}
+        className={cn("flex min-h-0", fixedDrawingHeight ? "shrink-0" : "flex-1")}
+        style={fixedDrawingHeight ? { height } : undefined}
       >
         <div
           ref={setCanvasHost}
