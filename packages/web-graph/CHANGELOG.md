@@ -1,5 +1,11 @@
 # @iloveagents/foundry-web-graph
 
+## 0.19.2
+
+### Patch Changes
+
+- 4aaf0ea: Give connection results room for their titles, distinguish workspace labels, and keep the graph in place when opening path controls. Keep the node preview available while finding connections and align its action labels with the detail panel.
+
 ## 0.19.1
 
 ### Patch Changes
