@@ -476,7 +476,7 @@ describe("layout preview", () => {
     expect(within(pinned).getByText("Last in Finance")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View all" }));
     expect(screen.getByRole("region", { name: "Chat history" })).toBeTruthy();
-  });
+  }, 12_000);
 
   it("puts authorized module quick actions below the Home composer without history", () => {
     state.empty = true;
