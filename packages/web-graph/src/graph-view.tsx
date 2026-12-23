@@ -379,6 +379,8 @@ export function GraphView({
   );
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
+  const [pathControlsHost, setPathControlsHost] = useState<HTMLDivElement | null>(null);
+  const pathControlsSize = useElementSize(pathControlsHost);
   const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
   const { recordDiscovery, more, summaries } = useExpansionEvidence(data, expansionSource);
 
@@ -1213,7 +1215,10 @@ export function GraphView({
   const pathControls = hasExplorer &&
     !finderOrigin &&
     (trace || pathNotice || alternatives.status) && (
-      <div className="pointer-events-auto z-20 max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b bg-background p-2">
+      <div
+        ref={setPathControlsHost}
+        className="pointer-events-auto z-20 max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b bg-background p-2"
+      >
         {alternatives.status}
         {pathNotice && (
           <button
@@ -1558,6 +1563,7 @@ export function GraphView({
                       height={size.height}
                       onExpandNode={requestExpand}
                       insetRight={finderOrigin ? finderWidth(size.width) : inspectorInset}
+                      insetTop={pathControlsHost ? pathControlsSize.height : 0}
                       handleRef={canvasRef}
                       reducedMotion={reducedMotion}
                       layout={layout}

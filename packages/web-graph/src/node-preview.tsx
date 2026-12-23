@@ -22,6 +22,7 @@ export function NodePreview({
   y,
   width,
   height,
+  insetTop = 0,
   onExpand,
   more,
   summary,
@@ -38,6 +39,7 @@ export function NodePreview({
   y: number;
   width: number;
   height: number;
+  insetTop?: number;
   onExpand?: () => void;
   summary?: string;
   more: boolean;
@@ -48,8 +50,8 @@ export function NodePreview({
   const link = node.details?.map((d) => graphLink(d.href, options.resolveAppLink)).find(Boolean);
   const detail = node.details?.find((d) => !d.href && d.value && d.value !== caption);
   const w = Math.min(320, width - 16);
-  const above = y > height / 2;
-  const space = Math.max(0, (above ? y : height - y) - gap - 8);
+  const above = y - insetTop > height - y;
+  const space = Math.max(0, (above ? y - insetTop : height - y) - gap - 8);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") close();
