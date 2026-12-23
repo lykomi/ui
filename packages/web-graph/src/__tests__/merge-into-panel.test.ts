@@ -78,6 +78,18 @@ describe("mergeIntoOpenGraph", () => {
     open(graph([{ id: "a", properties: { status: "draft" } }]));
     expect(mergeIntoOpenGraph(graph([{ id: "a", properties: { status: "draft" } }]))).toBe(false);
   });
+
+  it("adopts a cursor even when the first page is already drawn", () => {
+    const first = graph([{ id: "a" }]);
+    open(first);
+    const paged = { ...first, truncated: true, meta: { continuation: "cursor" } };
+    expect(mergeIntoOpenGraph(paged)).toBe(true);
+    expect(onScreen()?.meta?.continuation).toBe("cursor");
+    expect(mergeIntoOpenGraph(paged)).toBe(false);
+    expect(mergeIntoOpenGraph(graph([]), undefined, "cursor")).toBe(true);
+    expect(onScreen()?.truncated).toBeUndefined();
+    expect(onScreen()?.nodes).toEqual(first.nodes);
+  });
 });
 
 it("never merges a preview into a different tab sharing the same anchor", () => {

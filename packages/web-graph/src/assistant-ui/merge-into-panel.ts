@@ -61,12 +61,12 @@ export function mergeIntoOpenGraph(
   // write tool therefore marks its own result `view_stale` and tells the agent
   // to re-read; silently treating this as "no change" is what would leave the
   // panel drawing a node the database no longer has.
-  if (!current || payload.nodes.length === 0) return false;
   const continued = previousCursor !== undefined;
+  if (!current || (!continued && payload.nodes.length === 0)) return false;
   if (continued && current.meta?.continuation !== previousCursor) return false;
 
   const onScreen = new Set(current.nodes.map((node) => node.id));
-  if (!payload.nodes.some((node) => onScreen.has(node.id))) return false;
+  if (payload.nodes.length && !payload.nodes.some((node) => onScreen.has(node.id))) return false;
 
   // Nothing new AND nothing changed: re-setting identical content would churn
   // the store and re-run the panel's effects for no visible difference.
@@ -84,10 +84,15 @@ export function mergeIntoOpenGraph(
     const existing = byId.get(entity.id);
     return existing === undefined || !deepEqual(existing, entity);
   };
-  if (!continued && !payload.nodes.some(differs) && !payload.edges.some(differs)) return false;
+  const merged = mergeGraphPayloads(current, payload, continued);
+  const paginationChanged =
+    !!current.truncated !== !!merged.truncated ||
+    current.meta?.continuation !== merged.meta?.continuation ||
+    !!current.meta?.unpageableTruncation !== !!merged.meta?.unpageableTruncation;
+  if (!paginationChanged && !payload.nodes.some(differs) && !payload.edges.some(differs)) {
+    return false;
+  }
 
-  panel.setContent(
-    graphPanelContent(content.title, mergeGraphPayloads(current, payload, continued)),
-  );
+  panel.setContent(graphPanelContent(content.title, merged));
   return true;
 }

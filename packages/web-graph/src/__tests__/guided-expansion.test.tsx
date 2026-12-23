@@ -93,7 +93,8 @@ it("refreshes only affected hints after merging a route", async () => {
   const source = { load: vi.fn(async () => page), add: vi.fn() };
   let more = new Set<string>();
   function Probe({ merged = false }) {
-    more = useExpansionEvidence(merged ? route : base, source).more;
+    const graph = merged ? route : base;
+    more = useExpansionEvidence(graph, graph.nodes, source).more;
     return null;
   }
   const route = { ...base, nodes: [{ id: "a" }, { id: "b" }], edges: page.edges.slice(0, 1) };

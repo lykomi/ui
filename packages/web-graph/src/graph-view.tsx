@@ -393,7 +393,11 @@ export function GraphView({
   const [pathControlsHost, setPathControlsHost] = useState<HTMLDivElement | null>(null);
   const pathControlsSize = useElementSize(pathControlsHost);
   const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
-  const { recordDiscovery, more, summaries } = useExpansionEvidence(data, expansionSource);
+  const { recordDiscovery, more, summaries } = useExpansionEvidence(
+    data,
+    original.nodes,
+    expansionSource,
+  );
   const neighbourhoodPage = useNeighbourhoodPage(data, expansionSource);
 
   // A `Map`, not `{}`. Labels come from the payload and the payload is

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isStructure, type ExpansionHint, type ExpansionSource } from "./exploration.ts";
-import { emptyGraphPayload, mergeGraphPayloads, type GraphPayload } from "./model.ts";
+import {
+  emptyGraphPayload,
+  mergeGraphPayloads,
+  type GraphNode,
+  type GraphPayload,
+} from "./model.ts";
 import { moreNeighbours, expansionSummaries } from "./more-neighbours.ts";
 
 type Evidence = { page: GraphPayload; complete: Set<string> };
@@ -51,19 +56,44 @@ export function changedAnchors(previous: GraphPayload, current: GraphPayload) {
 
 const HINT_BATCH = 12;
 
-function useBackgroundHints(data: GraphPayload, load?: ExpansionSource["hints"]) {
-  const [result, setResult] = useState<{ data: GraphPayload; hints: Map<string, ExpansionHint> }>();
+function useBackgroundHints(
+  data: GraphPayload,
+  drawn: readonly GraphNode[],
+  load?: ExpansionSource["hints"],
+) {
+  const [result, setResult] = useState<{
+    data: GraphPayload;
+    drawn: readonly GraphNode[];
+    load: ExpansionSource["hints"];
+    hints: Map<string, ExpansionHint>;
+  }>();
   useEffect(() => {
     if (!load) return;
+    const targets = drawn.filter((node) => !node.hasMoreConnections);
+    if (!targets.length) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const targets = data.nodes.filter((node) => !node.hasMoreConnections);
     const published = new Map<string, ExpansionHint>();
     const run = async () => {
+      // Include loaded edges outside the drawing cap, but only for retained
+      // anchors. Group by batch in one pass so each request has its own edges.
+      const batchById = new Map(
+        targets.map((node, index) => [node.id, Math.floor(index / HINT_BATCH)]),
+      );
+      const edgesByBatch: GraphPayload["edges"][] = Array.from(
+        { length: Math.ceil(targets.length / HINT_BATCH) },
+        () => [],
+      );
+      for (const edge of data.edges) {
+        const from = batchById.get(edge.source);
+        const to = batchById.get(edge.target);
+        if (from !== undefined) edgesByBatch[from]!.push(edge);
+        if (to !== undefined && to !== from) edgesByBatch[to]!.push(edge);
+      }
       for (let offset = 0; offset < targets.length && !signal.aborted; offset += HINT_BATCH) {
         const batch = targets.slice(offset, offset + HINT_BATCH);
         const ids = new Set(batch.map((node) => node.id));
-        const edges = data.edges.filter((edge) => ids.has(edge.source) || ids.has(edge.target));
+        const edges = edgesByBatch[offset / HINT_BATCH]!;
         try {
           const answers = await load(batch, edges, signal).catch(() => {
             signal.throwIfAborted();
@@ -71,7 +101,7 @@ function useBackgroundHints(data: GraphPayload, load?: ExpansionSource["hints"])
           });
           if (signal.aborted) return;
           for (const hint of answers) if (ids.has(hint.id)) published.set(hint.id, hint);
-          if (answers.length) setResult({ data, hints: new Map(published) });
+          if (answers.length) setResult({ data, drawn, load, hints: new Map(published) });
         } catch {
           // A slow or unreachable batch must not delay the rest of the graph.
         }
@@ -82,13 +112,19 @@ function useBackgroundHints(data: GraphPayload, load?: ExpansionSource["hints"])
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [data, load]);
-  return result?.data === data ? result.hints : undefined;
+  }, [data, drawn, load]);
+  return result?.data === data && result.drawn === drawn && result.load === load
+    ? result.hints
+    : undefined;
 }
 
-export function useExpansionEvidence(data: GraphPayload, source?: ExpansionSource) {
+export function useExpansionEvidence(
+  data: GraphPayload,
+  drawn: readonly GraphNode[],
+  source?: ExpansionSource,
+) {
   const [state, set] = useState(empty);
-  const background = useBackgroundHints(data, source?.hints);
+  const background = useBackgroundHints(data, drawn, source?.hints);
   const previous = useRef({ data, source });
   const evidence = useRef(state);
   evidence.current = state;

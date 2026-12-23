@@ -103,7 +103,7 @@ describe("GraphViewHandle", () => {
       const graph = { ...payload, nodes, edges: [] };
       const hints = vi.fn(async (batch: typeof nodes) => batch.map(({ id }) => ({ id })));
       function HintCount() {
-        const { more } = useExpansionEvidence(graph, source);
+        const { more } = useExpansionEvidence(graph, nodes, source);
         return <span>{more.size}</span>;
       }
       const source = { hints, load: async () => null, add: () => undefined };
@@ -115,6 +115,36 @@ describe("GraphViewHandle", () => {
       expect(hints.mock.calls.map(([batch]) => batch.length)).toEqual([
         12, 12, 12, 12, 12, 12, 12, 12, 4,
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("probes only retained nodes and accounts for their already loaded edges", async () => {
+    vi.useFakeTimers();
+    try {
+      const graph = {
+        ...payload,
+        nodes: [...payload.nodes, { id: "omitted" }, { id: "also-omitted" }],
+        edges: [...payload.edges, { id: "off", source: "n1", target: "omitted" }],
+      };
+      const hints = vi.fn(async () => []);
+      act(() =>
+        root.render(
+          <GraphView
+            data={graph}
+            limits={{ maxNodes: 1, maxEdges: 1 }}
+            expansionSource={{ hints, load: async () => null, add: () => undefined }}
+            forceTable
+          />,
+        ),
+      );
+      await act(async () => vi.runAllTimersAsync());
+      expect(hints).toHaveBeenCalledExactlyOnceWith(
+        [expect.objectContaining({ id: "n1" })],
+        graph.edges,
+        expect.any(AbortSignal),
+      );
     } finally {
       vi.useRealTimers();
     }
