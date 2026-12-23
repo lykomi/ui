@@ -44,26 +44,26 @@
   "dependencies": {
     "@lykomi/agent": "workspace:^",
     "@lykomi/web-ui": "workspace:^",
-    "@iloveagents/foundry-voice-live-react": "^0.7.0"
+    "@iloveagents/foundry-voice-live-react": "^0.7.3"
   },
   "peerDependencies": {
     "@assistant-ui/react": "^0.15.1",
-    "lucide-react": ">=0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "zustand": "^5.0.0"
+    "lucide-react": ">=1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@assistant-ui/react": "^0.15.1",
-    "@types/react": "^19.2.2",
-    "@types/react-dom": "^19.2.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "jsdom": "^28.1.0",
-    "lucide-react": ">=0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "lucide-react": ">=1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "~5.9.3",
     "vitest": "^4.1.4",
-    "zustand": "^5.0.0"
+    "zustand": "^5.1.0"
   },
   "publishConfig": {
     "access": "public"
