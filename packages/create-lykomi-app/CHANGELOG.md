@@ -1,5 +1,13 @@
 # create-lykomi-app
 
+## 0.13.47
+
+### Patch Changes
+
+- Release the starter with the updated Foundry package pins:
+
+  - @lykomi/web-graph: 0.19.1 → 0.19.2
+
 ## 0.13.46
 
 ### Patch Changes
