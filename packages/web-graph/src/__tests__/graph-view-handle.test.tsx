@@ -1,7 +1,15 @@
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GRAPH_PAYLOAD_KIND, GRAPH_PAYLOAD_VERSION, type GraphPayload } from "../model.ts";
+import {
+  GRAPH_PAYLOAD_KIND,
+  GRAPH_PAYLOAD_VERSION,
+  mergeGraphPayloads,
+  type GraphPayload,
+} from "../model.ts";
+import { graphWorkspaceStore } from "../graph-workspace.ts";
+import { GRAPH_CLIENT_TOOLS } from "../assistant-ui/graph-client-tools.ts";
+import { useExpansionEvidence } from "../use-expansion-evidence.ts";
 import { graphViewSummary } from "../graph-view-summary.ts";
 import { GraphView, type GraphViewHandle } from "../graph-view.tsx";
 
@@ -54,6 +62,100 @@ afterEach(() => {
 });
 
 describe("GraphViewHandle", () => {
+  it("filters the open drawing through chat and resets only its view", async () => {
+    const connected = handle.current!;
+    const graph = {
+      ...payload,
+      meta: { expanded: "n1" },
+      legend: { Person: { name: "Director" } },
+    };
+    act(() => root.render(<GraphView key="filter" data={graph} handleRef={handle} forceTable />));
+    const live = handle.current!;
+    graphWorkspaceStore.getState().connect(live, "Film graph", graph);
+    const filter = GRAPH_CLIENT_TOOLS.find((tool) => tool.name === "graph_filter")!;
+    try {
+      await act(async () => {
+        expect(
+          JSON.parse(await filter.execute('{"relationship":"Directed","direction":"incoming"}')),
+        ).toEqual({ applied: { relationship: "Directed", direction: "incoming" } });
+      });
+      expect(live.getViewState().edges.map((edge) => edge.id)).toEqual(["e1"]);
+      await act(async () => {
+        await filter.execute('{"nodeTypes":["Director"]}');
+      });
+      expect(live.getViewState().nodes.map((node) => node.id)).toEqual(["n2"]);
+      expect(JSON.parse(await filter.execute('{"nodeTypes":["Unknown"]}'))).toHaveProperty("error");
+      await act(async () => {
+        await filter.execute('{"reset":true}');
+      });
+      expect(live.getViewState().nodes).toHaveLength(2);
+      expect(handle.current).toBe(live);
+    } finally {
+      graphWorkspaceStore.getState().disconnect(live);
+    }
+    expect(handle.current).not.toBe(connected);
+  });
+
+  it("publishes positive background hints for 100 nodes in bounded batches", async () => {
+    vi.useFakeTimers();
+    try {
+      const nodes = Array.from({ length: 100 }, (_, i) => ({ id: String(i) }));
+      const graph = { ...payload, nodes, edges: [] };
+      const hints = vi.fn(async (batch: typeof nodes) => batch.map(({ id }) => ({ id })));
+      function HintCount() {
+        const { more } = useExpansionEvidence(graph, source);
+        return <span>{more.size}</span>;
+      }
+      const source = { hints, load: async () => null, add: () => undefined };
+      act(() => root.render(<HintCount />));
+      expect(container.textContent).toBe("0");
+      expect(hints).not.toHaveBeenCalled();
+      await act(async () => vi.runAllTimersAsync());
+      expect(container.textContent).toBe("100");
+      expect(hints.mock.calls.map(([batch]) => batch.length)).toEqual([
+        12, 12, 12, 12, 12, 12, 12, 12, 4,
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("loads a partial graph once and clears the notice after the last page", async () => {
+    const first = {
+      ...payload,
+      truncated: true,
+      meta: { continuation: "next", continuationRoot: "n1" },
+    };
+    const next = {
+      ...payload,
+      nodes: [payload.nodes[0]!, { id: "n3", labels: ["Person"] }],
+      edges: [{ id: "e2", source: "n3", target: "n1", type: "DIRECTED" }],
+    };
+    const loadMore = vi.fn(async () => next);
+    const source = {
+      load: async () => null,
+      loadMore,
+      add: () => undefined,
+      addPage: (page: GraphPayload) => {
+        render(mergeGraphPayloads(first, page, true));
+        return true;
+      },
+    };
+    const render = (data: GraphPayload) =>
+      root.render(<GraphView data={data} handleRef={handle} expansionSource={source} forceTable />);
+    act(() => render(first));
+    const load = [...container.querySelectorAll("button")].find(
+      (item) => item.textContent === "Load more",
+    )!;
+    await act(async () => {
+      load.click();
+      load.click();
+    });
+    expect(loadMore).toHaveBeenCalledTimes(1);
+    expect(handle.current!.getViewState().nodes.map(({ id }) => id)).toEqual(["n1", "n2", "n3"]);
+    expect(container.textContent).not.toContain("Showing a partial graph");
+  });
+
   it("keeps a percentage height on the embedded view so the dashboard can size the canvas", () => {
     act(() =>
       root.render(<GraphView data={payload} variant="embedded" height="100%" forceTable />),

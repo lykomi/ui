@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isStructure, type ExpansionSource } from "./exploration.ts";
+import { isStructure, type ExpansionHint, type ExpansionSource } from "./exploration.ts";
 import { emptyGraphPayload, mergeGraphPayloads, type GraphPayload } from "./model.ts";
 import { moreNeighbours, expansionSummaries } from "./more-neighbours.ts";
 
@@ -49,8 +49,46 @@ export function changedAnchors(previous: GraphPayload, current: GraphPayload) {
   return previous.nodes.filter((n) => n.hasMoreConnections && changed.has(n.id)).map((n) => n.id);
 }
 
+const HINT_BATCH = 12;
+
+function useBackgroundHints(data: GraphPayload, load?: ExpansionSource["hints"]) {
+  const [result, setResult] = useState<{ data: GraphPayload; hints: Map<string, ExpansionHint> }>();
+  useEffect(() => {
+    if (!load) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const targets = data.nodes.filter((node) => !node.hasMoreConnections);
+    const published = new Map<string, ExpansionHint>();
+    const run = async () => {
+      for (let offset = 0; offset < targets.length && !signal.aborted; offset += HINT_BATCH) {
+        const batch = targets.slice(offset, offset + HINT_BATCH);
+        const ids = new Set(batch.map((node) => node.id));
+        const edges = data.edges.filter((edge) => ids.has(edge.source) || ids.has(edge.target));
+        try {
+          const answers = await load(batch, edges, signal).catch(() => {
+            signal.throwIfAborted();
+            return load(batch, edges, signal);
+          });
+          if (signal.aborted) return;
+          for (const hint of answers) if (ids.has(hint.id)) published.set(hint.id, hint);
+          if (answers.length) setResult({ data, hints: new Map(published) });
+        } catch {
+          // A slow or unreachable batch must not delay the rest of the graph.
+        }
+      }
+    };
+    const timer = window.setTimeout(() => void run(), 150);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [data, load]);
+  return result?.data === data ? result.hints : undefined;
+}
+
 export function useExpansionEvidence(data: GraphPayload, source?: ExpansionSource) {
   const [state, set] = useState(empty);
+  const background = useBackgroundHints(data, source?.hints);
   const previous = useRef({ data, source });
   const evidence = useRef(state);
   evidence.current = state;
@@ -91,14 +129,16 @@ export function useExpansionEvidence(data: GraphPayload, source?: ExpansionSourc
   return useMemo(() => {
     const base = {
       ...data,
-      nodes: data.nodes.map((n) =>
-        state.complete.has(n.id) ? { ...n, hasMoreConnections: false } : n,
-      ),
+      nodes: data.nodes.map((n) => {
+        if (state.complete.has(n.id)) return { ...n, hasMoreConnections: false };
+        const hint = background?.get(n.id);
+        return hint ? { ...n, hasMoreConnections: true, connectionHints: hint.hints } : n;
+      }),
     };
     return {
       recordDiscovery,
       more: moreNeighbours(base, state.page),
       summaries: expansionSummaries(base, state.page),
     };
-  }, [state, data, recordDiscovery]);
+  }, [state, data, background, recordDiscovery]);
 }

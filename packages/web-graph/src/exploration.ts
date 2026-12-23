@@ -9,7 +9,19 @@ export interface ExpansionFilter {
   /** Optional compact read for finding routes, never for expansion previews. */
   pathProbe?: boolean;
 }
+/** Positive evidence for a visible node, independent of graph topology. */
+export type ExpansionHint = { id: string; hints?: GraphNode["connectionHints"] };
+
 export interface ExpansionSource {
+  /** Check a small batch after the graph is visible. */
+  hints?: (
+    nodes: readonly GraphNode[],
+    edges: readonly GraphEdge[],
+    signal: AbortSignal,
+  ) => Promise<ExpansionHint[]>;
+  /** Continue a partial neighbourhood using the originating host's cursor. */
+  loadMore?: (root: GraphNode, cursor: string, signal: AbortSignal) => Promise<GraphPayload>;
+  addPage?: (page: GraphPayload, cursor: string) => boolean;
   lookup?: ConnectionLookup;
   /** A host may search beyond the visible drawing. For a first batch, set meta.morePaths to continue in the background. Null delegates to local discovery. */
   paths?: (

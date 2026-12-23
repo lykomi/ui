@@ -1,5 +1,5 @@
 import { AlertTriangle, Network } from "lucide-react";
-import { cn } from "@lykomi/web-primitives";
+import { Button, cn } from "@lykomi/web-primitives";
 import type { GraphModelLoss } from "./use-graph-model.ts";
 
 /** Shown in place of the canvas when there is nothing to draw. */
@@ -28,10 +28,12 @@ export function GraphEmptyState({ message, className }: { message?: string; clas
 export function GraphLossNotice({
   loss,
   truncatedByProducer,
+  page,
   className,
 }: {
   loss: GraphModelLoss;
   truncatedByProducer?: boolean;
+  page?: { loading: boolean; error?: string; load: () => void };
   className?: string;
 }) {
   const reasons: string[] = [];
@@ -44,12 +46,17 @@ export function GraphLossNotice({
   if (reasons.length === 0) return null;
 
   return (
-    <p
+    <div
       role="status"
       className={cn("text-muted-foreground flex items-start gap-1.5 text-xs", className)}
     >
       <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-      <span>Showing a partial graph — {reasons.join("; ")}.</span>
-    </p>
+      <span>{page?.error ?? `Showing a partial graph — ${reasons.join("; ")}.`}</span>
+      {page && (
+        <Button size="sm" variant="outline" disabled={page.loading} onClick={page.load}>
+          {page.loading ? "Loading connections…" : "Load more"}
+        </Button>
+      )}
+    </div>
   );
 }

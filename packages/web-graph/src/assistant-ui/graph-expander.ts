@@ -18,7 +18,7 @@ export type GraphExpander = ((
   node: GraphNode,
   options: GraphExpandOptions,
 ) => Promise<GraphPayload | null>) &
-  Pick<ExpansionSource, "lookup" | "paths">;
+  Pick<ExpansionSource, "lookup" | "paths" | "hints" | "loadMore">;
 
 let current: GraphExpander | null = null;
 

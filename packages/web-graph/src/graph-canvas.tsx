@@ -692,12 +692,16 @@ export function GraphCanvas({
       if (!el || node.x == null || node.y == null) continue;
       const p = engine.graph2ScreenCoords(node.x, node.y);
       const r = styleMap.styleForNode(node).radius * k;
-      const offset = (r + 5) * 0.707;
-      const x = Math.round(p.x + offset - 10),
-        y = Math.round(p.y - offset - 10);
+      const compact = r < 7;
+      const size = compact ? 12 : 20;
+      const offset = (r + size / 4) * 0.707;
+      const x = Math.round(p.x + offset - size / 2);
+      const y = Math.round(p.y - offset - size / 2);
       const hidden =
-        r < 7 || x < 0 || x + 20 > width - insetRight || y < insetTop || y + 20 > height;
+        r < 2 || x < 0 || x + size > width - insetRight || y < insetTop || y + size > height;
       if (el.hidden !== hidden) el.hidden = hidden;
+      if (!hidden && el.hasAttribute("data-compact") !== compact)
+        el.toggleAttribute("data-compact", compact);
       const t = "translate(" + x + "px, " + y + "px)";
       if (!hidden && el.style.transform !== t) el.style.transform = t;
     }
@@ -1160,7 +1164,7 @@ export function GraphCanvas({
               overBadge.current = null;
               openQuick(n);
             }}
-            className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary"
+            className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary data-[compact]:size-3 data-[compact]:border data-[compact]:text-[9px]"
           >
             +
           </button>

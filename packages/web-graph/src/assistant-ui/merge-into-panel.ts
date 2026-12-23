@@ -33,7 +33,11 @@ import {
  *
  * @returns whether the open graph was updated.
  */
-export function mergeIntoOpenGraph(payload: GraphPayload, sourceId?: string): boolean {
+export function mergeIntoOpenGraph(
+  payload: GraphPayload,
+  sourceId?: string,
+  previousCursor?: string,
+): boolean {
   const panel = useToolPanelStore.getState();
   const content = panel.content;
   if (!panel.isOpen || content?.type !== GRAPH_PANEL_TYPE) return false;
@@ -58,6 +62,8 @@ export function mergeIntoOpenGraph(payload: GraphPayload, sourceId?: string): bo
   // to re-read; silently treating this as "no change" is what would leave the
   // panel drawing a node the database no longer has.
   if (!current || payload.nodes.length === 0) return false;
+  const continued = previousCursor !== undefined;
+  if (continued && current.meta?.continuation !== previousCursor) return false;
 
   const onScreen = new Set(current.nodes.map((node) => node.id));
   if (!payload.nodes.some((node) => onScreen.has(node.id))) return false;
@@ -78,8 +84,10 @@ export function mergeIntoOpenGraph(payload: GraphPayload, sourceId?: string): bo
     const existing = byId.get(entity.id);
     return existing === undefined || !deepEqual(existing, entity);
   };
-  if (!payload.nodes.some(differs) && !payload.edges.some(differs)) return false;
+  if (!continued && !payload.nodes.some(differs) && !payload.edges.some(differs)) return false;
 
-  panel.setContent(graphPanelContent(content.title, mergeGraphPayloads(current, payload)));
+  panel.setContent(
+    graphPanelContent(content.title, mergeGraphPayloads(current, payload, continued)),
+  );
   return true;
 }
