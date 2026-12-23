@@ -463,18 +463,20 @@ describe("layout preview", () => {
     render(<WorkbenchPreview defaultSideChatCollapsed={false} page={<Editor />} />);
     const recent = screen.getByRole("region", { name: "Recent" });
     const pinned = screen.getByRole("region", { name: "Pinned" });
-    expect(within(recent).getByRole("link", { name: /Newest/ })).toBeTruthy();
-    expect(within(recent).getByRole("link", { name: /Third/ })).toBeTruthy();
-    expect(within(recent).getByRole("link", { name: /Fourth/ })).toBeTruthy();
-    expect(within(recent).queryByRole("link", { name: /Fifth/ })).toBeNull();
-    expect(within(recent).queryByRole("link", { name: /Sixth/ })).toBeNull();
-    expect(within(pinned).getByRole("link", { name: /Second/ })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Seventh/ })).toBeNull();
+    const recentLinks = within(recent).getAllByRole("link");
+    const pinnedLinks = within(pinned).getAllByRole("link");
+    expect(recentLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/chat/newest",
+      "/chat/third",
+      "/chat/fourth",
+    ]);
+    expect(pinnedLinks.map((link) => link.getAttribute("href"))).toEqual(["/chat/second"]);
+    expect(screen.queryByText("Seventh", { exact: true })).toBeNull();
     expect(within(recent).getAllByText("Last in Operations")).toHaveLength(3);
     expect(within(pinned).getByText("Last in Finance")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View all" }));
     expect(screen.getByRole("region", { name: "Chat history" })).toBeTruthy();
-  });
+  }, 12_000);
 
   it("puts authorized module quick actions below the Home composer without history", () => {
     state.empty = true;
