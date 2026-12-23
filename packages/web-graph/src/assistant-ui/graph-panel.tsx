@@ -115,6 +115,11 @@ function GraphPanelBody({ content, options }: PanelProps) {
         ? {
             lookup: expander.lookup,
             paths: expander.paths,
+            hints: expander.hints,
+            loadMore: expander.loadMore,
+            addPage: (page: GraphPayload, cursor: string) =>
+              graphWorkspaceStore.getState().handle === handleRef.current &&
+              mergeIntoOpenGraph(page, content.sourceId, cursor),
             load: (node: GraphNode, filter: ExpansionFilter, signal?: AbortSignal) =>
               expander(node, { hops: 1, ...filter, ...(signal ? { signal } : {}) }),
             add: (slice: GraphPayload) => {

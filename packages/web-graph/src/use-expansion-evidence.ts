@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isStructure, type ExpansionSource } from "./exploration.ts";
-import { emptyGraphPayload, mergeGraphPayloads, type GraphPayload } from "./model.ts";
+import { isStructure, type ExpansionHint, type ExpansionSource } from "./exploration.ts";
+import {
+  emptyGraphPayload,
+  mergeGraphPayloads,
+  type GraphNode,
+  type GraphPayload,
+} from "./model.ts";
 import { moreNeighbours, expansionSummaries } from "./more-neighbours.ts";
 
 type Evidence = { page: GraphPayload; complete: Set<string> };
@@ -49,8 +54,77 @@ export function changedAnchors(previous: GraphPayload, current: GraphPayload) {
   return previous.nodes.filter((n) => n.hasMoreConnections && changed.has(n.id)).map((n) => n.id);
 }
 
-export function useExpansionEvidence(data: GraphPayload, source?: ExpansionSource) {
+const HINT_BATCH = 12;
+
+function useBackgroundHints(
+  data: GraphPayload,
+  drawn: readonly GraphNode[],
+  load?: ExpansionSource["hints"],
+) {
+  const [result, setResult] = useState<{
+    data: GraphPayload;
+    drawn: readonly GraphNode[];
+    load: ExpansionSource["hints"];
+    hints: Map<string, ExpansionHint>;
+  }>();
+  useEffect(() => {
+    if (!load) return;
+    const targets = drawn.filter((node) => !node.hasMoreConnections);
+    if (!targets.length) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const published = new Map<string, ExpansionHint>();
+    const run = async () => {
+      // Include loaded edges outside the drawing cap, but only for retained
+      // anchors. Group by batch in one pass so each request has its own edges.
+      const batchById = new Map(
+        targets.map((node, index) => [node.id, Math.floor(index / HINT_BATCH)]),
+      );
+      const edgesByBatch: GraphPayload["edges"][] = Array.from(
+        { length: Math.ceil(targets.length / HINT_BATCH) },
+        () => [],
+      );
+      for (const edge of data.edges) {
+        const from = batchById.get(edge.source);
+        const to = batchById.get(edge.target);
+        if (from !== undefined) edgesByBatch[from]!.push(edge);
+        if (to !== undefined && to !== from) edgesByBatch[to]!.push(edge);
+      }
+      for (let offset = 0; offset < targets.length && !signal.aborted; offset += HINT_BATCH) {
+        const batch = targets.slice(offset, offset + HINT_BATCH);
+        const ids = new Set(batch.map((node) => node.id));
+        const edges = edgesByBatch[offset / HINT_BATCH]!;
+        try {
+          const answers = await load(batch, edges, signal).catch(() => {
+            signal.throwIfAborted();
+            return load(batch, edges, signal);
+          });
+          if (signal.aborted) return;
+          for (const hint of answers) if (ids.has(hint.id)) published.set(hint.id, hint);
+          if (answers.length) setResult({ data, drawn, load, hints: new Map(published) });
+        } catch {
+          // A slow or unreachable batch must not delay the rest of the graph.
+        }
+      }
+    };
+    const timer = window.setTimeout(() => void run(), 150);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [data, drawn, load]);
+  return result?.data === data && result.drawn === drawn && result.load === load
+    ? result.hints
+    : undefined;
+}
+
+export function useExpansionEvidence(
+  data: GraphPayload,
+  drawn: readonly GraphNode[],
+  source?: ExpansionSource,
+) {
   const [state, set] = useState(empty);
+  const background = useBackgroundHints(data, drawn, source?.hints);
   const previous = useRef({ data, source });
   const evidence = useRef(state);
   evidence.current = state;
@@ -91,14 +165,16 @@ export function useExpansionEvidence(data: GraphPayload, source?: ExpansionSourc
   return useMemo(() => {
     const base = {
       ...data,
-      nodes: data.nodes.map((n) =>
-        state.complete.has(n.id) ? { ...n, hasMoreConnections: false } : n,
-      ),
+      nodes: data.nodes.map((n) => {
+        if (state.complete.has(n.id)) return { ...n, hasMoreConnections: false };
+        const hint = background?.get(n.id);
+        return hint ? { ...n, hasMoreConnections: true, connectionHints: hint.hints } : n;
+      }),
     };
     return {
       recordDiscovery,
       more: moreNeighbours(base, state.page),
       summaries: expansionSummaries(base, state.page),
     };
-  }, [state, data, recordDiscovery]);
+  }, [state, data, background, recordDiscovery]);
 }

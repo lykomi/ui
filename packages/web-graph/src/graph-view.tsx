@@ -1,3 +1,4 @@
+import { useNeighbourhoodPage } from "./use-neighbourhood-page.ts";
 import { useExplorationHistory } from "./use-exploration-history.tsx";
 import { usePathAlternatives } from "./use-path-alternatives.tsx";
 import { groupWorkspaces } from "./workspace-layout.ts";
@@ -69,12 +70,21 @@ import type { GraphLinkResolver } from "./graph-links.ts";
  */
 const GraphCanvas = lazy(() => import("./graph-canvas.tsx"));
 
+export interface GraphViewFilter {
+  nodeTypes?: string[];
+  relationship?: string;
+  perspective?: Perspective;
+  direction?: Direction;
+  reset?: boolean;
+}
+
 export interface GraphViewHandle {
   zoomToFit: (durationMs?: number) => void;
   centerOn: (nodeId: string, durationMs?: number) => void;
   /** Smallest pan that brings a node into view; a no-op if it already is. */
   reveal: (nodeId: string, durationMs?: number) => void;
   search: (term: string) => void;
+  filter?: (filter: GraphViewFilter) => { error?: string };
   /**
    * Select a node by id, or clear with `null`. Returns whether it worked:
    * a node in the payload can still be absent from what is RENDERED, because
@@ -108,6 +118,7 @@ export interface GraphViewState_Reported {
   selectedEdge: GraphEdge | null;
   query: string;
   hiddenLabels: string[];
+  filters?: Pick<GraphViewFilter, "direction" | "perspective" | "relationship">;
   /** Whether the selected node is among the DRAWN nodes. False when none. */
   selectionDrawn: boolean;
   /** Nodes actually drawn: capped to the connected core, legend filter applied. */
@@ -382,7 +393,12 @@ export function GraphView({
   const [pathControlsHost, setPathControlsHost] = useState<HTMLDivElement | null>(null);
   const pathControlsSize = useElementSize(pathControlsHost);
   const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
-  const { recordDiscovery, more, summaries } = useExpansionEvidence(data, expansionSource);
+  const { recordDiscovery, more, summaries } = useExpansionEvidence(
+    data,
+    original.nodes,
+    expansionSource,
+  );
+  const neighbourhoodPage = useNeighbourhoodPage(data, expansionSource);
 
   // A `Map`, not `{}`. Labels come from the payload and the payload is
   // source-neutral — nothing stops a graph from having a label called
@@ -761,12 +777,53 @@ export function GraphView({
    * `useGraphViewState` returns a fresh object literal every render, which is
    * what made `state` in a dependency list mean "every render".
    */
-  const live = useRef({ model, visibleModel, state, selectNode: chooseVisible });
+  function applyFilter(filter: GraphViewFilter) {
+    const normalize = (value: string) => value.trim().toLowerCase();
+    const available = [...new Set(data.nodes.map(primaryLabel))];
+    const chosen = new Set<string>();
+    for (const type of filter.nodeTypes ?? []) {
+      const expected = normalize(type);
+      const matches = available.filter((label) =>
+        [label, styleMap.nameForLabel(label)].some((value) => normalize(value) === expected),
+      );
+      if (!matches.length) return { error: `Unknown node type "${type}".` };
+      for (const label of matches) chosen.add(label);
+    }
+    const requested = filter.relationship && normalize(filter.relationship);
+    const relationships = [...new Set(data.edges.map((edge) => edge.type ?? ""))].filter(
+      (type) =>
+        requested &&
+        [type, relationshipName({ type })].some((value) => normalize(value) === requested),
+    );
+    if (requested && relationships.length !== 1)
+      return { error: `Choose an unambiguous relationship type for "${filter.relationship}".` };
+    if (filter.direction && filter.direction !== "both" && !entry && !focus)
+      return { error: "Choose a start node before filtering by direction." };
+    if (filter.reset) resetFilters();
+    if (filter.nodeTypes)
+      state.setHiddenLabels(
+        new Set(chosen.size ? available.filter((label) => !chosen.has(label)) : []),
+      );
+    if (filter.perspective) setPerspective(filter.perspective);
+    if (filter.relationship !== undefined) setRelation(requested ? "#" + relationships[0] : "");
+    if (filter.direction) setDirection(filter.direction);
+    return {};
+  }
+
+  const filters = { direction, perspective, relationship: relation };
+  const live = useRef({
+    model,
+    visibleModel,
+    state,
+    selectNode: chooseVisible,
+    applyFilter,
+    filters,
+  });
   // Assigned during render on purpose: the handle's methods are only ever
   // called imperatively — by the host, or by a client tool the agent ran —
   // never while rendering, so there is nothing here to tear. Deferring it to
   // an effect would leave the handle a render behind instead.
-  live.current = { model, visibleModel, state, selectNode: chooseVisible };
+  live.current = { model, visibleModel, state, selectNode: chooseVisible, applyFilter, filters };
 
   useImperativeHandle(
     handleRef,
@@ -777,6 +834,7 @@ export function GraphView({
       reveal: (nodeId, durationMs) =>
         afterDrawer(() => canvasRef.current?.reveal(nodeId, durationMs)),
       search: (term) => live.current.state.setQuery(term),
+      filter: (filter) => live.current.applyFilter(filter),
       select: (nodeId) => {
         const { visibleModel: drawn, selectNode: choose } = live.current;
         if (nodeId === null) {
@@ -808,6 +866,7 @@ export function GraphView({
             : false,
           query: state.query,
           hiddenLabels: [...state.hiddenLabels],
+          filters: live.current.filters,
           nodes: visibleModel.nodes,
           // Normalised, because force-graph REPLACES a link's `source`/`target`
           // with the node objects once it has run — so handing these out raw
@@ -1480,6 +1539,7 @@ export function GraphView({
         <GraphLossNotice
           loss={model.loss}
           truncatedByProducer={data.truncated}
+          page={model.loss.cappedNodes || model.loss.cappedEdges ? undefined : neighbourhoodPage}
           className="shrink-0"
         />
       )}

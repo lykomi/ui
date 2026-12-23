@@ -17,5 +17,6 @@ export function graphViewSummary(
       ? !view.edges.some((edge) => edge.id === view.selectedEdge?.id)
       : false,
     search: view.query || null,
+    ...(view.filters ? { filters: view.filters } : {}),
   };
 }

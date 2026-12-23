@@ -360,11 +360,29 @@ export function pruneDanglingEdges(payload: GraphPayload): {
  * The right-hand side wins because it is the fresher read of the same thing:
  * a node returned again after a property was set carries the new value.
  */
-export function mergeGraphPayloads(base: GraphPayload, addition: GraphPayload): GraphPayload {
+export function mergeGraphPayloads(
+  base: GraphPayload,
+  addition: GraphPayload,
+  continued = false,
+): GraphPayload {
   const nodes = new Map(base.nodes.map((node) => [node.id, node]));
   for (const node of addition.nodes) nodes.set(node.id, node);
   const edges = new Map(base.edges.map((edge) => [edge.id, edge]));
   for (const edge of addition.edges) edges.set(edge.id, edge);
+
+  const oldCursor = base.meta?.continuation;
+  const newCursor = addition.meta?.continuation;
+  const paged = typeof oldCursor === "string";
+  const adopting = !paged && typeof newCursor === "string";
+  const continuation = continued || adopting ? newCursor : oldCursor;
+  const unpageableTruncation =
+    base.meta?.unpageableTruncation === true ||
+    addition.meta?.unpageableTruncation === true ||
+    (!!base.truncated && !paged) ||
+    (!!addition.truncated &&
+      (typeof newCursor !== "string" || (!continued && !adopting && oldCursor !== newCursor)));
+  const truncated = unpageableTruncation || typeof continuation === "string";
+  const meta = addition.meta ?? base.meta;
 
   return {
     kind: GRAPH_PAYLOAD_KIND,
@@ -372,7 +390,7 @@ export function mergeGraphPayloads(base: GraphPayload, addition: GraphPayload): 
     nodes: [...nodes.values()],
     edges: [...edges.values()],
     // Either side hitting a cap means the union is incomplete.
-    truncated: base.truncated || addition.truncated ? true : undefined,
+    truncated: truncated || undefined,
     // `stats` means totals BEFORE truncation, so it can only be stated when
     // nothing was truncated — there the retained counts ARE those totals.
     // Once either producer capped, the union's true total is not derivable
@@ -382,14 +400,21 @@ export function mergeGraphPayloads(base: GraphPayload, addition: GraphPayload): 
     // a 500-node truncated read as ~300 and called it a total; the field is
     // optional, so the honest answer is to omit it and let `truncated` carry
     // the "incomplete" signal on its own.
-    stats:
-      base.truncated || addition.truncated
-        ? undefined
-        : { nodeCount: nodes.size, edgeCount: edges.size },
+    stats: truncated ? undefined : { nodeCount: nodes.size, edgeCount: edges.size },
     // The legend describes labels, which accumulate; meta describes the most
     // recent query, which does not.
     legend: base.legend || addition.legend ? { ...base.legend, ...addition.legend } : undefined,
-    meta: addition.meta ?? base.meta,
+    meta:
+      paged || continued || adopting
+        ? {
+            ...meta,
+            continuation,
+            continuationRoot: adopting
+              ? addition.meta?.continuationRoot
+              : base.meta?.continuationRoot,
+            unpageableTruncation: unpageableTruncation || undefined,
+          }
+        : meta,
   };
 }
 

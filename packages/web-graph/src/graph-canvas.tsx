@@ -335,6 +335,7 @@ export function GraphCanvas({
   // ordinary tooltip still identifies a node without covering the drawer.
   const interactivePreview = available >= 256 ? preview : undefined;
   const autoFitCancelledRef = useRef(false);
+  const fittedZoomRef = useRef(Infinity);
 
   /**
    * Frame the graph into what the user can SEE, not into the whole canvas.
@@ -379,6 +380,7 @@ export function GraphCanvas({
         Math.max(1e-4, (availableWidth - pad * 2) / Math.max(1, box.x[1] - box.x[0])),
         Math.max(1e-4, (availableHeight - pad * 2) / Math.max(1, box.y[1] - box.y[0])),
       );
+      fittedZoomRef.current = zoom;
       engine.centerAt(
         (box.x[0] + box.x[1]) / 2 + right / 2 / zoom,
         (box.y[0] + box.y[1]) / 2 - top / 2 / zoom,
@@ -687,21 +689,48 @@ export function GraphCanvas({
     const engine = engineRef.current;
     if (!engine || !badges.length) return;
     const k = engine.zoom() || 1;
+    // Keep an overview readable when most nodes can expand. The node someone
+    // is exploring keeps its action even before there is room for the rest.
+    const atOverview = drawn.size > 32 && k < fittedZoomRef.current * 1.28;
     for (const node of badges) {
       const el = buttons.current.get(node.id);
       if (!el || node.x == null || node.y == null) continue;
       const p = engine.graph2ScreenCoords(node.x, node.y);
       const r = styleMap.styleForNode(node).radius * k;
-      const offset = (r + 5) * 0.707;
-      const x = Math.round(p.x + offset - 10),
-        y = Math.round(p.y - offset - 10);
+      const compact = r < 7;
+      const size = compact ? 12 : 20;
+      const offset = (r + size / 4) * 0.707;
+      const x = Math.round(p.x + offset - size / 2);
+      const y = Math.round(p.y - offset - size / 2);
+      const active =
+        node.id === hoveredId ||
+        node.id === selection.node?.id ||
+        el === overBadge.current ||
+        el === document.activeElement;
       const hidden =
-        r < 7 || x < 0 || x + 20 > width - insetRight || y < insetTop || y + 20 > height;
+        (!active && atOverview) ||
+        r < (active ? 2 : 7) ||
+        x < 0 ||
+        x + size > width - insetRight ||
+        y < insetTop ||
+        y + size > height;
       if (el.hidden !== hidden) el.hidden = hidden;
+      if (!hidden && el.hasAttribute("data-compact") !== compact)
+        el.toggleAttribute("data-compact", compact);
       const t = "translate(" + x + "px, " + y + "px)";
       if (!hidden && el.style.transform !== t) el.style.transform = t;
     }
-  }, [badges, width, height, insetRight, insetTop, styleMap]);
+  }, [
+    badges,
+    width,
+    height,
+    insetRight,
+    insetTop,
+    styleMap,
+    hoveredId,
+    selection.node?.id,
+    drawn.size,
+  ]);
   useEffect(positionBadges, [positionBadges]);
   const lastPlacedRef = useRef(0);
   const handleFramePre = useCallback(
@@ -1160,7 +1189,7 @@ export function GraphCanvas({
               overBadge.current = null;
               openQuick(n);
             }}
-            className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary"
+            className="absolute left-0 top-0 grid size-5 place-items-center rounded-full border-2 border-background bg-primary text-sm font-bold leading-none text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary data-[compact]:size-3 data-[compact]:border data-[compact]:text-[9px]"
           >
             +
           </button>

@@ -1,3 +1,4 @@
+import type { GraphViewFilter } from "../graph-view.tsx";
 import { graphViewSummary } from "../graph-view-summary.ts";
 import { clientToolRegistry, type ClientToolEntry } from "@lykomi/agent";
 import { useToolPanelStore } from "@lykomi/web-ui";
@@ -203,6 +204,55 @@ const searchGraph: ClientToolEntry = {
   },
 };
 
+const filterGraph: ClientToolEntry = {
+  name: "graph_filter",
+  description:
+    "Filter the graph already on screen by node type, relationship, perspective or direction. " +
+    "Read graph_get_view first to discover available types. Omitted filters stay as they are. " +
+    "Use this for requests such as 'show only risks' or 'hide structural links' without replacing the graph.",
+  parameters: {
+    type: "object",
+    properties: {
+      nodeTypes: {
+        type: "array",
+        items: { type: "string" },
+        description: "Types to show. Empty shows all.",
+      },
+      relationship: { type: "string", description: "One relationship type. Empty clears it." },
+      perspective: { type: "string", enum: ["all", "connections", "structure"] },
+      direction: { type: "string", enum: ["both", "incoming", "outgoing"] },
+      reset: {
+        type: "boolean",
+        description: "Clear existing filters before applying the supplied filters.",
+      },
+    },
+  },
+  execute: async (argsJson) => {
+    const args = parseArgs(argsJson);
+    const { handle } = graphWorkspaceStore.getState();
+    if (!handle?.filter) return fail("No filterable graph is open. Call graph_show first.");
+    const filter: GraphViewFilter = {};
+    if (Array.isArray(args.nodeTypes)) {
+      if (!args.nodeTypes.every((type) => typeof type === "string"))
+        return fail("Use node type names.");
+      filter.nodeTypes = args.nodeTypes;
+    }
+    if (typeof args.relationship === "string") filter.relationship = args.relationship;
+    if (
+      args.perspective === "all" ||
+      args.perspective === "connections" ||
+      args.perspective === "structure"
+    )
+      filter.perspective = args.perspective;
+    if (args.direction === "both" || args.direction === "incoming" || args.direction === "outgoing")
+      filter.direction = args.direction;
+    if (args.reset === true) filter.reset = true;
+    if (Object.keys(filter).length === 0) return fail("Specify a filter or reset.");
+    const result = handle.filter(filter);
+    return result.error ? fail(result.error) : ok({ applied: filter });
+  },
+};
+
 const getView: ClientToolEntry = {
   name: "graph_get_view",
   description:
@@ -246,6 +296,14 @@ const getView: ClientToolEntry = {
       // former said `false` while the UI was showing a loss notice.
       labels: Object.fromEntries(labels),
       relationshipTypes: Object.fromEntries(types),
+      availableNodeTypes: [...new Set(payload.nodes.map(primaryLabel))].map((label) => ({
+        label,
+        name:
+          payload.legend && hasOwn(payload.legend, label)
+            ? (payload.legend[label]?.name ?? label)
+            : label,
+      })),
+      availableRelationshipTypes: [...new Set(payload.edges.map((edge) => edge.type ?? "RELATED"))],
       // Named, so the agent can say "Person is hidden" rather than silently
       // reporting a smaller graph than the query returned.
       selectedNode: view.selection ? describe(view.selection, payload.legend) : null,
@@ -273,7 +331,13 @@ const getView: ClientToolEntry = {
   },
 };
 
-export const GRAPH_CLIENT_TOOLS: ClientToolEntry[] = [showGraph, selectNode, searchGraph, getView];
+export const GRAPH_CLIENT_TOOLS: ClientToolEntry[] = [
+  showGraph,
+  selectNode,
+  searchGraph,
+  filterGraph,
+  getView,
+];
 
 /**
  * Register the graph client tools globally.
