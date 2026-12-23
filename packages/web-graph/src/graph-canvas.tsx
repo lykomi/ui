@@ -330,6 +330,10 @@ export function GraphCanvas({
   insetRightRef.current = insetRight;
   const insetTopRef = useRef(insetTop);
   insetTopRef.current = insetTop;
+  const available = width - insetRight;
+  // Keep the action menu readable beside the drawer. Below this width the
+  // ordinary tooltip still identifies a node without covering the drawer.
+  const interactivePreview = available >= 256 ? preview : undefined;
   const autoFitCancelledRef = useRef(false);
 
   /**
@@ -673,7 +677,7 @@ export function GraphCanvas({
     height,
   ]);
 
-  const quickEnabled = !!(preview && quickExpand && width - insetRight > 180);
+  const quickEnabled = !!(preview && quickExpand && available > 180);
   const badges = useMemo(
     () => (quickEnabled ? model.nodes.filter((n) => drawn.has(n.id) && more?.has(n.id)) : []),
     [quickEnabled, model.nodes, drawn, more],
@@ -941,7 +945,7 @@ export function GraphCanvas({
   useEffect(() => {
     close();
     return () => clearTimeout(timer.current);
-  }, [model.nodes, hiddenLabels, width, height, insetRight, insetTop, close, !!preview]);
+  }, [model.nodes, hiddenLabels, width, height, insetRight, insetTop, close, !!interactivePreview]);
   function leave() {
     held.current = false;
     clearTimeout(timer.current);
@@ -949,7 +953,8 @@ export function GraphCanvas({
   }
   function hover(node: EngineNode | null) {
     setHoveredId(node ? String(node.id) : null);
-    if (!preview || held.current || quick || overBadge.current?.matches(":hover")) return;
+    if (!interactivePreview || held.current || quick || overBadge.current?.matches(":hover"))
+      return;
     if (!node) {
       leave();
       return;
@@ -998,7 +1003,6 @@ export function GraphCanvas({
     };
   }, [quick]);
   const current = quick && model.nodes.find((n) => n.id === quick.id);
-  const available = width - insetRight;
   const w = Math.min(360, available - 16);
   const shown = anchor && model.nodes.find((n) => n.id === anchor.id);
   return (
@@ -1029,7 +1033,9 @@ export function GraphCanvas({
           // a string via innerHTML, which would execute markup stored in the graph.
           nodeLabel={
             ((node: EngineNode) =>
-              preview ? null : nodeTooltip(node, styleMap, { clickShowsDetails })) as never
+              interactivePreview
+                ? null
+                : nodeTooltip(node, styleMap, { clickShowsDetails })) as never
           }
           linkLabel={
             ((link: EngineLink) =>
@@ -1191,15 +1197,15 @@ export function GraphCanvas({
           {quickExpand(current, () => setQuick(undefined), true)}
         </div>
       )}
-      {!quick && preview && anchor && shown && width - insetRight > 100 && (
+      {!quick && interactivePreview && anchor && shown && (
         <NodePreview
           onExpand={quickEnabled ? () => openQuick(shown) : undefined}
           node={shown}
-          options={preview}
+          options={interactivePreview}
           gap={anchor.gap}
           x={anchor.x}
           y={anchor.y}
-          width={width - insetRight}
+          width={available}
           height={height}
           insetTop={insetTop}
           caption={styleMap.styleForNode(shown).caption}

@@ -97,7 +97,9 @@ export function NodePreview({
           {summary ?? "More neighbours available to expand"}
         </p>
       )}
-      <div className="mt-3 grid auto-rows-fr grid-cols-2 gap-1.5 [&>:last-child:nth-child(odd)]:col-span-2">
+      <div
+        className={`mt-3 grid auto-rows-fr gap-1.5 ${w >= 276 ? "grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2" : ""}`}
+      >
         {onExpand && (
           <button type="button" className={button} onClick={onExpand}>
             Expand neighbours
