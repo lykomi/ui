@@ -370,12 +370,16 @@ export function mergeGraphPayloads(
   const edges = new Map(base.edges.map((edge) => [edge.id, edge]));
   for (const edge of addition.edges) edges.set(edge.id, edge);
 
-  const paged = typeof base.meta?.continuation === "string";
-  const continuation = continued ? addition.meta?.continuation : base.meta?.continuation;
+  const oldCursor = base.meta?.continuation;
+  const newCursor = addition.meta?.continuation;
+  const paged = typeof oldCursor === "string";
+  const adopting = !paged && typeof newCursor === "string";
+  const continuation = continued || adopting ? newCursor : oldCursor;
   const unpageableTruncation =
     base.meta?.unpageableTruncation === true ||
     (!!base.truncated && !paged) ||
-    (!!addition.truncated && (!continued || typeof continuation !== "string"));
+    (!!addition.truncated &&
+      (typeof newCursor !== "string" || (!continued && !adopting && oldCursor !== newCursor)));
   const truncated = unpageableTruncation || typeof continuation === "string";
   const meta = addition.meta ?? base.meta;
 
@@ -400,11 +404,13 @@ export function mergeGraphPayloads(
     // recent query, which does not.
     legend: base.legend || addition.legend ? { ...base.legend, ...addition.legend } : undefined,
     meta:
-      paged || continued
+      paged || continued || adopting
         ? {
             ...meta,
             continuation,
-            continuationRoot: base.meta?.continuationRoot,
+            continuationRoot: adopting
+              ? addition.meta?.continuationRoot
+              : base.meta?.continuationRoot,
             unpageableTruncation: unpageableTruncation || undefined,
           }
         : meta,

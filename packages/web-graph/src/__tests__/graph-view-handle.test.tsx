@@ -120,6 +120,20 @@ describe("GraphViewHandle", () => {
     }
   });
 
+  it("keeps an unrelated incomplete result partial after adopting and exhausting a cursor", () => {
+    const incomplete = { ...payload, truncated: true };
+    const adopted = mergeGraphPayloads(incomplete, {
+      ...payload,
+      truncated: true,
+      meta: { continuation: "cursor", continuationRoot: "n1" },
+    });
+    expect(adopted.meta).toMatchObject({ continuationRoot: "n1", unpageableTruncation: true });
+    const final = mergeGraphPayloads(adopted, payload, true);
+    expect(final.meta?.continuation).toBeUndefined();
+    expect(final.truncated).toBe(true);
+    expect(final.stats).toBeUndefined();
+  });
+
   it("loads a partial graph once and clears the notice after the last page", async () => {
     const first = {
       ...payload,
