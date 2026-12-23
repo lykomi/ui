@@ -377,6 +377,7 @@ export function mergeGraphPayloads(
   const continuation = continued || adopting ? newCursor : oldCursor;
   const unpageableTruncation =
     base.meta?.unpageableTruncation === true ||
+    addition.meta?.unpageableTruncation === true ||
     (!!base.truncated && !paged) ||
     (!!addition.truncated &&
       (typeof newCursor !== "string" || (!continued && !adopting && oldCursor !== newCursor)));
