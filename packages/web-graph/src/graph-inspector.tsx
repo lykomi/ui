@@ -374,7 +374,7 @@ export function GraphInspector({
                 className="border-border hover:bg-muted text-foreground focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1"
               >
                 <Maximize2 className="size-3.5" />
-                Expand
+                Expand neighbours
               </button>
             )}
           </footer>

@@ -8,6 +8,7 @@ import type { GraphNode } from "./model.ts";
 export interface PreviewOptions {
   workspaceForNode?: GraphWorkspaceResolver;
   resolveAppLink?: GraphLinkResolver;
+  connectionStartId?: string;
   explore: (node: GraphNode) => void;
   inspect: (node: GraphNode) => void;
 }
@@ -97,19 +98,24 @@ export function NodePreview({
       <div className="mt-3 grid auto-rows-fr grid-cols-2 gap-1.5 [&>:last-child:nth-child(odd)]:col-span-2">
         {onExpand && (
           <button type="button" className={button} onClick={onExpand}>
-            Quick expand
+            Expand neighbours
           </button>
         )}
         <button
           type="button"
-          className="inline-flex items-center justify-center gap-1 rounded-md border border-transparent bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
+          disabled={options.connectionStartId === node.id}
+          className="inline-flex items-center justify-center gap-1 rounded-md border border-transparent bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
           onClick={() => {
             close();
             options.explore(node);
           }}
         >
           {w >= 276 && <Network aria-hidden className="size-3.5 shrink-0" />}
-          Quick explore
+          {options.connectionStartId === undefined
+            ? "Find connections"
+            : options.connectionStartId === node.id
+              ? "Starting point"
+              : "Use as start"}
         </button>
         <button
           type="button"

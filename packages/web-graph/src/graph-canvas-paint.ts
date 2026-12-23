@@ -206,13 +206,15 @@ export function paintNode(
     ctx.fillRect(x - width / 2 - padX, top - padY, width + padX * 2, fontSize + padY * 2);
     ctx.globalAlpha = dimmed ? 0.15 : 1;
 
-    ctx.fillStyle = selected || hovered ? theme.foreground : theme.mutedForeground;
+    ctx.fillStyle = theme.foreground;
     ctx.fillText(text, x, top);
     if (state.workspace) {
       const row = top + 14 / globalScale;
+      const workspaceSize = 10 / globalScale;
+      ctx.font = `${workspaceSize}px ui-sans-serif, system-ui, sans-serif`;
       const w = ctx.measureText(state.workspace).width;
       ctx.fillStyle = theme.background;
-      ctx.fillRect(x - w / 2 - padX, row - padY, w + 2 * padX, fontSize + 2 * padY);
+      ctx.fillRect(x - w / 2 - padX, row - padY, w + 2 * padX, workspaceSize + 2 * padY);
       ctx.fillStyle = theme.mutedForeground;
       ctx.fillText(state.workspace, x, row);
     }

@@ -2,7 +2,7 @@ import { frontier, bridgeSearch, startBridge } from "./bridge-search.ts";
 import { isStructure } from "./exploration.ts";
 import { GraphDropdown } from "./graph-dropdown.tsx";
 import { useEffect, useRef, useState } from "react";
-import { Search, X, ArrowRight, Network } from "lucide-react";
+import { Search, X, ArrowRight, Folder, Network } from "lucide-react";
 import { connectionSlice, discover } from "./connection-search.ts";
 import { type ConnectionTarget, type ExpansionSource } from "./exploration.ts";
 import {
@@ -21,6 +21,56 @@ export function directRoutes(available: GraphPayload, from: string, to: string) 
 }
 
 export const finderWidth = (width: number) => Math.min(416, width * 0.85);
+
+function ResultMetadata({ kind, workspace }: { kind?: string; workspace?: string }) {
+  if (!kind && !workspace) return null;
+  return (
+    <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+      {kind && (
+        <span className="max-w-full truncate" title={kind}>
+          {kind}
+        </span>
+      )}
+      {workspace && (
+        <span className="flex min-w-0 items-center gap-1">
+          <Folder aria-hidden className="size-3 shrink-0" />
+          <span className="sr-only">Location </span>
+          <span className="truncate" title={workspace}>
+            {workspace}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function DestinationRow({
+  title,
+  kind,
+  workspace,
+  onSelect,
+}: {
+  title: string;
+  kind?: string;
+  workspace?: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={onSelect}
+    >
+      <span className="min-w-0">
+        <span className="block font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
+          {title}
+        </span>
+        <ResultMetadata kind={kind} workspace={workspace} />
+      </span>
+      <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
+    </button>
+  );
+}
 
 export function ConnectionFinder({
   width,
@@ -272,13 +322,11 @@ export function ConnectionFinder({
       }
     }
   }
-  const row =
-    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <section
       aria-label="Find connections"
       style={{ width: width > 0 ? finderWidth(width) : "85%" }}
-      className="absolute inset-y-0 right-0 z-30 overflow-auto border-l bg-background p-4 text-sm shadow-xl"
+      className="pointer-events-auto absolute inset-y-0 right-0 z-30 overflow-auto border-l bg-background p-4 text-sm shadow-xl"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -299,12 +347,8 @@ export function ConnectionFinder({
           </button>
         </div>
         <div className="rounded-xl border bg-muted/40 p-3">
-          <span className="text-xs text-muted-foreground">
-            From · {kind(origin)}
-            {origin.workspaceName && " · " + origin.workspaceName}
-          </span>
           <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 break-words font-medium">{caption(origin)}</p>
+            <span className="text-xs font-medium text-muted-foreground">From</span>
             {!busy && base.nodes.length > 1 && (
               <GraphDropdown
                 label="Change starting point"
@@ -322,6 +366,10 @@ export function ConnectionFinder({
               />
             )}
           </div>
+          <p className="mt-1.5 font-semibold leading-snug [overflow-wrap:anywhere]">
+            {caption(origin)}
+          </p>
+          <ResultMetadata kind={kind(origin)} workspace={origin.workspaceName} />
         </div>
         {progress && (
           <div
@@ -428,18 +476,13 @@ export function ConnectionFinder({
               <div>
                 <h4 className="text-xs font-medium text-muted-foreground">Accessible items</h4>
                 {remote.map((item, i) => (
-                  <button type="button" key={i} className={row} onClick={() => void find(item)}>
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <span className="block font-medium">{item.label}</span>
-                      {item.location && (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          {item.location}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{item.detail}</span>
-                    <ArrowRight className="size-4 shrink-0" />
-                  </button>
+                  <DestinationRow
+                    key={i}
+                    title={item.label}
+                    kind={item.detail}
+                    workspace={item.location}
+                    onSelect={() => void find(item)}
+                  />
                 ))}
               </div>
             )}
@@ -448,14 +491,13 @@ export function ConnectionFinder({
                 {nearby ? "Nearby" : "In this graph"} · {rows.length}
               </h4>
               {rows.slice(0, 60).map((n) => (
-                <button type="button" key={n.id} className={row} onClick={() => void find(n)}>
-                  <span className="min-w-0 flex-1 break-words">{label(n)}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {ids.has(n.id) ? kind(n) : "New"}
-                    {n.workspaceName && " · " + n.workspaceName}
-                  </span>
-                  <ArrowRight className="size-4 shrink-0" />
-                </button>
+                <DestinationRow
+                  key={n.id}
+                  title={label(n)}
+                  kind={ids.has(n.id) ? kind(n) : "New"}
+                  workspace={n.workspaceName}
+                  onSelect={() => void find(n)}
+                />
               ))}
               {rows.length > 60 && <p>Showing 60 results. Narrow your search to see more.</p>}
             </div>

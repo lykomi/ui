@@ -551,14 +551,9 @@ export function GraphCanvas({
     );
   }, [model.nodes, entryId]);
   const measure = useMemo(() => createCaptionMeasurer(), []);
-  // Edge labels are painted at 11px when strong and 10px otherwise
-  // (`paintEdgeLabel`) — measured with the font that paints them.
-  const measureEdgeNormal = useMemo(
+  // Workspace and ordinary relationship labels use the smaller canvas font.
+  const measureSecondary = useMemo(
     () => createCaptionMeasurer("10px ui-sans-serif, system-ui, sans-serif"),
-    [],
-  );
-  const measureEdgeStrong = useMemo(
-    () => createCaptionMeasurer("11px ui-sans-serif, system-ui, sans-serif"),
     [],
   );
   const [captioned, setCaptioned] = useState<Set<string>>(() => new Set());
@@ -596,7 +591,10 @@ export function GraphCanvas({
           screen.x,
           screen.y,
           radius,
-          Math.max(measure(truncateCaption(style.caption)), measure(workspaces.get(id) ?? "")),
+          Math.max(
+            measure(truncateCaption(style.caption)),
+            measureSecondary(workspaces.get(id) ?? ""),
+          ),
           {
             lineHeight: workspaces.has(id) ? 28 : 14,
             gap: id === selectedId || id === entryId || highlights.has(id) ? 8 : 3,
@@ -634,9 +632,7 @@ export function GraphCanvas({
           source.y,
           target.x,
           target.y,
-          ((link as EngineLink).emphasis === "strong" ? measureEdgeStrong : measureEdgeNormal)(
-            text,
-          ),
+          (link.emphasis === "strong" ? measure : measureSecondary)(text),
         ),
         tier: LabelTier.Edge,
         weight: 0,
@@ -655,8 +651,7 @@ export function GraphCanvas({
     styleMap,
     isHidden,
     measure,
-    measureEdgeNormal,
-    measureEdgeStrong,
+    measureSecondary,
     workspaces,
     entryId,
     highlights,

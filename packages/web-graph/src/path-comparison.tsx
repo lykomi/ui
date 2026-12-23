@@ -33,10 +33,7 @@ export function PathComparison({
   const common = (id: string) => visible.every((p) => p.nodes.has(id));
   const shared = active.steps.slice(1, -1).filter((s) => common(s.node.id)).length;
   return (
-    <section
-      aria-label="Compare paths"
-      className="shrink-0 max-h-[36%] overflow-y-auto rounded-lg border bg-muted/30 text-xs"
-    >
+    <section aria-label="Compare paths" className="rounded-lg border bg-muted/30 text-xs">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-background px-3 py-1.5">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <strong>{visible.length} paths</strong>

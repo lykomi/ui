@@ -335,7 +335,7 @@ it("keeps document structure hidden through focus and adds only matching preview
   await click("Focus");
   expect(handle.current!.getViewState().nodes).toHaveLength(2);
   await click("Exit focus");
-  await click("Expand");
+  await click("Expand neighbours");
   const input = container.querySelector<HTMLInputElement>('input[aria-label="Search neighbours"]')!;
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -535,7 +535,7 @@ it("compares host paths and applies a different branch without loading unrelated
   const step = cards.querySelectorAll("button")[1]!;
   const via = step.textContent!.includes("Studio") ? "Studio" : "Archive";
   await act(async () => step.click());
-  await click("Explore further");
+  await click("Find connections", container.querySelector('[role="dialog"]')!);
   const finder = container.querySelector('[aria-label="Find connections"]')!;
   expect(finder.textContent).toContain(via);
   await click("Metropolis", finder);
