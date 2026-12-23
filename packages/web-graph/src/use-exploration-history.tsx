@@ -25,7 +25,6 @@ export function useExplorationHistory<T>(
       return { scope, entries, index: entries.length - 1 };
     });
   }, [enabled, key, scope, current]);
-  if (!enabled || timeline.scope !== scope || timeline.entries.length < 2) return null;
   return (
     <div
       role="group"
@@ -34,7 +33,7 @@ export function useExplorationHistory<T>(
     >
       {[-1, 1].map((delta) => {
         const index = timeline.index + delta;
-        const next = timeline.entries[index];
+        const next = enabled && timeline.scope === scope ? timeline.entries[index] : undefined;
         const label = delta < 0 ? "Back in exploration" : "Forward in exploration";
         const Icon = delta < 0 ? Undo2 : Redo2;
         return (

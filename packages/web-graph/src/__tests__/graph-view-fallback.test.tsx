@@ -193,7 +193,7 @@ it("opens the preview source and explores from the hovered node independently of
     workspaceName: "Project library",
     details: [{ label: "Source", value: "Open", href: "app://peer" }],
   };
-  function render(href: string) {
+  function render(href: string, connectionStartId?: string) {
     act(() =>
       root.render(
         <NodePreview
@@ -201,7 +201,7 @@ it("opens the preview source and explores from the hovered node independently of
           node={{ ...node, details: [{ ...node.details[0], href }] }}
           caption="Cross reference"
           kind="Record"
-          options={{ inspect, explore, resolveAppLink: () => ({ open }) }}
+          options={{ inspect, explore, connectionStartId, resolveAppLink: () => ({ open }) }}
           x={500}
           y={80}
           width={520}
@@ -219,10 +219,10 @@ it("opens the preview source and explores from the hovered node independently of
   expect(container.textContent).toContain("More neighbours");
   const button = (name: string) =>
     Array.from(container.querySelectorAll("button")).find((b) => b.textContent === name);
-  act(() => button("Quick expand")!.click());
+  act(() => button("Expand neighbours")!.click());
   expect(expand).toHaveBeenCalledOnce();
   expect(explore).not.toHaveBeenCalled();
-  act(() => button("Quick explore")!.click());
+  act(() => button("Find connections")!.click());
   expect(explore).toHaveBeenCalledWith(node);
   expect(inspect).not.toHaveBeenCalled();
   act(() => button("Open")!.click());
@@ -233,6 +233,11 @@ it("opens the preview source and explores from the hovered node independently of
   expect(button("Open")).toBeUndefined();
   act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(close).toHaveBeenCalledTimes(4);
+  render("app://peer", "other");
+  act(() => button("Use as start")!.click());
+  expect(explore).toHaveBeenCalledTimes(2);
+  render("app://peer", "peer");
+  expect(button("Starting point")?.disabled).toBe(true);
 });
 
 it("marks only nodes with known neighbours outside the loaded graph, in both directions", async () => {

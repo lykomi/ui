@@ -1,4 +1,11 @@
-import { Crosshair, Highlighter, ArrowDownLeft, ArrowUpRight, ChevronRight } from "lucide-react";
+import {
+  Crosshair,
+  Highlighter,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronRight,
+  Network,
+} from "lucide-react";
 import { relationshipName, type GraphNode } from "./model.ts";
 import { endpointId, type EngineLink } from "./use-graph-model.ts";
 
@@ -42,10 +49,11 @@ export function GraphConnections({
       <div className="mb-5 grid grid-cols-[minmax(0,1fr)_2rem_2rem] gap-1.5">
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground"
+          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground"
           onClick={explore}
         >
-          Explore further
+          <Network aria-hidden className="size-3.5 shrink-0" />
+          Find connections
         </button>
         <button
           type="button"

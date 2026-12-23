@@ -379,6 +379,8 @@ export function GraphView({
   );
   const state = useGraphViewState(data, captionOf, styleMap.nameForLabel, saved.hiddenLabels);
   const size = useElementSize(canvasHost);
+  const [pathControlsHost, setPathControlsHost] = useState<HTMLDivElement | null>(null);
+  const pathControlsSize = useElementSize(pathControlsHost);
   const [frontier, setFrontier] = useState<{ nodes: Set<string>; edges: Set<string> }>();
   const { recordDiscovery, more, summaries } = useExpansionEvidence(data, expansionSource);
 
@@ -1210,6 +1212,198 @@ export function GraphView({
     />
   );
 
+  const pathControls = hasExplorer &&
+    !finderOrigin &&
+    (trace || pathNotice || alternatives.status) && (
+      <div
+        ref={setPathControlsHost}
+        className="pointer-events-auto z-20 max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b bg-background p-2"
+      >
+        {alternatives.status}
+        {pathNotice && (
+          <button
+            type="button"
+            className="text-xs text-muted-foreground"
+            onClick={() => setPathNotice("")}
+          >
+            {pathNotice} ×
+          </button>
+        )}
+        {trace && (
+          <GraphPathBar
+            compact={!showControls}
+            actions={
+              showControls &&
+              path && (
+                <>
+                  {paths.length > 1 && (
+                    <GraphDropdown
+                      label="Alternative paths"
+                      value={path.key}
+                      className="max-w-64"
+                      options={paths.map((p, i) => ({
+                        value: p.key,
+                        label:
+                          "Path " +
+                          (i + 1) +
+                          " of " +
+                          paths.length +
+                          " · " +
+                          p.edges.size +
+                          (p.edges.size === 1 ? " hop" : " hops") +
+                          (p.structural ? " · structure" : "") +
+                          (p.steps.length > 2 ? " via " + captionOf(p.steps[1]!.node) : ""),
+                      }))}
+                      onChange={(route) => {
+                        setTrace({ ...trace, route });
+                        state.clearSelection();
+                      }}
+                    />
+                  )}
+                  {paths.length > 1 && (
+                    <button
+                      type="button"
+                      aria-expanded={comparing}
+                      onClick={() => {
+                        setComparing(!comparing);
+                        setExcluded(undefined);
+                        if (!comparing) {
+                          setOverlayOn(true);
+                          setCards(false);
+                          state.clearSelection();
+                        }
+                      }}
+                      className="h-7 rounded-md border bg-background px-2 font-medium hover:bg-accent aria-expanded:bg-primary aria-expanded:text-primary-foreground"
+                    >
+                      Compare paths
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={cards}
+                    onClick={() => {
+                      setCards(!cards);
+                      state.clearSelection();
+                    }}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  >
+                    <PanelsTopLeft className="size-3.5" />
+                    Path only
+                  </button>
+                  {paths.length > 1 && !useTable && (
+                    <button
+                      type="button"
+                      aria-pressed={!!overlay}
+                      className="h-7 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                      onClick={() => {
+                        setCards(false);
+                        setOverlayOn(!overlay);
+                        state.clearSelection();
+                      }}
+                    >
+                      Overlay
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="h-7 rounded-md border bg-background px-2 hover:bg-accent"
+                    onClick={() =>
+                      explore(
+                        path.steps.find((s) => s.node.id === selection.node?.id)?.node ?? pathEnd!,
+                      )
+                    }
+                  >
+                    Explore further
+                  </button>
+                  {snapshot ? (
+                    pathHelp?.(snapshot)
+                  ) : pathHelp ? (
+                    <span>Choose a shorter path to explain.</span>
+                  ) : null}
+                </>
+              )
+            }
+            path={path}
+            start={pathStart}
+            end={pathEnd}
+            captionOf={captionOf}
+            color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+            inspect={(node) => {
+              inspect(node);
+              afterDrawer(() => canvasRef.current?.centerOn(node.id));
+            }}
+            selected={selectionDrawn ? (selection.node ?? undefined) : undefined}
+            restart={() => setTrace({ from: selection.node?.id })}
+            swap={() => setTrace({ from: trace.to, to: trace.from, route: path?.key })}
+            fit={
+              cards || useTable || !path
+                ? undefined
+                : () => canvasRef.current?.fitPath(overlay?.nodes ?? path.nodes)
+            }
+            close={() => {
+              rememberPath();
+              setTrace(undefined);
+            }}
+          />
+        )}
+        {overlay && (
+          <div
+            role="group"
+            aria-label="Path overlay"
+            className="flex flex-wrap items-center gap-1 text-xs"
+          >
+            {paths.map((p, i) =>
+              p.key === omitted ? null : (
+                <button
+                  type="button"
+                  key={p.key}
+                  aria-pressed={p.key === path?.key}
+                  className="inline-flex items-center gap-2 rounded-md border px-2 py-1 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                  onClick={() => {
+                    setTrace({ ...trace, route: p.key });
+                    state.clearSelection();
+                  }}
+                >
+                  <span
+                    className="h-1 w-5 rounded-full"
+                    style={{ backgroundColor: overlay.colors[i] }}
+                  />
+                  Path {i + 1} · {p.edges.size}
+                </button>
+              ),
+            )}
+            <span className="inline-flex items-center gap-2 px-2 text-muted-foreground">
+              <span className="h-0.5 w-5 bg-foreground" />
+              Shared segments
+            </span>
+          </div>
+        )}
+        {comparing && path && paths.length > 1 && trace && (
+          <PathComparison
+            paths={paths}
+            omitted={omitted}
+            omit={(key) => {
+              setExcluded(key);
+              setCards(false);
+              setOverlayOn(true);
+              if (key === path.key)
+                setTrace({ ...trace, route: paths.find((p) => p.key !== key)?.key });
+            }}
+            colors={overlay?.colors}
+            active={path}
+            caption={captionOf}
+            kind={kindOf}
+            color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+            select={(route) => {
+              setTrace({ ...trace, route });
+              state.clearSelection();
+            }}
+            close={() => setComparing(false)}
+          />
+        )}
+      </div>
+    );
+
   return (
     <div
       ref={setContainer}
@@ -1272,188 +1466,6 @@ export function GraphView({
         </p>
       )}
       {!embedded && perspectives}
-      {alternatives.status}
-      {pathNotice && (
-        <button
-          type="button"
-          className="text-xs text-muted-foreground"
-          onClick={() => setPathNotice("")}
-        >
-          {pathNotice} ×
-        </button>
-      )}
-      {trace && hasExplorer && !finderOrigin && (
-        <GraphPathBar
-          compact={!showControls}
-          actions={
-            showControls &&
-            path && (
-              <>
-                {paths.length > 1 && (
-                  <GraphDropdown
-                    label="Alternative paths"
-                    value={path.key}
-                    className="max-w-64"
-                    options={paths.map((p, i) => ({
-                      value: p.key,
-                      label:
-                        "Path " +
-                        (i + 1) +
-                        " of " +
-                        paths.length +
-                        " · " +
-                        p.edges.size +
-                        (p.edges.size === 1 ? " hop" : " hops") +
-                        (p.structural ? " · structure" : "") +
-                        (p.steps.length > 2 ? " via " + captionOf(p.steps[1]!.node) : ""),
-                    }))}
-                    onChange={(route) => {
-                      setTrace({ ...trace, route });
-                      state.clearSelection();
-                    }}
-                  />
-                )}
-                {paths.length > 1 && (
-                  <button
-                    type="button"
-                    aria-expanded={comparing}
-                    onClick={() => {
-                      setComparing(!comparing);
-                      setExcluded(undefined);
-                      if (!comparing) {
-                        setOverlayOn(true);
-                        setCards(false);
-                        state.clearSelection();
-                      }
-                    }}
-                    className="h-7 rounded-md border bg-background px-2 font-medium hover:bg-accent aria-expanded:bg-primary aria-expanded:text-primary-foreground"
-                  >
-                    Compare paths
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-pressed={cards}
-                  onClick={() => {
-                    setCards(!cards);
-                    state.clearSelection();
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                >
-                  <PanelsTopLeft className="size-3.5" />
-                  Path only
-                </button>
-                {paths.length > 1 && !useTable && (
-                  <button
-                    type="button"
-                    aria-pressed={!!overlay}
-                    className="h-7 rounded-md border bg-background px-2 hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                    onClick={() => {
-                      setCards(false);
-                      setOverlayOn(!overlay);
-                      state.clearSelection();
-                    }}
-                  >
-                    Overlay
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="h-7 rounded-md border bg-background px-2 hover:bg-accent"
-                  onClick={() =>
-                    explore(
-                      path.steps.find((s) => s.node.id === selection.node?.id)?.node ?? pathEnd!,
-                    )
-                  }
-                >
-                  Explore further
-                </button>
-                {snapshot ? (
-                  pathHelp?.(snapshot)
-                ) : pathHelp ? (
-                  <span>Choose a shorter path to explain.</span>
-                ) : null}
-              </>
-            )
-          }
-          path={path}
-          start={pathStart}
-          end={pathEnd}
-          captionOf={captionOf}
-          color={(node) => styleMap.colorForLabel(primaryLabel(node))}
-          inspect={(node) => {
-            inspect(node);
-            afterDrawer(() => canvasRef.current?.centerOn(node.id));
-          }}
-          selected={selectionDrawn ? (selection.node ?? undefined) : undefined}
-          restart={() => setTrace({ from: selection.node?.id })}
-          swap={() => setTrace({ from: trace.to, to: trace.from, route: path?.key })}
-          fit={
-            cards || useTable || !path
-              ? undefined
-              : () => canvasRef.current?.fitPath(overlay?.nodes ?? path.nodes)
-          }
-          close={() => {
-            rememberPath();
-            setTrace(undefined);
-          }}
-        />
-      )}
-      {overlay && !finderOrigin && hasExplorer && (
-        <div
-          role="group"
-          aria-label="Path overlay"
-          className="flex flex-wrap items-center gap-1 text-xs"
-        >
-          {paths.map((p, i) =>
-            p.key === omitted ? null : (
-              <button
-                type="button"
-                key={p.key}
-                aria-pressed={p.key === path?.key}
-                className="inline-flex items-center gap-2 rounded-md border px-2 py-1 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
-                onClick={() => {
-                  setTrace({ ...trace, route: p.key });
-                  state.clearSelection();
-                }}
-              >
-                <span
-                  className="h-1 w-5 rounded-full"
-                  style={{ backgroundColor: overlay.colors[i] }}
-                />
-                Path {i + 1} · {p.edges.size}
-              </button>
-            ),
-          )}
-          <span className="inline-flex items-center gap-2 px-2 text-muted-foreground">
-            <span className="h-0.5 w-5 bg-foreground" />
-            Shared segments
-          </span>
-        </div>
-      )}
-      {comparing && path && paths.length > 1 && trace && hasExplorer && !finderOrigin && (
-        <PathComparison
-          paths={paths}
-          omitted={omitted}
-          omit={(key) => {
-            setExcluded(key);
-            setCards(false);
-            setOverlayOn(true);
-            if (key === path.key)
-              setTrace({ ...trace, route: paths.find((p) => p.key !== key)?.key });
-          }}
-          colors={overlay?.colors}
-          active={path}
-          caption={captionOf}
-          kind={kindOf}
-          color={(node) => styleMap.colorForLabel(primaryLabel(node))}
-          select={(route) => {
-            setTrace({ ...trace, route });
-            state.clearSelection();
-          }}
-          close={() => setComparing(false)}
-        />
-      )}
       {data.edges.length > 0 && filtered.edges.length === 0 && (
         <div role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
           No loaded links match this view.
@@ -1487,17 +1499,7 @@ export function GraphView({
           <div className={cn("absolute inset-0", showCards && "invisible")} inert={showCards}>
             {isEmpty ? (
               <GraphEmptyState />
-            ) : useTable ? (
-              <GraphTable
-                highlights={path?.nodes ?? highlights}
-                pathEdges={path?.edges}
-                model={visibleModel}
-                styleMap={styleMap}
-                onSelectNode={selectNode}
-                onSelectEdge={state.selectEdge}
-                className="h-full"
-              />
-            ) : (
+            ) : !useTable ? (
               // `role="img"` wraps the CANVAS ONLY. ARIA exposes the descendants
               // of an image as presentational, so with this on the box that also
               // holds `GraphInspector`, selecting a node deleted the whole
@@ -1523,8 +1525,17 @@ export function GraphView({
                         `Use "Show as a table" for a readable version.`
                       }
                       preview={
-                        hasExplorer && canvasHost && !finderOrigin && !(cards && path)
-                          ? { explore, inspect, resolveAppLink, workspaceForNode }
+                        hasExplorer && canvasHost && !showCards
+                          ? {
+                              explore,
+                              inspect: (node) => {
+                                setFinding(undefined);
+                                inspect(node);
+                              },
+                              connectionStartId: finderOrigin?.id,
+                              resolveAppLink,
+                              workspaceForNode,
+                            }
                           : undefined
                       }
                       quickExpand={expansionSource ? renderExpansion : undefined}
@@ -1552,10 +1563,11 @@ export function GraphView({
                       height={size.height}
                       onExpandNode={requestExpand}
                       insetRight={finderOrigin ? finderWidth(size.width) : inspectorInset}
+                      insetTop={pathControlsHost ? pathControlsSize.height : 0}
                       handleRef={canvasRef}
                       reducedMotion={reducedMotion}
                       layout={layout}
-                      clickShowsDetails={hasExplorer}
+                      clickShowsDetails={hasExplorer && !finderOrigin}
                       onLayoutUnavailable={() => {
                         setLayout("force");
                         setLayoutNotice(
@@ -1566,81 +1578,110 @@ export function GraphView({
                   )}
                 </Suspense>
               </div>
-            )}
+            ) : null}
           </div>
-          {finderOrigin ? (
-            <ConnectionFinder
-              onFrontier={setFrontier}
-              width={size.width}
-              onDiscover={recordDiscovery}
-              key={finderOrigin.id}
-              origin={finderOrigin}
-              changeStart={setFinding}
-              captionKeys={styling?.captionKeys}
-              source={expansionSource}
-              base={data}
-              caption={captionOf}
-              kind={kindOf}
-              close={() => setFinding(undefined)}
-              choose={connect}
-            />
-          ) : cards && path ? (
-            <PathCards
-              path={path}
-              caption={captionOf}
-              kind={kindOf}
-              color={(node) => styleMap.colorForLabel(primaryLabel(node))}
-              inspect={inspect}
-              selected={selection.node?.id}
-              inset={inspectorInset}
-            />
-          ) : null}
-          {showsInspector && !finderOrigin && (
-            <GraphInspector
-              workspaceForNode={workspaceForNode}
-              width={inspectorWidth}
-              maxWidth={size.width > 0 ? Math.min(640, size.width * 0.85) : 640}
-              onWidthChange={setInspectorWidth}
-              connections={
-                selection.node && selectionDrawn ? (
-                  preview === selection.node.id && expansionSource ? (
-                    renderExpansion(selection.node, () => setPreview(undefined))
-                  ) : (
-                    <GraphConnections
-                      explore={() => explore(selection.node!)}
-                      focused={focusId === selection.node.id}
-                      onFocus={(node) => (focusId === node.id ? leaveFocus() : navigateFocus(node))}
-                      color={(n) => styleMap.colorForLabel(primaryLabel(n))}
-                      node={selection.node}
-                      nodes={visibleModel.nodes}
-                      links={visibleModel.links}
-                      captionOf={captionOf}
-                      onChoose={chooseVisible}
-                      marked={marks.has(selection.node.id)}
-                      onMark={() => {
-                        const id = selection.node!.id;
-                        setMarks((prev) => {
-                          const next = new Set(prev);
-                          if (!next.delete(id)) next.add(id);
-                          return next;
-                        });
-                      }}
-                    />
-                  )
-                ) : null
-              }
-              selection={selection}
-              colorForLabel={styleMap.colorForLabel}
-              nameForLabel={styleMap.nameForLabel}
-              resolveAppLink={resolveAppLink}
-              captionOf={captionOf}
-              onClose={state.clearSelection}
-              onExpandNode={preview && preview === selection.node?.id ? undefined : requestExpand}
-              onToggleFrozen={(node) => state.togglePinned(node.id)}
-              isFrozen={(node) => state.pinnedIds.has(node.id)}
-              actions={selection.node && inspectorActions ? inspectorActions(selection.node) : null}
-            />
-          )}
+          {/* Keep the canvas measured against the whole host. Path controls
+              and drawers share a separate layer so tracing cannot resize it. */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col">
+            {pathControls}
+            <div className="relative min-h-0 flex-1">
+              {!isEmpty && useTable && (
+                <div
+                  className={cn("pointer-events-auto absolute inset-0", showCards && "invisible")}
+                  inert={showCards}
+                >
+                  <GraphTable
+                    highlights={path?.nodes ?? highlights}
+                    pathEdges={path?.edges}
+                    model={visibleModel}
+                    styleMap={styleMap}
+                    onSelectNode={selectNode}
+                    onSelectEdge={state.selectEdge}
+                    className="h-full"
+                  />
+                </div>
+              )}
+              {finderOrigin ? (
+                <ConnectionFinder
+                  onFrontier={setFrontier}
+                  width={size.width}
+                  onDiscover={recordDiscovery}
+                  key={finderOrigin.id}
+                  origin={finderOrigin}
+                  changeStart={setFinding}
+                  captionKeys={styling?.captionKeys}
+                  source={expansionSource}
+                  base={data}
+                  caption={captionOf}
+                  kind={kindOf}
+                  close={() => setFinding(undefined)}
+                  choose={connect}
+                />
+              ) : cards && path ? (
+                <PathCards
+                  path={path}
+                  caption={captionOf}
+                  kind={kindOf}
+                  color={(node) => styleMap.colorForLabel(primaryLabel(node))}
+                  inspect={inspect}
+                  selected={selection.node?.id}
+                  inset={inspectorInset}
+                />
+              ) : null}
+              {showsInspector && !finderOrigin && (
+                <GraphInspector
+                  workspaceForNode={workspaceForNode}
+                  width={inspectorWidth}
+                  maxWidth={size.width > 0 ? Math.min(640, size.width * 0.85) : 640}
+                  onWidthChange={setInspectorWidth}
+                  connections={
+                    selection.node && selectionDrawn ? (
+                      preview === selection.node.id && expansionSource ? (
+                        renderExpansion(selection.node, () => setPreview(undefined))
+                      ) : (
+                        <GraphConnections
+                          explore={() => explore(selection.node!)}
+                          focused={focusId === selection.node.id}
+                          onFocus={(node) =>
+                            focusId === node.id ? leaveFocus() : navigateFocus(node)
+                          }
+                          color={(n) => styleMap.colorForLabel(primaryLabel(n))}
+                          node={selection.node}
+                          nodes={visibleModel.nodes}
+                          links={visibleModel.links}
+                          captionOf={captionOf}
+                          onChoose={chooseVisible}
+                          marked={marks.has(selection.node.id)}
+                          onMark={() => {
+                            const id = selection.node!.id;
+                            setMarks((prev) => {
+                              const next = new Set(prev);
+                              if (!next.delete(id)) next.add(id);
+                              return next;
+                            });
+                          }}
+                        />
+                      )
+                    ) : null
+                  }
+                  selection={selection}
+                  colorForLabel={styleMap.colorForLabel}
+                  nameForLabel={styleMap.nameForLabel}
+                  resolveAppLink={resolveAppLink}
+                  captionOf={captionOf}
+                  onClose={state.clearSelection}
+                  onExpandNode={
+                    preview && preview === selection.node?.id ? undefined : requestExpand
+                  }
+                  onToggleFrozen={(node) => state.togglePinned(node.id)}
+                  isFrozen={(node) => state.pinnedIds.has(node.id)}
+                  actions={
+                    selection.node && inspectorActions ? inspectorActions(selection.node) : null
+                  }
+                />
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -55,7 +55,7 @@ export function PathCards({
       role="region"
       aria-label="Path cards"
       style={{ right: inset }}
-      className="@container absolute inset-y-0 left-0 overflow-auto bg-muted/30"
+      className="@container pointer-events-auto absolute inset-y-0 left-0 overflow-auto bg-muted/30"
     >
       <div className="flex min-h-full min-w-full flex-col items-center justify-center p-5 @[52rem]:w-max @[52rem]:flex-row">
         {path.steps.map(({ node, via, reverse }, i) => (

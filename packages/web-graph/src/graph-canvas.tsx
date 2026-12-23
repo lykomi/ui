@@ -49,7 +49,7 @@ export interface GraphCanvasHandle {
    *  account for the details drawer, which only the canvas knows about. */
   zoomToFit: (durationMs?: number) => void;
   fitPath: (ids: ReadonlySet<string>) => void;
-  /** Bring a node to the centre of the VISIBLE area — see `insetRight`. */
+  /** Bring a node to the centre of the area visible around the controls. */
   centerOn: (nodeId: string, durationMs?: number) => void;
   /**
    * Bring a node into view with the SMALLEST pan that does it, and not at all
@@ -88,6 +88,8 @@ export interface GraphCanvasProps {
    * the user selected and then could not see.
    */
   insetRight?: number;
+  /** Pixels covered by the path controls along the top edge of the canvas. */
+  insetTop?: number;
   handleRef?: Ref<GraphCanvasHandle>;
   /** Skip the settle animation for `prefers-reduced-motion`. */
   reducedMotion?: boolean;
@@ -313,6 +315,7 @@ export function GraphCanvas({
   height,
   onExpandNode,
   insetRight = 0,
+  insetTop = 0,
   handleRef,
   reducedMotion = false,
   layout = "force",
@@ -325,6 +328,12 @@ export function GraphCanvas({
   sizeRef.current = { width, height };
   const insetRightRef = useRef(insetRight);
   insetRightRef.current = insetRight;
+  const insetTopRef = useRef(insetTop);
+  insetTopRef.current = insetTop;
+  const available = width - insetRight;
+  // Keep the action menu readable beside the drawer. Below this width the
+  // ordinary tooltip still identifies a node without covering the drawer.
+  const interactivePreview = available >= 256 ? preview : undefined;
   const autoFitCancelledRef = useRef(false);
 
   /**
@@ -333,45 +342,52 @@ export function GraphCanvas({
    * `zoomToFit` knows nothing about the details drawer, so a fit ran while one
    * is open settles half the graph underneath it — and because a merge changes
    * the model, the fit loop it restarts would undo the `reveal` that had just
-   * brought the selected node clear. The drawer consumes width only.
-   * Centre the graph in the remaining rectangle.
+   * brought the selected node clear. Centre the graph between the path
+   * controls and the details drawer.
    */
   const regionRef = useRef(regions);
   regionRef.current = regions;
-  const fit = useCallback((durationMs = 0, ids?: ReadonlySet<string>) => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    const inset = insetRightRef.current;
-    // Framed here rather than by `zoomToFit`, which has no upper bound: the
-    // fit is capped (`FIT_MAX_ZOOM`) while the zoom by hand is not.
-    const boxes = regionRef.current?.filter((b) => b.ids.some((id) => drawnRef.current.has(id)));
-    const box =
-      boxes?.length && !ids
-        ? {
-            x: [Math.min(...boxes.map((b) => b.x)), Math.max(...boxes.map((b) => b.x + b.width))],
-            y: [Math.min(...boxes.map((b) => b.y)), Math.max(...boxes.map((b) => b.y + b.height))],
-          }
-        : engine.getGraphBbox(
-            (node) => (!ids || ids.has(node.id)) && drawnRef.current.has(node.id),
-          );
-    const { width: w, height: h } = sizeRef.current;
-    if (!box || w <= 0 || h <= 0) return;
-    const available = Math.max(1, w - inset);
-    const pad = Math.min(FIT_PADDING, available / 5, h / 5);
-    const zoom = Math.min(
-      FIT_MAX_ZOOM,
-      // No floor but a positive one: a wide hierarchy can need far less
-      // than 0.05 to fit, and a floor would leave its ends off-screen.
-      Math.max(1e-4, (available - pad * 2) / Math.max(1, box.x[1] - box.x[0])),
-      Math.max(1e-4, (h - pad * 2) / Math.max(1, box.y[1] - box.y[0])),
-    );
-    engine.centerAt(
-      (box.x[0] + box.x[1]) / 2 + inset / 2 / zoom,
-      (box.y[0] + box.y[1]) / 2,
-      durationMs,
-    );
-    engine.zoom(zoom, durationMs);
-  }, []);
+  const fit = useCallback(
+    (durationMs = 0, ids?: ReadonlySet<string>, top = insetTopRef.current) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const right = insetRightRef.current;
+      // Framed here rather than by `zoomToFit`, which has no upper bound: the
+      // fit is capped (`FIT_MAX_ZOOM`) while the zoom by hand is not.
+      const boxes = regionRef.current?.filter((b) => b.ids.some((id) => drawnRef.current.has(id)));
+      const box =
+        boxes?.length && !ids
+          ? {
+              x: [Math.min(...boxes.map((b) => b.x)), Math.max(...boxes.map((b) => b.x + b.width))],
+              y: [
+                Math.min(...boxes.map((b) => b.y)),
+                Math.max(...boxes.map((b) => b.y + b.height)),
+              ],
+            }
+          : engine.getGraphBbox(
+              (node) => (!ids || ids.has(node.id)) && drawnRef.current.has(node.id),
+            );
+      const { width: w, height: h } = sizeRef.current;
+      if (!box || w <= 0 || h <= 0) return;
+      const availableWidth = Math.max(1, w - right);
+      const availableHeight = Math.max(1, h - top);
+      const pad = Math.min(FIT_PADDING, availableWidth / 5, availableHeight / 5);
+      const zoom = Math.min(
+        FIT_MAX_ZOOM,
+        // No floor but a positive one: a wide hierarchy can need far less
+        // than 0.05 to fit, and a floor would leave its ends off-screen.
+        Math.max(1e-4, (availableWidth - pad * 2) / Math.max(1, box.x[1] - box.x[0])),
+        Math.max(1e-4, (availableHeight - pad * 2) / Math.max(1, box.y[1] - box.y[0])),
+      );
+      engine.centerAt(
+        (box.x[0] + box.x[1]) / 2 + right / 2 / zoom,
+        (box.y[0] + box.y[1]) / 2 - top / 2 / zoom,
+        durationMs,
+      );
+      engine.zoom(zoom, durationMs);
+    },
+    [],
+  );
 
   /**
    * Restart the layout.
@@ -434,7 +450,7 @@ export function GraphCanvas({
         const zoom = engineRef.current?.zoom() || 1;
         engineRef.current?.centerAt(
           node.x + insetRight / 2 / zoom,
-          node.y,
+          node.y - insetTop / 2 / zoom,
           reducedMotion ? 0 : durationMs,
         );
       },
@@ -444,10 +460,12 @@ export function GraphCanvas({
         if (!engine || !node || typeof node.x !== "number" || typeof node.y !== "number") return;
         const screen = engine.graph2ScreenCoords(node.x, node.y);
         const right = width - insetRight - REVEAL_MARGIN;
-        const bottom = height - REVEAL_MARGIN;
+        const marginY = Math.min(REVEAL_MARGIN, (height - insetTop) / 2);
+        const top = insetTop + marginY;
+        const bottom = height - marginY;
         // Signed distance out of the comfortable box, zero when inside it.
         const dx = Math.max(0, screen.x - right) + Math.min(0, screen.x - REVEAL_MARGIN);
-        const dy = Math.max(0, screen.y - bottom) + Math.min(0, screen.y - REVEAL_MARGIN);
+        const dy = Math.max(0, screen.y - bottom) + Math.min(0, screen.y - top);
         if (dx === 0 && dy === 0) return;
         const zoom = engine.zoom() || 1;
         const centre = engine.centerAt();
@@ -458,7 +476,7 @@ export function GraphCanvas({
         autoFitCancelledRef.current = true;
       },
     }),
-    [model.nodes, reducedMotion, insetRight, width, height, reheat],
+    [model.nodes, reducedMotion, insetRight, insetTop, width, height, reheat],
   );
 
   const {
@@ -551,14 +569,9 @@ export function GraphCanvas({
     );
   }, [model.nodes, entryId]);
   const measure = useMemo(() => createCaptionMeasurer(), []);
-  // Edge labels are painted at 11px when strong and 10px otherwise
-  // (`paintEdgeLabel`) — measured with the font that paints them.
-  const measureEdgeNormal = useMemo(
+  // Workspace and ordinary relationship labels use the smaller canvas font.
+  const measureSecondary = useMemo(
     () => createCaptionMeasurer("10px ui-sans-serif, system-ui, sans-serif"),
-    [],
-  );
-  const measureEdgeStrong = useMemo(
-    () => createCaptionMeasurer("11px ui-sans-serif, system-ui, sans-serif"),
     [],
   );
   const [captioned, setCaptioned] = useState<Set<string>>(() => new Set());
@@ -596,7 +609,10 @@ export function GraphCanvas({
           screen.x,
           screen.y,
           radius,
-          Math.max(measure(truncateCaption(style.caption)), measure(workspaces.get(id) ?? "")),
+          Math.max(
+            measure(truncateCaption(style.caption)),
+            measureSecondary(workspaces.get(id) ?? ""),
+          ),
           {
             lineHeight: workspaces.has(id) ? 28 : 14,
             gap: id === selectedId || id === entryId || highlights.has(id) ? 8 : 3,
@@ -634,9 +650,7 @@ export function GraphCanvas({
           source.y,
           target.x,
           target.y,
-          ((link as EngineLink).emphasis === "strong" ? measureEdgeStrong : measureEdgeNormal)(
-            text,
-          ),
+          (link.emphasis === "strong" ? measure : measureSecondary)(text),
         ),
         tier: LabelTier.Edge,
         weight: 0,
@@ -655,8 +669,7 @@ export function GraphCanvas({
     styleMap,
     isHidden,
     measure,
-    measureEdgeNormal,
-    measureEdgeStrong,
+    measureSecondary,
     workspaces,
     entryId,
     highlights,
@@ -664,7 +677,7 @@ export function GraphCanvas({
     height,
   ]);
 
-  const quickEnabled = !!(preview && quickExpand && width - insetRight > 180);
+  const quickEnabled = !!(preview && quickExpand && available > 180);
   const badges = useMemo(
     () => (quickEnabled ? model.nodes.filter((n) => drawn.has(n.id) && more?.has(n.id)) : []),
     [quickEnabled, model.nodes, drawn, more],
@@ -682,12 +695,13 @@ export function GraphCanvas({
       const offset = (r + 5) * 0.707;
       const x = Math.round(p.x + offset - 10),
         y = Math.round(p.y - offset - 10);
-      const hidden = r < 7 || x < 0 || x + 20 > width - insetRight || y < 0 || y + 20 > height;
+      const hidden =
+        r < 7 || x < 0 || x + 20 > width - insetRight || y < insetTop || y + 20 > height;
       if (el.hidden !== hidden) el.hidden = hidden;
       const t = "translate(" + x + "px, " + y + "px)";
       if (!hidden && el.style.transform !== t) el.style.transform = t;
     }
-  }, [badges, width, height, insetRight, styleMap]);
+  }, [badges, width, height, insetRight, insetTop, styleMap]);
   useEffect(positionBadges, [positionBadges]);
   const lastPlacedRef = useRef(0);
   const handleFramePre = useCallback(
@@ -750,8 +764,10 @@ export function GraphCanvas({
     autoFitCancelledRef.current = false;
 
     const deadline = Date.now() + cooldownFor(simulation.nodes.length) + FIT_TAIL_MS;
+    // Keep an ongoing settle independent of path controls opening or wrapping.
+    const top = insetTopRef.current;
     // Fit immediately so nothing is off-screen even for one frame.
-    fit();
+    fit(0, undefined, top);
     const timer = setInterval(() => {
       if (autoFitCancelledRef.current || Date.now() > deadline) {
         clearInterval(timer);
@@ -759,7 +775,7 @@ export function GraphCanvas({
       }
       // Glide, over exactly one interval: an instant re-frame every 150ms
       // while the nodes still move read as the camera jittering.
-      fit(reducedMotion ? 0 : FIT_INTERVAL_MS);
+      fit(reducedMotion ? 0 : FIT_INTERVAL_MS, undefined, top);
     }, FIT_INTERVAL_MS);
     return () => clearInterval(timer);
     // `fit` reads the drawer's width through a ref rather than taking it as a
@@ -929,7 +945,7 @@ export function GraphCanvas({
   useEffect(() => {
     close();
     return () => clearTimeout(timer.current);
-  }, [model.nodes, hiddenLabels, width, height, insetRight, close, !!preview]);
+  }, [model.nodes, hiddenLabels, width, height, insetRight, insetTop, close, !!interactivePreview]);
   function leave() {
     held.current = false;
     clearTimeout(timer.current);
@@ -937,7 +953,8 @@ export function GraphCanvas({
   }
   function hover(node: EngineNode | null) {
     setHoveredId(node ? String(node.id) : null);
-    if (!preview || held.current || quick || overBadge.current?.matches(":hover")) return;
+    if (!interactivePreview || held.current || quick || overBadge.current?.matches(":hover"))
+      return;
     if (!node) {
       leave();
       return;
@@ -986,7 +1003,6 @@ export function GraphCanvas({
     };
   }, [quick]);
   const current = quick && model.nodes.find((n) => n.id === quick.id);
-  const available = width - insetRight;
   const w = Math.min(360, available - 16);
   const shown = anchor && model.nodes.find((n) => n.id === anchor.id);
   return (
@@ -1017,7 +1033,9 @@ export function GraphCanvas({
           // a string via innerHTML, which would execute markup stored in the graph.
           nodeLabel={
             ((node: EngineNode) =>
-              preview ? null : nodeTooltip(node, styleMap, { clickShowsDetails })) as never
+              interactivePreview
+                ? null
+                : nodeTooltip(node, styleMap, { clickShowsDetails })) as never
           }
           linkLabel={
             ((link: EngineLink) =>
@@ -1123,6 +1141,7 @@ export function GraphCanvas({
               else buttons.current.delete(n.id);
             }}
             type="button"
+            hidden
             title={summaries?.get(n.id) ?? title}
             aria-description={summaries?.get(n.id)}
             aria-label={title}
@@ -1156,7 +1175,7 @@ export function GraphCanvas({
           className="absolute z-20 overflow-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none"
           style={{
             width: w,
-            maxHeight: height - 16,
+            maxHeight: Math.max(0, height - insetTop - 16),
             left: Math.max(
               8,
               Math.min(
@@ -1164,7 +1183,7 @@ export function GraphCanvas({
                 quick.x + w + 36 < available ? quick.x + 28 : quick.x - w - 28,
               ),
             ),
-            top: Math.max(8, Math.min(height - 430, quick.y - 60)),
+            top: Math.max(insetTop + 8, Math.min(height - 430, quick.y - 60)),
           }}
         >
           <div className="truncate text-xs text-muted-foreground">
@@ -1178,16 +1197,17 @@ export function GraphCanvas({
           {quickExpand(current, () => setQuick(undefined), true)}
         </div>
       )}
-      {!quick && preview && anchor && shown && width - insetRight > 100 && (
+      {!quick && interactivePreview && anchor && shown && (
         <NodePreview
           onExpand={quickEnabled ? () => openQuick(shown) : undefined}
           node={shown}
-          options={preview}
+          options={interactivePreview}
           gap={anchor.gap}
           x={anchor.x}
           y={anchor.y}
-          width={width - insetRight}
+          width={available}
           height={height}
+          insetTop={insetTop}
           caption={styleMap.styleForNode(shown).caption}
           kind={styleMap.nameForLabel(primaryLabel(shown))}
           summary={summaries?.get(shown.id)}

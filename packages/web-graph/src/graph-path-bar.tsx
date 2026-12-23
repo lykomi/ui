@@ -35,8 +35,14 @@ export function GraphPathBar({
 }) {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const current = strip.current?.querySelector('[aria-current="step"]');
-    current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const scroller = strip.current;
+    const current = scroller?.querySelector('[aria-current="step"]');
+    if (!scroller || !current) return;
+    const viewport = scroller.getBoundingClientRect();
+    const step = current.getBoundingClientRect();
+    // Reveal the step without scrolling the surrounding graph or page.
+    if (step.left < viewport.left) scroller.scrollLeft += step.left - viewport.left;
+    else if (step.right > viewport.right) scroller.scrollLeft += step.right - viewport.right;
   }, [selected?.id, start?.id, end?.id]);
   const count = path?.edges.size ?? 0;
   const steps =
