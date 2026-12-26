@@ -1,0 +1,24 @@
+name: Guidance impact
+on: [push, pull_request, merge_group]
+permissions:
+  contents: read
+jobs:
+  guidance-impact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m venv "$RUNNER_TEMP/guidance" && "$RUNNER_TEMP/guidance/bin/pip" install PyYAML==6.0.3
+      - name: Check documentation, instructions and skills
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git merge-base HEAD origin/main)
+          fi
+          "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_impact.py --base "$BASE"
+          python3 scripts/guidance.py --check
+          node scripts/sync-starter-skills.mjs --check
