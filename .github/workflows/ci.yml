@@ -53,6 +53,8 @@ jobs:
       - name: Test dependency merge policy
         run: python3 -m unittest discover -s scripts -p test_dependency_automation.py
 
+      - run: python3 scripts/guidance.py --check
+
       - name: Install deps
         run: pnpm install --frozen-lockfile
 
