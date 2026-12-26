@@ -1,5 +1,7 @@
 # LYKOMI UI
 
+[Find guidance by task](docs/README.md) · `python3 scripts/guidance.py --changed origin/main --json`
+
 [![CI](https://github.com/lykomi/ui/actions/workflows/ci.yml/badge.svg)](https://github.com/lykomi/ui/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/%40lykomi%2Fweb-ui)](https://www.npmjs.com/package/@lykomi/web-ui)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

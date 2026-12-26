@@ -1,5 +1,7 @@
 LYKOMI UI — open-source agent UI starter for the AG-UI protocol, Microsoft Agent Framework, and Microsoft Foundry. Multi-package monorepo publishing built ESM JavaScript and `.d.ts` declarations.
 
+[Find guidance by task](docs/README.md) · `python3 scripts/guidance.py --changed origin/main --json`
+
 # Vision & Architecture
 
 ```
