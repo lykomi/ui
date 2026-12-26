@@ -1,0 +1,16 @@
+{
+  "repo": "lykomi/ui",
+  "branch": "main",
+  "suite": "ui",
+  "paths": [
+    "packages/web-voice/src/adapter/*.ts",
+    "packages/web-voice/src/__tests__/*.test.ts",
+    "packages/web-voice/src/index.ts",
+    ".changeset/*.md"
+  ],
+  "issues": true,
+  "features": {
+    "voice-queue-status": "Provide a read-only indicator of pending speech in the existing speech queue, covering flush and cancellation. Reuse current voice contracts and avoid browser or visual changes. Add a new changeset with exactly one quoted package name \"@lykomi/web-voice\": patch in frontmatter followed by a blank line and one sentence.",
+    "voice-activity-summary": "Expose a pure summary of the existing relay activity events without transcript content. Add a new changeset with exactly one quoted package name \"@lykomi/web-voice\": patch in frontmatter followed by a blank line and one sentence."
+  }
+}
