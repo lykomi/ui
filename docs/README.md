@@ -28,3 +28,16 @@ Check `pnpm check:starter-skills`, `pnpm check:form-ux` and `pnpm test`.
 Include the affected package and test evidence in the PR. For a public API,
 include a changeset and verify the packed artifact before release. Product
 tenants, role administration and image rollouts belong to the consuming platform.
+
+## Review the impact of a change
+
+Every push, pull request and merge queue entry runs **Guidance impact**.
+To reproduce it from the repository root with PyYAML 6.0.3 installed, run
+`python3 scripts/guidance_impact.py --base origin/main`. Stage new files first.
+The JSON lists affected procedures, inherited instructions, skills and paths
+that need manual classification. Check those paths before handoff.
+
+Update the owning guide when behavior changes. Update instructions when the
+decision changes and regenerate skill copies from their source. Verify the
+expected outcome and the refusal case. A passing structural check alone
+cannot determine whether the advice still matches the product.
