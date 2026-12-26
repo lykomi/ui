@@ -1,0 +1,44 @@
+name: Guidance corrections
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Guidance impact"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  reconcile:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: guidance-corrections-${{ github.event.workflow_run.head_sha || github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Load trusted main generator
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the generator before enabling publication
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guidance"
+          "$RUNNER_TEMP/guidance/bin/pip" install --only-binary=:all: PyYAML==6.0.3
+          "$RUNNER_TEMP/guidance/bin/python" -B scripts/verify_guidance_sync.py
+      - name: Open a documentation draft if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/guidance/bin/python" -B scripts/guidance_pr.py'

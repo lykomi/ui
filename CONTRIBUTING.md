@@ -43,3 +43,7 @@ when it merges. Never list sibling `@lykomi/*` packages in
 Use [GitHub issues](https://github.com/lykomi/ui/issues). For
 security reports, see [`SECURITY.md`](SECURITY.md) — please don't open public
 issues for vulnerabilities.
+
+[Verify deploy inputs](docs/OPERATING_REFERENCE.md#deploy). A `push` to main can start the release workflow. Inspect the changeset scope before merge and verify the resulting version on npm before using it downstream.
+
+[Verify dev inputs](docs/OPERATING_REFERENCE.md#dev). After editing a plugin skill, run `pnpm sync:starter-skills` and `pnpm check:starter-skills`. Verify both generated agent directories before committing.
