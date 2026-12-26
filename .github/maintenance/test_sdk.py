@@ -91,6 +91,11 @@ class Patch(unittest.TestCase):
             {"number": 5},
         ]
         sdk.publish("1.2.3", "1.2.4", LOCK)
+        tree = api.call_args_list[5].args[1]["tree"]
+        self.assertEqual(
+            [entry["path"] for entry in tree], ["pnpm-lock.yaml", ".changeset/voice-lock-1-2-4.md"]
+        )
+        self.assertEqual(tree[1]["content"], "---\n---\n")
         path, body = api.call_args.args
         self.assertEqual(path, "pulls")
         self.assertTrue(body["draft"])

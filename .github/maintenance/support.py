@@ -10,7 +10,7 @@ from sdk import REPO, api
 
 TOPICS = [
     (
-        "\\b(existing react|bootstrap)\\b",
+        "\\b(existing react (app|application|project)|bootstrapshell)\\b",
         "README.md#bootstrap-an-existing-react-app",
         "Use the shell package to keep an existing React app’s routes and theme.",
     ),

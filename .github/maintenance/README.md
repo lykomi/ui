@@ -8,7 +8,7 @@ A dedicated update can isolate the SDK from an unrelated grouped upgrade.
 The trial uses a read-only token for GitHub metadata. The frozen install skips
 lifecycle scripts. A fresh job independently reconstructs the lock from main
 and compares its SHA-256 with the tested result before creating a new branch
-and a draft. It never pushes to an existing branch. Check the Actions log if
+and a draft with an empty changeset for this workspace-only update. It never pushes to an existing branch. Check the Actions log if
 a draft fails after branch creation. Existing or closed proposals for the
 same version suppress retries. Normal review and PR CI still apply.
 

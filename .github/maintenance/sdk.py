@@ -150,12 +150,16 @@ def publish(old, new, content):
     base = os.environ["GITHUB_SHA"]
     branch = BRANCH + new
     title = f"Test {SDK} {new} in the workspace"
+    changeset = Path(".changeset") / f"voice-lock-{new.replace('.', '-')}.md"
+    if changeset.exists() or changeset.is_symlink():
+        raise RuntimeError("Changeset already exists")
     tree = api(
         "git/trees",
         {
             "base_tree": api(f"git/commits/{base}")["tree"]["sha"],
             "tree": [
-                {"path": "pnpm-lock.yaml", "mode": "100644", "type": "blob", "content": content}
+                {"path": "pnpm-lock.yaml", "mode": "100644", "type": "blob", "content": content},
+                {"path": str(changeset), "mode": "100644", "type": "blob", "content": "---\n---\n"},
             ],
         },
     )

@@ -4,7 +4,7 @@ from unittest.mock import patch
 import support
 
 ISSUE = dict(
-    title="How do I use " + "voice" + "?",
+    title="How do I use voice?",
     number=7,
     state="open",
     labels=[],
@@ -18,6 +18,15 @@ ISSUE = dict(
 
 
 class Support(unittest.TestCase):
+    def test_bootstrap_disambiguation(self):
+        for topic in ("use Bootstrap CSS", "bootstrap a new app"):
+            self.assertIsNone(support.reply(ISSUE | {"title": f"How do I {topic}?"}))
+        for topic in ("use bootstrapShell", "add this to an existing React app"):
+            self.assertIn(
+                "README.md#bootstrap-an-existing-react-app",
+                support.reply(ISSUE | {"title": f"How do I {topic}?"}),
+            )
+
     def test_selective(self):
         self.assertIn("https://github.com/" + support.REPO, support.reply(ISSUE))
         for change in (
