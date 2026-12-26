@@ -11,5 +11,8 @@
   "issues": true,
   "features": {
     "voice-activity-summary": "Expose a pure summary of the existing relay activity events without transcript content. Add a new changeset with exactly one quoted package name \"@lykomi/web-voice\": patch in frontmatter followed by a blank line and one sentence."
-  }
+  },
+  "retired": [
+    "feature-voice-queue-status"
+  ]
 }
