@@ -1,0 +1,35 @@
+{
+  "admin": {
+    "guide": "SECURITY.md",
+    "sources": [".github/workflows/ci.yml"],
+    "check": "Keep reports private and verify the review path.",
+    "policy": [".github/workflows/ci.yml"],
+    "related": ["docs/BOT_CODE_REVIEW.md", "docs/README.md"],
+    "required": ["pull_request"],
+    "example": "docs/README.md"
+  },
+  "deploy": {
+    "guide": "CONTRIBUTING.md",
+    "sources": [".github/workflows/release-npm.yml"],
+    "check": "Verify changesets and published packages before downstream use.",
+    "policy": [".github/workflows/release-npm.yml"],
+    "related": [],
+    "required": ["push"],
+    "example": "CONTRIBUTING.md"
+  },
+  "dev": {
+    "guide": "CONTRIBUTING.md",
+    "sources": ["package.json"],
+    "check": "Verify the canonical plugin and both starter copies.",
+    "policy": ["scripts/sync-starter-skills.mjs"],
+    "related": ["docs/README.md"],
+    "required": ["sync:starter-skills", "check:starter-skills"],
+    "example": "CONTRIBUTING.md"
+  },
+  "copies": {
+    "plugins/lykomi-ui/skills/": [
+      "packages/create-lykomi-app/template/_agents/skills/",
+      "packages/create-lykomi-app/template/_claude/skills/"
+    ]
+  }
+}

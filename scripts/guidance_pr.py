@@ -1,0 +1,182 @@
+"""Publish a draft from approved generators on main. Never checkout or run PR code."""
+
+import base64
+import functools
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from guidance_sync import ROOT, git, plan, read
+
+PREFIX = "docs/guidance-sync-"
+TITLE = "Refresh operating guidance from repository sources"
+BODY = """Review the generated admin, deployment and development references against the source revision. Check the owning procedures and run Guidance impact before merging. Changes to permissions, releases and environments require separate review.
+
+Stage scope is documentation only. No deployment.
+
+Release impact: none"""
+
+
+def api(route, payload=None):
+    command = ["gh", "api", "repos/{owner}/{repo}/" + route]
+    if payload is not None:
+        command += ["--input", "-"]
+    return json.loads(
+        subprocess.check_output(
+            command,
+            input=json.dumps(payload).encode() if payload is not None else None,
+            cwd=ROOT,
+        )
+    )
+
+
+def target(event, repo, main):
+    if "workflow_run" not in event:
+        return "main", main
+    run = event["workflow_run"]
+    if (
+        run["event"] != "pull_request"
+        or run["head_repository"]["full_name"] != repo
+        or run["path"] != ".github/workflows/guidance-impact.yml"
+        or len(run["pull_requests"]) != 1
+    ):
+        return None
+    pr = api("pulls/" + str(int(run["pull_requests"][0]["number"])))
+    head = pr["head"]
+    if (
+        pr["state"] != "open"
+        or pr["base"]["ref"] != "main"
+        or head["repo"]["full_name"] != repo
+        or head["sha"] != run["head_sha"]
+        or head["ref"].startswith(PREFIX)
+        or head["ref"] == "main"
+        or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./-]{0,180}", head["ref"])
+    ):
+        return None
+    return head["ref"], head["sha"]
+
+
+def changes(sha):
+    # The allowlist and generator always come from main. Read data as Git blobs.
+    config = json.loads(read("scripts/guidance_sources.json"))
+    files = set(
+        git(
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "-z",
+            sha,
+            "--",
+            ".agents/skills",
+            ".claude/skills",
+            "plugins/lykomi-ui/skills",
+            "packages/create-lykomi-app/template/_agents/skills",
+            "packages/create-lykomi-app/template/_claude/skills",
+        ).split("\0")
+    )
+
+    @functools.lru_cache(maxsize=256)
+    def get(path):
+        entry = git("ls-tree", sha, "--", path)
+        if not entry:
+            return ""
+        if (
+            not entry.startswith("100644 blob ")
+            or int(git("cat-file", "-s", f"{sha}:{path}")) > 512000
+        ):
+            raise ValueError("Unexpected source mode or size")
+        return git("cat-file", "blob", f"{sha}:{path}")
+
+    if get("scripts/guidance_sources.json") != read(
+        "scripts/guidance_sources.json"
+    ) or get("scripts/guidance_sync.py") != read("scripts/guidance_sync.py"):
+        raise ValueError("Generator changed. Regenerate on the source branch.")
+    return plan(config, files, get)
+
+
+def publish(base, sha, updates):
+    if not updates:
+        print("Guidance matches the selected sources.")
+        return
+    if len(updates) > 50 or sum(len(s) for s in updates.values()) > 750000:
+        raise ValueError("Review large changes manually")
+    branch = PREFIX + sha
+    owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
+    if api(f"pulls?state=all&head={owner}:{branch}"):
+        print("This revision already has a proposal.")
+        return
+    if api("commits/" + base)["sha"] != sha:
+        raise ValueError("Source moved before publication")
+    parent = api("git/commits/" + sha)
+    entries = []
+    for path, body in sorted(updates.items()):
+        if path not in {
+            "AGENTS.md",
+            "docs/OPERATING_REFERENCE.md",
+        } and not re.fullmatch(
+            r"(?:\.(?:agents|claude)|packages/create-lykomi-app/template/_(?:agents|claude))/skills/[a-z0-9-]+/SKILL.md",
+            path,
+        ):
+            raise ValueError("Outside documentation allowlist")
+        entries.append(dict(path=path, mode="100644", type="blob", content=body))
+    tree = api("git/trees", dict(base_tree=parent["tree"]["sha"], tree=entries))
+    commit = api("git/commits", dict(message=TITLE, tree=tree["sha"], parents=[sha]))
+    refs = api("git/matching-refs/heads/" + branch)
+    if not refs:
+        api("git/refs", dict(ref="refs/heads/" + branch, sha=commit["sha"]))
+    else:
+        existing = api("git/commits/" + refs[0]["object"]["sha"])
+        if (
+            refs[0]["ref"] != "refs/heads/" + branch
+            or existing["tree"]["sha"] != tree["sha"]
+            or [p["sha"] for p in existing["parents"]] != [sha]
+        ):
+            raise ValueError("Existing branch differs. Never overwrite it.")
+    if api("commits/" + base)["sha"] != sha:
+        raise ValueError("Source moved during publication")
+    pr = api("pulls", dict(title=TITLE, body=BODY, head=branch, base=base, draft=True))
+    print("Opened guidance draft", int(pr["number"]))
+
+
+def main():
+    if (
+        os.environ["GITHUB_REF"] != "refs/heads/main"
+        or git("rev-parse", "HEAD").strip() != os.environ["GITHUB_SHA"]
+    ):
+        raise ValueError("Expected trusted main")
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    selected = target(event, os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"])
+    if not selected:
+        return
+    base, sha = selected
+    if not re.fullmatch("[a-f0-9]{40}", sha):
+        raise ValueError("Invalid source revision")
+    if base != "main":
+        # Fetch objects only. Never persist authentication or materialize candidate files.
+        auth = base64.b64encode(
+            ("x-access-token:" + os.environ["GH_TOKEN"]).encode()
+        ).decode()
+        subprocess.run(
+            [
+                "git",
+                "--config-env=http.https://github.com/.extraheader=READ_HEADER",
+                "fetch",
+                "--no-tags",
+                "--no-recurse-submodules",
+                "--depth=1",
+                "origin",
+                sha,
+            ],
+            cwd=ROOT,
+            env={**os.environ, "READ_HEADER": "AUTHORIZATION: basic " + auth},
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    publish(base, sha, changes(sha))
+
+
+if __name__ == "__main__":
+    main()
