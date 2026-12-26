@@ -1,5 +1,9 @@
 name: Guidance impact
-on: [push, pull_request, merge_group]
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
 permissions:
   contents: read
 jobs:
@@ -19,6 +23,8 @@ jobs:
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             BASE=$(git merge-base HEAD origin/main)
           fi
+          "$RUNNER_TEMP/guidance/bin/python" scripts/verify_guidance_sync.py
+          "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_sync.py --base "$BASE"
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_impact.py --base "$BASE"
           python3 scripts/guidance.py --check
           node scripts/sync-starter-skills.mjs --check

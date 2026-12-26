@@ -4,13 +4,13 @@ Choose a task before loading a package. For the instruction chain and references
 run `python3 scripts/guidance.py --paths packages/web-ui/src/index.ts --json`.
 Use `--changed origin/main` for tracked edits. Check unmapped files separately.
 
-| Task     | Affected files                                      | Read in order                                                                                                                                  |
-| -------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`    | `packages/*` `examples/*`                           | [Contribution workflow](../CONTRIBUTING.md) · [Package boundaries](../AGENTS.md) · [Test commands](../package.json)                            |
-| `forms`  | `docs/FORM_UX.md` `packages/web-primitives/*`       | [Form contract](FORM_UX.md) · [Verification](FORM_UX_VERIFICATION.md) · [Browser skill](../plugins/lykomi-ui/skills/lykomi-verify-ui/SKILL.md) |
-| `agent`  | `plugins/*` `packages/create-lykomi-app/template/*` | [API verification](../plugins/lykomi-ui/skills/lykomi-verify-agent-apis/SKILL.md) · [Starter generation](../scripts/sync-starter-skills.mjs)   |
-| `admin`  | `.github/workflows/ci.yml` `SECURITY.md`            | [Security reporting](../SECURITY.md) · [Review rules](BOT_CODE_REVIEW.md) · [CI](../.github/workflows/ci.yml)                                  |
-| `deploy` | `.changeset/*` `.github/workflows/release-npm.yml`  | [Versioning](../CONTRIBUTING.md) · [Package checks](../scripts/check-packages.mjs) · [Publication](../.github/workflows/release-npm.yml)       |
+| Task     | Affected files                                                                                                                                                                                                       | Read in order                                                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev`    | `packages/*` `examples/*`                                                                                                                                                                                            | [Contribution workflow](../CONTRIBUTING.md) · [Package boundaries](../AGENTS.md) · [Test commands](../package.json)                            |
+| `forms`  | `docs/FORM_UX.md` `packages/web-primitives/*`                                                                                                                                                                        | [Form contract](FORM_UX.md) · [Verification](FORM_UX_VERIFICATION.md) · [Browser skill](../plugins/lykomi-ui/skills/lykomi-verify-ui/SKILL.md) |
+| `agent`  | `scripts/*guidance*` `.github/workflows/guidance-*` `docs/README.md` `docs/OPERATING_REFERENCE.md` `.agents/skills/*` `.claude/skills/*` `AGENTS.md` `CLAUDE.md` `plugins/*` `packages/create-lykomi-app/template/*` | [API verification](../plugins/lykomi-ui/skills/lykomi-verify-agent-apis/SKILL.md) · [Starter generation](../scripts/sync-starter-skills.mjs)   |
+| `admin`  | `.github/workflows/ci.yml` `SECURITY.md`                                                                                                                                                                             | [Security reporting](../SECURITY.md) · [Review rules](BOT_CODE_REVIEW.md) · [CI](../.github/workflows/ci.yml)                                  |
+| `deploy` | `.changeset/*` `.github/workflows/release-npm.yml`                                                                                                                                                                   | [Versioning](../CONTRIBUTING.md) · [Package checks](../scripts/check-packages.mjs) · [Publication](../.github/workflows/release-npm.yml)       |
 
 ## Decision rules
 
@@ -29,6 +29,28 @@ Include the affected package and test evidence in the PR. For a public API,
 include a changeset and verify the packed artifact before release. Product
 tenants, role administration and image rollouts belong to the consuming platform.
 
+## Automatic corrections
+
+Use the [operating reference](OPERATING_REFERENCE.md) to check admin, deploy and dev inputs. The [source map](../scripts/guidance_sources.json) pairs each procedure with its implementation and examples. Run these checks from the repository root with PyYAML 6.0.3 installed.
+
+```bash
+python3 scripts/verify_guidance_sync.py
+python3 scripts/guidance_sync.py --write
+python3 scripts/guidance_sync.py --base origin/main
+```
+
+Review the diff against the operating reference. The generator maintains that page, one marked line in AGENTS.md, the maintain-guidance skill and both starter copies of each plugin `SKILL.md`. Claude imports AGENTS.md.
+
+| Changed source                           | How to refresh                                            | Verification                                         |
+| ---------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| Plugin `SKILL.md`                        | Accept the reviewed correction or run the generator above | `pnpm check:starter-skills`                          |
+| Bundled references or other plugin files | Run `pnpm sync:starter-skills` after updating the source  | `pnpm check:starter-skills`                          |
+| Form UX contract                         | Run `pnpm sync:form-ux`                                   | `pnpm check:form-ux` and `pnpm check:starter-skills` |
+
+A removed or renamed skill requires manual review of its old copies. Keep policy in the owning procedure. For a watched change with no behavioral impact, explain why in a PR line starting with `Guidance unchanged:` followed by at least 30 characters. Reviewers verify the explanation. Generated drift always fails the check.
+
+Guidance corrections runs on main pushes and daily. A failed same-repository PR check can also produce a draft against its source branch. Only the trusted main generator runs. Inspect the draft, run the usual checks and obtain independent review. The workflow never approves or merges. For forks, a changed generator, missing evidence or a deliberately closed draft, regenerate locally. Never include credentials in a report.
+
 ## Review the impact of a change
 
 Every push, pull request and merge queue entry runs **Guidance impact**.
@@ -41,3 +63,5 @@ Update the owning guide when behavior changes. Update instructions when the
 decision changes and regenerate skill copies from their source. Verify the
 expected outcome and the refusal case. A passing structural check alone
 cannot determine whether the advice still matches the product.
+
+[Verify admin inputs](OPERATING_REFERENCE.md#admin). Keep sensitive reports in the private advisory channel. The public `pull_request` checks are for reviewing a publishable fix.
