@@ -39,7 +39,15 @@ python3 scripts/guidance_sync.py --write
 python3 scripts/guidance_sync.py --base origin/main
 ```
 
-Review the diff. The generator owns the operating reference, the marked line in AGENTS.md, the maintain-guidance skill and the listed skill mirrors. Claude imports AGENTS.md. Keep policy and explanations in the owning procedure. When a watched policy file changes, update the corresponding procedure or include a line beginning with `Guidance unchanged:` and a specific reason of at least 30 characters in the PR body. Reviewers verify that explanation. It cannot waive generated drift.
+Review the diff against the operating reference. The generator maintains that page, one marked line in AGENTS.md, the maintain-guidance skill and both starter copies of each plugin `SKILL.md`. Claude imports AGENTS.md.
+
+| Changed source                           | How to refresh                                            | Verification                                         |
+| ---------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| Plugin `SKILL.md`                        | Accept the reviewed correction or run the generator above | `pnpm check:starter-skills`                          |
+| Bundled references or other plugin files | Run `pnpm sync:starter-skills` after updating the source  | `pnpm check:starter-skills`                          |
+| Form UX contract                         | Run `pnpm sync:form-ux`                                   | `pnpm check:form-ux` and `pnpm check:starter-skills` |
+
+A removed or renamed skill requires manual review of its old copies. Keep policy in the owning procedure. For a watched change with no behavioral impact, explain why in a PR line starting with `Guidance unchanged:` followed by at least 30 characters. Reviewers verify the explanation. Generated drift always fails the check.
 
 Guidance corrections runs on main pushes and daily. A failed same-repository PR check can also produce a draft against its source branch. Only the trusted main generator runs. Inspect the draft, run the usual checks and obtain independent review. The workflow never approves or merges. For forks, a changed generator, missing evidence or a deliberately closed draft, regenerate locally. Never include credentials in a report.
 
