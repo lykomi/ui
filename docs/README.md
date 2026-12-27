@@ -95,6 +95,8 @@ The inventory combines each role's guide, related manuals, prose bindings
 and `manuals` in `scripts/guidance_sources.json`. Add new runbooks there.
 The local model compares each passage with up to three relevant excerpts
 from the declared sources, policy files and repository instructions.
+Use `handbook_sources` in `scripts/guidance_sources.json` to bind a manual to specific implementation files. Any change to a bound file selects that manual. Recheck proposals against all retrieved excerpts.
+
 No external inference service receives repository text. Form UX and its generated process guide are review-only. Edit the source and regenerate all copies together.
 
 Read the shard summaries. **Unknown** means the model lacks evidence.

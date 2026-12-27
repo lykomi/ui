@@ -1,4 +1,8 @@
 {
+  "handbook_sources": {
+    "docs/README.md": [".github/workflows/guidance-corrections.yml"],
+    "docs/CI_QUEUE.md": [".github/main-queue.json"]
+  },
   "review_only": ["docs/PROCESS_GUIDE.md", "docs/FORM_UX.md"],
   "admin": {
     "guide": "SECURITY.md",

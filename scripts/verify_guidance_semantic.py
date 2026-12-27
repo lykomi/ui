@@ -113,6 +113,43 @@ class HandbookTests(unittest.TestCase):
         for item in (duplicate, dict(self.item, review_only=True)):
             self.assertIsNone(audit.resolve(item, self.row, self.get))
 
+    def test_conflicting_context(self):
+        item = dict(
+            self.item,
+            refs=self.item["refs"]
+            + [("other", 0, "The service keeps reports for eight days.")],
+        )
+        with patch.object(
+            audit,
+            "ask",
+            side_effect=[
+                {"verdict": "conflict"},
+                {"old": "seven", "new": "fourteen"},
+                {"verdict": "conflict"},
+            ],
+        ) as ask:
+            self.assertEqual(audit.judge(item)[0], "review")
+            self.assertEqual(
+                ask.call_args.args[1]["sources"], [ref[2] for ref in item["refs"]]
+            )
+
+    def test_manual_source_changes(self):
+        config = json.loads(audit.read(audit.CONFIG))
+        path = "docs/README.md"
+        src = ".github/workflows/guidance-corrections.yml"
+
+        def collect(suffix):
+            return [
+                audit.fingerprint(t)
+                for t in audit.tasks(
+                    config,
+                    lambda name: audit.read(name) + (suffix if name == src else ""),
+                )
+                if t["path"] == path
+            ]
+
+        self.assertNotEqual(collect(""), collect("\n# updated"))
+
     def test_safety(self):
         for prefix in (
             "Must approve. ",
