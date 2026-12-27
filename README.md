@@ -32,7 +32,9 @@ LYKOMI UI is an independent open-source project, not a Microsoft product.
 
 ## Quick Start
 
-**Requirements:** Node.js 22+ and pnpm · [uv](https://docs.astral.sh/uv/) (runs the FastAPI agent service) · Azure CLI signed in with `az login` (the agent authenticates to Foundry via `DefaultAzureCredential`).
+**Requirements:** Node.js <!-- fact:dev-node -->22<!-- /fact:dev-node -->+ and pnpm · [uv](https://docs.astral.sh/uv/) (runs the FastAPI agent service) · Azure CLI signed in with `az login` (the agent authenticates to Foundry via `DefaultAzureCredential`).
+
+Use the workspace pin <!-- fact:workspace-pnpm -->pnpm@10.23.0<!-- /fact:workspace-pnpm --> when reproducing an install with Corepack.
 
 ```bash
 npm create lykomi-app my-app     # scaffolds + installs

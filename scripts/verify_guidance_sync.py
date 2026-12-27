@@ -108,7 +108,15 @@ class GuidanceTests(unittest.TestCase):
                 b = original.index(right, a)
                 dirty = (
                     original[:a]
-                    + ("`stale`" if field == "required_inputs" else "stale")
+                    + (
+                        "pnpm@0.0.0"
+                        if field == "packageManager"
+                        else "`stale`"
+                        if field.startswith("choices.")
+                        or field
+                        in {"required_inputs", "GLOBAL_ROLE_ACTIONS", "BUILT_IN_ROLES"}
+                        else "stale"
+                    )
                     + original[b:]
                 )
 
@@ -148,6 +156,36 @@ class GuidanceTests(unittest.TestCase):
         files["form.yml"] = files["form.yml"].replace("extra", "bad.key")
         with self.assertRaises(ValueError):
             revise(config, files.get)
+
+    def test_reworded_claims_and_unsafe_replacements(self):
+        from guidance_prose import revise
+
+        left, right = "<!-- fact:mode -->", "<!-- /fact:mode -->"
+        config = {
+            "prose": [["deploy", "README.md", "form.yml", "choices.mode", left, right]]
+        }
+        body = f"An editor changed this sentence. {left}`old`{right} needs approval."
+        files = {
+            "README.md": body,
+            "form.yml": "on: {workflow_dispatch: {inputs: {mode: {type: choice, options: [plan, apply], default: plan}}}}",
+        }
+        self.assertEqual(
+            revise(config, files.get)["README.md"],
+            body.replace("`old`", "`plan`, `apply`"),
+        )
+        for bad in (
+            body + right,
+            body.replace(right, ""),
+            body.replace("`old`", "keep this paragraph"),
+        ):
+            with self.assertRaises(ValueError):
+                revise(config, {**files, "README.md": bad}.get)
+        for bad in ("plan", "bad.key", "bad value"):
+            with self.assertRaises(ValueError):
+                revise(
+                    config,
+                    {**files, "form.yml": files["form.yml"].replace("apply", bad)}.get,
+                )
 
     def test_change_inputs(self):
         job = """on:
