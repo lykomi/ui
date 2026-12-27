@@ -31,5 +31,24 @@
       "packages/create-lykomi-app/template/_agents/skills/",
       "packages/create-lykomi-app/template/_claude/skills/"
     ]
-  }
+  },
+  "prose": [
+    [
+      "admin",
+      "docs/README.md",
+      ".github/workflows/ci.yml",
+      "node-version",
+      "The quality job runs on Node.js ",
+      ". Use its runtime when reproducing a failed check."
+    ],
+    [
+      "deploy",
+      "CONTRIBUTING.md",
+      ".github/workflows/release-npm.yml",
+      "node-version",
+      "The package release job uses Node.js ",
+      ". Verify the package contents under that runtime."
+    ],
+    ["dev", "README.md", "package.json", "node", "**Requirements:** Node.js ", "+ and pnpm"]
+  ]
 }

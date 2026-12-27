@@ -48,11 +48,14 @@ class GuidanceTests(unittest.TestCase):
             files = {
                 "scripts/guidance_sources.json",
                 "scripts/guidance_sync.py",
+                "scripts/guidance_prose.py",
                 "AGENTS.md",
             }
             for role in sync.ROLES:
                 files.update(self.config[role]["sources"])
                 files.add(self.config[role]["guide"])
+            for _, manual, source, *_ in self.config["prose"]:
+                files.update([manual, source])
             for name in files:
                 dest = root / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +64,16 @@ class GuidanceTests(unittest.TestCase):
                 sync.git("init", "-q")
                 sync.git("add", ".")
                 tree = sync.git("write-tree").strip()
+                # Exercise the actual Git-blob reader on stale prose, even on a clean main.
+                _, manual, _, _, left, right = self.config["prose"][0]
+                body = sync.read(manual)
+                a = body.index(left) + len(left)
+                b = body.index(right, a)
+                (root / manual).write_text(body[:a] + "STALE" + body[b:])
+                sync.git("add", manual)
+                tree = sync.git("write-tree").strip()
                 updates = bot.changes(tree)
+                self.assertIn(manual, updates)
                 self.assertIn(sync.REFERENCE, updates)
                 self.assertIn(".agents/" + sync.SKILL, updates)
                 for name, body in updates.items():
@@ -84,6 +96,58 @@ class GuidanceTests(unittest.TestCase):
                         bot.changes(new),
                         {t + "new/SKILL.md": "new canonical skill" for t in targets},
                     )
+
+    def test_repair_authored_sentences(self):
+        from guidance_prose import revise
+
+        for rule in self.config["prose"]:
+            role, path, source, field, left, right = rule
+            with self.subTest(role=role, path=path):
+                original = revise(self.config, sync.read).get(path, sync.read(path))
+                a = original.index(left) + len(left)
+                b = original.index(right, a)
+                dirty = (
+                    original[:a]
+                    + ("`stale`" if field == "required_inputs" else "stale")
+                    + original[b:]
+                )
+
+                def get(p):
+                    return dirty if p == path else sync.read(p)
+
+                self.assertEqual(revise(self.config, get)[path], original)
+                with self.assertRaises(ValueError):
+                    revise(
+                        self.config,
+                        lambda p: dirty + dirty if p == path else sync.read(p),
+                    )
+
+    def test_changed_evidence(self):
+        from guidance_prose import revise
+
+        config = {
+            "prose": [
+                [
+                    "admin",
+                    "docs/README.md",
+                    "form.yml",
+                    "required_inputs",
+                    "Form needs ",
+                    ".",
+                ]
+            ]
+        }
+        files = {
+            "docs/README.md": "Before. Form needs `name`. After.",
+            "form.yml": "on: {workflow_dispatch: {inputs: {name: {required: true}, extra: {required: true}, other: {required: false}}}}",
+        }
+        self.assertEqual(
+            revise(config, files.get),
+            {"docs/README.md": "Before. Form needs `name`, `extra`. After."},
+        )
+        files["form.yml"] = files["form.yml"].replace("extra", "bad.key")
+        with self.assertRaises(ValueError):
+            revise(config, files.get)
 
     def test_change_inputs(self):
         job = """on:
@@ -111,10 +175,17 @@ class GuidanceTests(unittest.TestCase):
             sync.roles(body.replace('{"read"}', "danger()"))
 
     def test_idempotent(self):
+        from guidance_prose import revise
+
+        normalized = revise(self.config, sync.read)
         initial = sync.outputs(self.config, sync.read)
 
         def get(name):
-            return initial[name] if name in initial else sync.read(name)
+            return (
+                initial[name]
+                if name in initial
+                else normalized.get(name, sync.read(name))
+            )
 
         self.assertFalse(sync.plan(self.config, [], get))
         for name in initial:

@@ -207,7 +207,10 @@ def mirrors(config, files):
 
 
 def plan(config, files, get):
+    from guidance_prose import revise
+
     expected = outputs(config, get)
+    expected.update(revise(config, get))
     for source, target in mirrors(config, files):
         body = get(source)
         if not body.strip():

@@ -89,6 +89,8 @@ def changes(sha):
             raise ValueError("Unexpected source mode or size")
         return git("cat-file", "blob", f"{sha}:{path}")
 
+    if get("scripts/guidance_prose.py") != read("scripts/guidance_prose.py"):
+        raise ValueError("Review changed handbook logic")
     if get("scripts/guidance_sources.json") != read(
         "scripts/guidance_sources.json"
     ) or get("scripts/guidance_sync.py") != read("scripts/guidance_sync.py"):
@@ -111,13 +113,34 @@ def publish(base, sha, updates):
         raise ValueError("Source moved before publication")
     parent = api("git/commits/" + sha)
     entries = []
+    config = json.loads(read("scripts/guidance_sources.json"))
+    manuals = {rule[1] for rule in config["prose"]}
+    evidence = []
+    for role, manual, source, field, *_ in config["prose"]:
+        if manual in updates:
+            evidence.append(f"- {role} · `{manual}` ← `{source}` ({field})")
+    description = BODY
+    if evidence:
+        description = BODY.replace(
+            "Stage scope",
+            "Check the proposed prose against these sources at `"
+            + sha
+            + "`.\n\n"
+            + "\n".join(evidence)
+            + "\n\nStage scope",
+        )
     for path, body in sorted(updates.items()):
-        if path not in {
-            "AGENTS.md",
-            "docs/OPERATING_REFERENCE.md",
-        } and not re.fullmatch(
-            r"(?:\.(?:agents|claude)|packages/create-lykomi-app/template/_(?:agents|claude))/skills/[a-z0-9-]+/SKILL.md",
-            path,
+        if (
+            path not in manuals
+            and path
+            not in {
+                "AGENTS.md",
+                "docs/OPERATING_REFERENCE.md",
+            }
+            and not re.fullmatch(
+                r"(?:\.(?:agents|claude)|packages/create-lykomi-app/template/_(?:agents|claude))/skills/[a-z0-9-]+/SKILL.md",
+                path,
+            )
         ):
             raise ValueError("Outside documentation allowlist")
         entries.append(dict(path=path, mode="100644", type="blob", content=body))
@@ -136,7 +159,9 @@ def publish(base, sha, updates):
             raise ValueError("Existing branch differs. Never overwrite it.")
     if api("commits/" + base)["sha"] != sha:
         raise ValueError("Source moved during publication")
-    pr = api("pulls", dict(title=TITLE, body=BODY, head=branch, base=base, draft=True))
+    pr = api(
+        "pulls", dict(title=TITLE, body=description, head=branch, base=base, draft=True)
+    )
     print("Opened guidance draft", int(pr["number"]))
 
 
