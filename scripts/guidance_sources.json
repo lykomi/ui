@@ -38,17 +38,48 @@
       "docs/README.md",
       ".github/workflows/ci.yml",
       "node-version",
-      "The quality job runs on Node.js ",
-      ". Use its runtime when reproducing a failed check."
+      "<!-- fact:admin-node-version -->",
+      "<!-- /fact:admin-node-version -->"
     ],
     [
       "deploy",
       "CONTRIBUTING.md",
       ".github/workflows/release-npm.yml",
       "node-version",
-      "The package release job uses Node.js ",
-      ". Verify the package contents under that runtime."
+      "<!-- fact:deploy-node-version -->",
+      "<!-- /fact:deploy-node-version -->"
     ],
-    ["dev", "README.md", "package.json", "node", "**Requirements:** Node.js ", "+ and pnpm"]
+    [
+      "dev",
+      "README.md",
+      "package.json",
+      "node",
+      "<!-- fact:dev-node -->",
+      "<!-- /fact:dev-node -->"
+    ],
+    [
+      "dev",
+      "README.md",
+      "package.json",
+      "packageManager",
+      "<!-- fact:workspace-pnpm -->",
+      "<!-- /fact:workspace-pnpm -->"
+    ],
+    [
+      "admin",
+      "docs/README.md",
+      "package.json",
+      "packageManager",
+      "<!-- fact:admin-pnpm -->",
+      "<!-- /fact:admin-pnpm -->"
+    ],
+    [
+      "deploy",
+      "CONTRIBUTING.md",
+      "package.json",
+      "packageManager",
+      "<!-- fact:release-pnpm -->",
+      "<!-- /fact:release-pnpm -->"
+    ]
   ]
 }

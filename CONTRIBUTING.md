@@ -44,7 +44,9 @@ Use [GitHub issues](https://github.com/lykomi/ui/issues). For
 security reports, see [`SECURITY.md`](SECURITY.md) — please don't open public
 issues for vulnerabilities.
 
-The package release job uses Node.js 24. Verify the package contents under that runtime.
+The package release job uses Node.js <!-- fact:deploy-node-version -->24<!-- /fact:deploy-node-version -->. Verify the package contents under that runtime.
+
+Use <!-- fact:release-pnpm -->pnpm@10.23.0<!-- /fact:release-pnpm --> for the local package check before submitting a release change.
 
 [Verify deploy inputs](docs/OPERATING_REFERENCE.md#deploy). A `push` to main can start the release workflow. Inspect the changeset scope before merge and verify the resulting version on npm before using it downstream.
 
