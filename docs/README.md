@@ -74,13 +74,14 @@ Reproduce dependency reports with the repository pin <!-- fact:admin-pnpm -->pnp
 
 The `prose` entries in [the source map](../scripts/guidance_sources.json) connect statements in ordinary Markdown to repository facts. The daily audit and change checks read those facts again. A correction draft shows the owning role, source and field. Review the surrounding explanation and any conditional requirements. A workflow default never authorizes an operation.
 
-To cover another sentence, bind its role, file, source, field and unique markers. Run `python3 scripts/verify_guidance_sync.py` and `python3 scripts/guidance_sync.py --write`, then inspect the diff. Missing or repeated wording stops publication. Update the wording and its binding together. Unmapped explanations, exceptions and approval decisions still require review.
+To track a new fact, copy an entry from `scripts/guidance_sources.json`.
+Bind its role, file, source and field to a unique pair of HTML comments
+around a literal or list. Keep the markers intact when rewriting the paragraph.
+Run `python3 scripts/verify_guidance_sync.py` and
+`python3 scripts/guidance_sync.py --write`, then inspect the diff.
 
-For editable prose, bind a literal or list between paired HTML comments with
-the same fact name. Use an existing entry in `scripts/guidance_sources.json`
-as a template. Authors can rewrite the surrounding paragraph. The scheduled
-check and the PR check read the source again. Missing or duplicate markers,
-unexpected text and ambiguous choices require review. Inspect the proposed
-diff and keep permission decisions and exceptions in the owning procedure.
+Missing or duplicate markers, unexpected text and ambiguous choices stop
+publication. Review unbound explanations, exceptions and approval decisions
+in the owning procedure.
 
 The Runtime skills job checks the supported minimum agent dependencies on a single CPU. Quality and Neo4j preset retain full runners for browser and service checks. If a smaller runner fails, inspect the job log and restore the previous runner when necessary. All three checks still run on PRs and main.
