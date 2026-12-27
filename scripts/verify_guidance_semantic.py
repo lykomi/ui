@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import guidance_semantic as audit
+import guidance_pr as bot
 
 
 class HandbookTests(unittest.TestCase):
@@ -149,6 +150,61 @@ class HandbookTests(unittest.TestCase):
             ]
 
         self.assertNotEqual(collect(""), collect("\n# updated"))
+
+    @patch.dict(os.environ, GITHUB_REPOSITORY="team/project")
+    def test_publication(self):
+        sha = "d" * 40
+        citations = ["- `docs/README.md:4` ← `AGENTS.md:5`"]
+        updates = {"docs/README.md": "changed"}
+        writes = []
+        blocker = dict(
+            head=dict(
+                ref=bot.PREFIX + "semantic-test", repo=dict(full_name="fork/project")
+            )
+        )
+
+        def fake(route, body=None):
+            if route.startswith("pulls?state=open"):
+                return [blocker] * 100 if route.endswith("page=1") else [last]
+            if route.startswith(("git/matching", "pulls?")):
+                return []
+            if body is not None:
+                writes.append((route, body))
+            return dict(sha=sha, tree=dict(sha=sha), number=11)
+
+        last = dict(
+            head=dict(
+                ref=bot.PREFIX + "semantic-other", repo=dict(full_name="team/project")
+            )
+        )
+        with patch.object(bot, "api", side_effect=fake):
+            bot.publish("main", sha, updates, citations=citations)
+            self.assertFalse(writes)
+            last["head"]["repo"] = None
+            for base, files in (
+                ("topic", updates),
+                ("main", {"AGENTS.md": "x"}),
+                ("main", {"other.md": "x"}),
+            ):
+                with self.assertRaises(ValueError):
+                    bot.publish(base, sha, files, citations=citations)
+            config = json.loads(audit.read(audit.CONFIG))
+            config["review_only"] = list(updates)
+            with (
+                patch.object(bot, "read", return_value=json.dumps(config)),
+                self.assertRaises(ValueError),
+            ):
+                bot.publish("main", sha, updates, citations=citations)
+            self.assertFalse(writes)
+            bot.publish("main", sha, updates, citations=citations)
+            self.assertEqual(
+                [x[0] for x in writes],
+                ["git/trees", "git/commits", "git/refs", "pulls"],
+            )
+            draft = writes[-1][1]
+            self.assertTrue(draft["draft"])
+            self.assertEqual(draft["base"], "main")
+            self.assertIn(citations[0], draft["body"])
 
     def test_safety(self):
         for prefix in (

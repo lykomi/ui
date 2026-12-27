@@ -140,7 +140,10 @@ def publish(base, sha, updates, *, citations=None):
         while True:
             pulls = api(f"pulls?state=open&base=main&per_page=100&page={page}")
             if any(
-                other["head"]["ref"].startswith(PREFIX + "semantic-") for other in pulls
+                (other["head"].get("repo") or {}).get("full_name")
+                == os.environ["GITHUB_REPOSITORY"]
+                and other["head"]["ref"].startswith(PREFIX + "semantic-")
+                for other in pulls
             ):
                 print("Review the existing semantic proposal before another draft.")
                 return

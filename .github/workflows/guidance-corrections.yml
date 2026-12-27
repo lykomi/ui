@@ -99,7 +99,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 8
     concurrency:
-      group: guidance-corrections-${{ github.event.workflow_run.head_sha || github.sha }}
+      # Serialize main publication across revisions. PR repairs keep their own group.
+      group: guidance-corrections-${{ github.event.workflow_run.head_sha || 'main' }}
       cancel-in-progress: false
     permissions:
       contents: write
