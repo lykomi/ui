@@ -64,4 +64,12 @@ decision changes and regenerate skill copies from their source. Verify the
 expected outcome and the refusal case. A passing structural check alone
 cannot determine whether the advice still matches the product.
 
+The quality job runs on Node.js 22. Use its runtime when reproducing a failed check.
+
 [Verify admin inputs](OPERATING_REFERENCE.md#admin). Keep sensitive reports in the private advisory channel. The public `pull_request` checks are for reviewing a publishable fix.
+
+## How handbook corrections work
+
+The `prose` entries in [the source map](../scripts/guidance_sources.json) connect statements in ordinary Markdown to repository facts. The daily audit and change checks read those facts again. A correction draft shows the owning role, source and field. Review the surrounding explanation and any conditional requirements. A workflow default never authorizes an operation.
+
+To cover another sentence, bind its role, file, source, field and unique surrounding words. Run `python3 scripts/verify_guidance_sync.py` and `python3 scripts/guidance_sync.py --write`, then inspect the diff. Missing or repeated wording stops publication. Update the wording and its binding together. Unmapped explanations, exceptions and approval decisions still require review.
