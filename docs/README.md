@@ -95,7 +95,7 @@ The inventory combines each role's guide, related manuals, prose bindings
 and `manuals` in `scripts/guidance_sources.json`. Add new runbooks there.
 The local model compares each passage with up to three relevant excerpts
 from the declared sources, policy files and repository instructions.
-No external inference service receives repository text.
+No external inference service receives repository text. Form UX and its generated process guide are review-only. Edit the source and regenerate all copies together.
 
 Read the shard summaries. **Unknown** means the model lacks evidence.
 **Review** points to a possible contradiction that needs a decision. A

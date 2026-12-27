@@ -125,6 +125,7 @@ def publish(base, sha, updates, *, citations=None):
 
         if (
             base != "main"
+            or set(updates).intersection(config.get("review_only", []))
             or not citations
             or not set(updates) <= set(inventory(config)[0])
         ):
@@ -135,10 +136,17 @@ def publish(base, sha, updates, *, citations=None):
             *citations,
         ]
         # Never reset an earlier proposal or open a competing draft.
-        for other in api("pulls?state=open&base=main&per_page=100"):
-            if other["head"]["ref"].startswith(PREFIX + "semantic-"):
+        page = 1
+        while True:
+            pulls = api(f"pulls?state=open&base=main&per_page=100&page={page}")
+            if any(
+                other["head"]["ref"].startswith(PREFIX + "semantic-") for other in pulls
+            ):
                 print("Review the existing semantic proposal before another draft.")
                 return
+            if len(pulls) < 100:
+                break
+            page += 1
     description = BODY
     if evidence:
         description = BODY.replace(

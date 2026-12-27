@@ -99,6 +99,20 @@ class HandbookTests(unittest.TestCase):
             ):
                 self.assertEqual(audit.judge(self.item)[0], "review")
 
+    def test_ambiguous_evidence_and_read_only_manuals(self):
+        duplicate = dict(
+            self.item,
+            refs=[("policy", 0, self.source + "\nAccess ends after fourteen days.")],
+        )
+        with patch.object(
+            audit,
+            "ask",
+            side_effect=[{"verdict": "conflict"}, {"old": "seven", "new": "fourteen"}],
+        ):
+            self.assertEqual(audit.judge(duplicate), ["review"])
+        for item in (duplicate, dict(self.item, review_only=True)):
+            self.assertIsNone(audit.resolve(item, self.row, self.get))
+
     def test_safety(self):
         for prefix in (
             "Must approve. ",

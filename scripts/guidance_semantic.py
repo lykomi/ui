@@ -113,7 +113,14 @@ def tasks(config, get=read):
             refs = [
                 x[:3] for x in sorted(pool, key=score, reverse=True)[:3] if score(x) > 0
             ]
-            yield dict(path=path, roles=roles, start=start, text=text, refs=refs)
+            yield dict(
+                path=path,
+                roles=roles,
+                start=start,
+                text=text,
+                refs=refs,
+                review_only=path in config.get("review_only", []),
+            )
 
 
 def fingerprint(item):
@@ -228,6 +235,8 @@ def judge(item):
         return ["review"]
     k = candidates[0]
     ref = refs[k]
+    if ref.count(new) != 1:
+        return ["review"]
     if classify(text.replace(old, new), [ref]) != "consistent":
         return ["review", k]
     a, b = text.index(old), ref.index(new)
@@ -322,6 +331,8 @@ def resolve(item, row, get=read):
         or old == new
         or a + n > len(item["text"])
         or b + m > len(ref)
+        or item.get("review_only")
+        or sum(raw.count(new) for _, _, raw in item["refs"]) != 1
         or item["text"].count(old) != 1
         or protected(body, start, start + n)
     ):
