@@ -84,4 +84,29 @@ Missing or duplicate markers, unexpected text and ambiguous choices stop
 publication. Review unbound explanations, exceptions and approval decisions
 in the owning procedure.
 
+### Audit unmarked handbook text
+
+Open **Guidance corrections** on main. The selection summary lists every manual
+and role. A push compares changed passages and their retrieved evidence.
+Monday's scheduled run and a manual dispatch cover the full inventory. The
+daily deterministic checks still run independently of model availability.
+
+The inventory combines each role's guide, related manuals, prose bindings
+and `manuals` in `scripts/guidance_sources.json`. Add new runbooks there.
+The local model compares each passage with up to three relevant excerpts
+from the declared sources, policy files and repository instructions.
+No external inference service receives repository text.
+
+Read the shard summaries. **Unknown** means the model lacks evidence.
+**Review** points to a possible contradiction that needs a decision. A
+consistent result is a model assessment of the selected excerpts, never
+proof of correctness. An incomplete shard blocks semantic publication.
+
+For an eligible correction, the model checks the revised passage again.
+The publisher reconstructs the edit from the original text and the cited
+source. It proposes a draft for review. Check the source line and its scope
+before merging. Resolve an existing draft or deterministic drift first,
+then rerun on current main. Review permissions, safety rules, commands and
+ambiguous policy manually. No audit authorizes an operational change.
+
 The Runtime skills job checks the supported minimum agent dependencies on a single CPU. Quality and Neo4j preset retain full runners for browser and service checks. If a smaller runner fails, inspect the job log and restore the previous runner when necessary. All three checks still run on PRs and main.

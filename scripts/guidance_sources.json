@@ -15,7 +15,8 @@
     "policy": [".github/workflows/release-npm.yml"],
     "related": [],
     "required": ["push"],
-    "example": "CONTRIBUTING.md"
+    "example": "CONTRIBUTING.md",
+    "manuals": ["docs/CI_QUEUE.md"]
   },
   "dev": {
     "guide": "CONTRIBUTING.md",
@@ -24,7 +25,13 @@
     "policy": ["scripts/sync-starter-skills.mjs"],
     "related": ["docs/README.md"],
     "required": ["sync:starter-skills", "check:starter-skills"],
-    "example": "CONTRIBUTING.md"
+    "example": "CONTRIBUTING.md",
+    "manuals": [
+      "docs/PROCESS_GUIDE.md",
+      "docs/VOICE.md",
+      "docs/FORM_UX.md",
+      "docs/FORM_UX_VERIFICATION.md"
+    ]
   },
   "copies": {
     "plugins/lykomi-ui/skills/": [

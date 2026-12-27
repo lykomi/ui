@@ -98,13 +98,14 @@ def changes(sha):
     return plan(config, files, get)
 
 
-def publish(base, sha, updates):
+def publish(base, sha, updates, *, citations=None):
     if not updates:
         print("Guidance matches the selected sources.")
         return
     if len(updates) > 50 or sum(len(s) for s in updates.values()) > 750000:
         raise ValueError("Review large changes manually")
-    branch = PREFIX + sha
+    semantic = citations is not None
+    branch = PREFIX + ("semantic-" if semantic else "") + sha
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     if api(f"pulls?state=all&head={owner}:{branch}"):
         print("This revision already has a proposal.")
@@ -119,6 +120,25 @@ def publish(base, sha, updates):
     for role, manual, source, field, *_ in config["prose"]:
         if manual in updates:
             evidence.append(f"- {role} · `{manual}` ← `{source}` ({field})")
+    if semantic:
+        from guidance_semantic import inventory
+
+        if (
+            base != "main"
+            or not citations
+            or not set(updates) <= set(inventory(config)[0])
+        ):
+            raise ValueError("Invalid semantic correction scope")
+        manuals = set(updates)
+        evidence = [
+            "Offline model proposals. Confirm scope and meaning for each source line.",
+            *citations,
+        ]
+        # Never reset an earlier proposal or open a competing draft.
+        for other in api("pulls?state=open&base=main&per_page=100"):
+            if other["head"]["ref"].startswith(PREFIX + "semantic-"):
+                print("Review the existing semantic proposal before another draft.")
+                return
     description = BODY
     if evidence:
         description = BODY.replace(
@@ -160,7 +180,14 @@ def publish(base, sha, updates):
     if api("commits/" + base)["sha"] != sha:
         raise ValueError("Source moved during publication")
     pr = api(
-        "pulls", dict(title=TITLE, body=description, head=branch, base=base, draft=True)
+        "pulls",
+        dict(
+            title=TITLE + (" (semantic review)" if semantic else ""),
+            body=description,
+            head=branch,
+            base=base,
+            draft=True,
+        ),
     )
     print("Opened guidance draft", int(pr["number"]))
 
@@ -200,7 +227,13 @@ def main():
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    publish(base, sha, changes(sha))
+    deterministic = changes(sha)
+    publish(base, sha, deterministic)
+    if base == "main" and os.getenv("SEMANTIC_REPORTS") and not deterministic:
+        from guidance_semantic import propose
+
+        updates, citations = propose(Path(os.environ["SEMANTIC_REPORTS"]))
+        publish(base, sha, updates, citations=citations)
 
 
 if __name__ == "__main__":
