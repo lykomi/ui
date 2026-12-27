@@ -83,20 +83,28 @@ def words(body):
 
 def tasks(config, get=read):
     manuals, sources = inventory(config)
+    direct = config.get("handbook_sources", {})
+    if not direct.keys() <= manuals.keys():
+        raise ValueError("Evidence declared for unknown handbook")
     groups = {}
     for path in sorted(manuals):
         roles = tuple(sorted(manuals[path]))
-        if roles not in groups:
+        extra = tuple(sorted(direct.get(path, [])))
+        group = roles, extra
+        if group not in groups:
             pool = []
             freq = collections.Counter()
-            for src in sorted(set.union(*(sources[r] for r in roles))):
+            for src in sorted(set(extra).union(*(sources[r] for r in roles))):
                 for start, raw in chunks(get(src), 520):
                     terms = words(raw)
                     freq.update(terms)
                     pool.append((src, start, raw, terms))
             weights = {w: math.log(1 + len(pool) / n) for w, n in freq.items()}
-            groups[roles] = pool, weights
-        pool, weights = groups[roles]
+            signatures = {
+                src: hashlib.sha256(get(src).encode()).hexdigest() for src in extra
+            }
+            groups[group] = pool, weights, signatures
+        pool, weights, signatures = groups[group]
         body = get(path)
         if not body.strip() or not pool:
             raise ValueError("Empty handbook or evidence")
@@ -119,6 +127,7 @@ def tasks(config, get=read):
                 start=start,
                 text=text,
                 refs=refs,
+                source_revisions=signatures,
                 review_only=path in config.get("review_only", []),
             )
 
@@ -237,7 +246,7 @@ def judge(item):
     ref = refs[k]
     if ref.count(new) != 1:
         return ["review"]
-    if classify(text.replace(old, new), [ref]) != "consistent":
+    if classify(text.replace(old, new), refs) != "consistent":
         return ["review", k]
     a, b = text.index(old), ref.index(new)
     while old and new and old[0] == new[0] and old[0].isspace():
