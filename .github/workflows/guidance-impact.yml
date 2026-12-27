@@ -6,9 +6,13 @@ on:
   merge_group:
 permissions:
   contents: read
+# Supersede stale PR checks only. Keep every push and merge-queue check.
+concurrency:
+  group: guidance-impact-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   guidance-impact:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

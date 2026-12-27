@@ -73,3 +73,5 @@ The quality job runs on Node.js 22. Use its runtime when reproducing a failed ch
 The `prose` entries in [the source map](../scripts/guidance_sources.json) connect statements in ordinary Markdown to repository facts. The daily audit and change checks read those facts again. A correction draft shows the owning role, source and field. Review the surrounding explanation and any conditional requirements. A workflow default never authorizes an operation.
 
 To cover another sentence, bind its role, file, source, field and unique surrounding words. Run `python3 scripts/verify_guidance_sync.py` and `python3 scripts/guidance_sync.py --write`, then inspect the diff. Missing or repeated wording stops publication. Update the wording and its binding together. Unmapped explanations, exceptions and approval decisions still require review.
+
+The Runtime skills job checks the supported minimum agent dependencies on a single CPU. Quality and Neo4j preset retain full runners for browser and service checks. If a smaller runner fails, inspect the job log and restore the previous runner when necessary. All three checks still run on PRs and main.
