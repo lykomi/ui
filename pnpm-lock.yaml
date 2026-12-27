@@ -375,7 +375,7 @@ importers:
     dependencies:
       "@iloveagents/foundry-voice-live-react":
         specifier: ^0.7.0
-        version: 0.7.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 0.7.3(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       "@lykomi/agent":
         specifier: workspace:^
         version: link:../agent
@@ -1141,10 +1141,10 @@ packages:
         integrity: sha512-JZHlwdID+dy+lTgbYC8NEC4zeugqeYsc6jewvzb4c58kHauJn+X7rNwQjxz5p2qSjqaEeQoLkCIQ9v/H4PK0/w==,
       }
 
-  "@iloveagents/foundry-voice-live-react@0.7.0":
+  "@iloveagents/foundry-voice-live-react@0.7.3":
     resolution:
       {
-        integrity: sha512-7xQAtEPXeFJdPVoaj4peDHFPqbCzviWddriEtDm0uqNul2PnBY4q2qyuGCefqgrso1eAxC5XG0qxFoYlWCCuwg==,
+        integrity: sha512-lMxoiRGlzsueivS6q994C/a6fZglwmpcbnT7M+usKnEqMPZHSLgKYETpTrKHDF/RXSxZyfa3pG0ftCqdyY4TfQ==,
       }
     peerDependencies:
       react: ">=16.8.0"
@@ -6941,7 +6941,7 @@ snapshots:
       "@iconify/types": 2.0.0
       import-meta-resolve: 4.2.0
 
-  "@iloveagents/foundry-voice-live-react@0.7.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)":
+  "@iloveagents/foundry-voice-live-react@0.7.3(react-dom@19.2.5(react@19.2.5))(react@19.2.5)":
     dependencies:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
