@@ -7,12 +7,14 @@ name: CI
 on:
   push:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -32,7 +34,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: pnpm
+          package-manager-cache: false
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - id: packages
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-v1-${{ runner.os }}-${{ runner.arch }}-22-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
+      - name: Record exact dependency cache hit
+        run: echo "pnpm cache hit = ${{ steps.packages.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
 
       # Cheapest gate, so it runs as early as it can — but after Node is
       # pinned, since the runner's default Node need not satisfy engines.node,
@@ -50,6 +61,16 @@ jobs:
           node scripts/check-sensitive-terms.mjs \
             --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
 
+      - name: Scan queued commit messages
+        if: github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+          TIP: ${{ github.event.merge_group.head_sha }}
+        run: |
+          test "$TIP" = "$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$BASE" "$TIP"
+          node scripts/check-sensitive-terms.mjs --range "$BASE..$TIP"
+
       - name: Test dependency merge policy
         run: python3 -m unittest discover -s scripts -p test_dependency_automation.py
 
@@ -57,6 +78,12 @@ jobs:
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
+      - name: Populate the shared store from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ steps.packages.outputs.cache-primary-key }}
 
       - name: Build + lint + typecheck + unit tests
         run: pnpm test
@@ -125,7 +152,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: pnpm
+          package-manager-cache: false
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - id: packages
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-v1-${{ runner.os }}-${{ runner.arch }}-22-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
+      - name: Record exact dependency cache hit
+        run: echo "pnpm cache hit = ${{ steps.packages.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: astral-sh/setup-uv@v5
         with:

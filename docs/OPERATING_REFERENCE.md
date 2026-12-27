@@ -8,7 +8,7 @@ Generated from tracked sources. Read the procedure before choosing an operation.
 
 ### [ci.yml](../.github/workflows/ci.yml)
 
-Events — `pull_request`, `push`
+Events — `merge_group`, `pull_request`, `push`
 
 ## Deploy
 
