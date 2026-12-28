@@ -116,6 +116,27 @@ def canonical(config, get=read):
     return manuals
 
 
+def choose_evidence(hits, identifiers):
+    """Preserve the best exact source and a second owner within three excerpts."""
+    refs = hits[:3]
+    if identifiers and not any(names(raw) & identifiers for _, _, raw in refs):
+        anchor = next((x for x in hits[3:] if names(x[2]) & identifiers), None)
+        if anchor:
+            refs[1] = anchor
+    if len(refs) == 3 and len({ref[0] for ref in refs}) == 1:
+        other = next((x for x in hits if x[0] != refs[0][0]), None)
+        if other:
+            # Never displace the only excerpt containing a named flag or symbol.
+            slot = (
+                1
+                if names(refs[2][2]) & identifiers
+                and not any(names(t) & identifiers for _, _, t in refs[:2])
+                else 2
+            )
+            refs[slot] = other
+    return refs
+
+
 def tasks(config, get=read):
     from guidance_vectors import Embeddings, features
 
@@ -178,13 +199,7 @@ def tasks(config, get=read):
                 key=lambda pair: -pair[0],
             )
             hits = [ref for rank, ref in ranked if rank > 0]
-            refs = hits[:3]
-            # Reserve one slot for independent context when the top hits all
-            # come from one file. Do not select an unrelated zero-score hit.
-            if len(refs) == 3 and len({ref[0] for ref in refs}) == 1:
-                other = next((x for x in hits[3:] if x[0] != refs[0][0]), None)
-                if other:
-                    refs[-1] = other
+            refs = choose_evidence(hits, identifiers)
             yield dict(
                 path=path,
                 roles=roles,
@@ -554,6 +569,65 @@ def propose(directory):
     return updates, citations
 
 
+# These labels route human review. They never turn weak evidence into approval.
+RISKS = {
+    "destructive": r"--force\b|\b(?:prune|drop|delet(?:e|ion)|purge|wipe|erase|löschen|uninstall|reset|destroy|remove|revoke)\b",
+    "access": r"\b(?:admin|acl|grant|revoke|administrator|privilege|permissions?|roles?|credentials?|secrets?|rbac|zugriff)\b",
+    "release": r"\b(?:prod|production|release|deploy(?:ment)?|publish|promotion|confirm.write|promote|canary|rollback|apply|provision)\b",
+}
+
+
+def shared_sections(items):
+    """Report exact repeated long sections for owner review without copying text."""
+    from guidance_vectors import sections
+
+    owners = collections.defaultdict(list)
+    for path in sorted({i["path"] for i in items}):
+        for line, _, body in sections(read(path)):
+            if len(body.strip()) >= 400:
+                key = hashlib.sha256(body.strip().encode()).hexdigest()
+                owners[key].append([path, line])
+    return [
+        dict(id=k, locations=v)
+        for k, v in sorted(owners.items())
+        if len({x[0] for x in v}) > 1
+    ]
+
+
+def triage(item, status):
+    text = item["text"]
+    risks = [
+        key
+        for key, pattern in RISKS.items()
+        if re.search(pattern, text.replace("_", " "), re.I)
+    ]
+    refs = [raw for _, _, raw in item["refs"]]
+    literals = names(text)
+    overlap = literals.intersection(names("\n".join(refs)))
+    if not refs:
+        evidence = "missing-source"
+    elif status == "review":
+        evidence = "possible-contradiction"
+    elif literals and not overlap:
+        evidence = "missing-identifier"
+    elif re.search(r"https?://", text):
+        evidence = "external-reference"
+    elif not literals:
+        evidence = "prose"
+    else:
+        evidence = "inconclusive-context"
+    priority = (
+        "P0"
+        if risks and status == "review"
+        else "P1"
+        if risks or status == "review"
+        else "P2"
+    )
+    return dict(
+        priority=priority, risks=risks, evidence=evidence, identifier_hits=len(overlap)
+    )
+
+
 def review_queue(items, rows, get=read):
     """Preserve every occurrence. Group only identical claims with the same verdict."""
     if len(items) != len(rows):
@@ -577,9 +651,12 @@ def review_queue(items, rows, get=read):
             (status, digest), dict(id=digest, status=status, occurrences=[])
         )
         path = item["path"]
+        routing = triage(item, status)
+        group["priority"] = min(group.get("priority", "P2"), routing["priority"])
         refs = [[src, line(src, start)] for src, start, _ in item["refs"]]
         group["occurrences"].append(
             dict(
+                **routing,
                 manual=path,
                 line=line(path, item["start"]),
                 roles=item["roles"],
@@ -596,7 +673,10 @@ def review_queue(items, rows, get=read):
                 read_only=item.get("review_only", False),
             )
         )
-    return sorted(groups.values(), key=lambda g: (g["status"] == "unknown", g["id"]))
+    return sorted(
+        groups.values(),
+        key=lambda g: (g["priority"], g["status"] == "unknown", g["id"]),
+    )
 
 
 def prepare():

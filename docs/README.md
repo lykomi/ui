@@ -133,6 +133,22 @@ Check the cited implementation before acting.
   separately. A draft also needs an isolated check of its cited excerpt,
   independent human or agent review and green CI.
 
+Start with the P0 groups in the repository's review queue. They flag possible
+conflicts about access, destructive operations or releases. P1 covers other
+conflicts and uncertain high-impact instructions. Inspect P2 for remaining
+evidence gaps. These are routing hints, never authorization or confirmed defects.
+The evidence field distinguishes missing sources, unmatched identifiers,
+external references and prose. Check the owning implementation before editing.
+Review `shared_sections` for repeated sections of 400 characters or more
+across manuals. Keep a single owner when the procedures have the same scope.
+
+With a Shell version listing `search` in `lykomi agent --help`, use
+`lykomi agent search "deployment" --role deploy --json` from the repository
+root. It searches declared guides offline using local context vectors.
+For a source filter or newly discovered guide, use the Python command above.
+The operating contract in `scripts/guidance_sources.json` pins critical
+configuration values. Review the procedure before accepting a changed pin.
+
 For multilingual neural retrieval, the first audit shard creates `dense.json`
 with pinned multilingual E5 small weights on a CPU without network access.
 Download the matching `local-e5-v1` artifact for a trusted main revision.
@@ -148,7 +164,6 @@ python3 scripts/guidance_index.py "Wer darf veröffentlichen?" --limit 3 \
 
 Omit `--vectors` to rebuild from the checkout. Use `--save-vectors PATH` to
 persist that build. The standard search and source checker work without E5.
-
 
 Direct links in [the source map](../scripts/guidance_sources.json) select
 the whole manual when a bound file changes. Role sources provide context.

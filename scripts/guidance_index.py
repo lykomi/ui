@@ -2,7 +2,7 @@
 
 import argparse
 import hashlib
-from guidance_vectors import Embeddings, features, sections
+from guidance_vectors import Embeddings, features, sections, TOPICS, Retrieval
 import copy
 import json
 from pathlib import Path
@@ -14,21 +14,6 @@ from guidance_semantic import CONFIG, ROLES, ROOT, canonical, inventory, read
 # Keep customer content, internal plans and generated references outside discovery.
 SHELVES = {"docs", "packages/eomi-cli/docs", "apps/spaces/docs"}
 EXCLUDED = {"AGENTS.md", "CLAUDE.md", "SKILL.md", "OPERATING_REFERENCE.md"}
-TOPICS = {
-    "access": "permissions permission roles role denied login identity authorize zugriff rechte berechtigung berechtigungen anmeldung",
-    "draft": "draft preview app apply maker publish publication entwurf vorschau veröffentlichen veröffentlichung",
-    "deploy": "deploy deployment rollout provision promotion release rollback ausrollen bereitstellung rücknahme freigabe",
-    "verify": "check tests validation verify lint prüfen testen validieren",
-    "agent": "agents agent coding skill skills instructions codex claude anweisungen agenten",
-    "cost": "cost costs spend billing usage budget kosten abrechnung verbrauch",
-    "setup": "setup installation install starter bootstrap scaffold einrichten start erstellen",
-    "retention": "purge retention expiry prune cleanup löschen aufbewahrung bereinigung",
-}
-ALIASES = {
-    word: topic
-    for topic, terms in TOPICS.items()
-    for word in (topic + " " + terms).split()
-}
 
 
 def discover(config, names):
@@ -69,14 +54,6 @@ def current():
         .split("\0")
     )
     return discover(json.loads(read(CONFIG)), tracked)
-
-
-def tokens(text):
-    return set(re.findall(r"[^\W_]+", text.casefold()))
-
-
-def topics(terms):
-    return {ALIASES[t] for t in terms if t in ALIASES}
 
 
 def graph(config):
@@ -128,7 +105,7 @@ def graph(config):
         )
 
 
-class LocalIndex:
+class LocalIndex(Retrieval):
     def __init__(self, nodes, cache=None):
         self.dense = None
         self.nodes = list(nodes)
@@ -178,50 +155,6 @@ class LocalIndex:
                 f,
                 separators=(",", ":"),
             )
-
-    def search(self, query, role=None, source=None, hybrid=True):
-        wanted = tokens(query)
-
-        def eligible(n):
-            return (not role or role in n["roles"]) and (
-                not source or source in n["sources"] + n["role_sources"]
-            )
-
-        if not wanted:
-            return [n for n in self.nodes if eligible(n)]
-        scores = self.model.scores(features(query)) if hybrid else {}
-        neural = self.dense.scores(query) if self.dense and hybrid else None
-        best = {}
-        for i, (node, line, heading, body) in enumerate(self.rows):
-            if not eligible(node):
-                continue
-            path = node["manual"]
-            title = Path(path).stem
-            terms = tokens(heading + " " + title)
-            exact = len(terms & wanted)
-            semantic = len(topics(terms) & topics(wanted))
-            route = len(set(node.get("topics", ())) & topics(wanted))
-            lexical = 4 * exact + semantic + 6 * route + 2 * len(tokens(title) & wanted)
-            phrase = query.strip().casefold()
-            if lexical and phrase in heading.casefold():
-                lexical += 3
-            literal = hybrid and len(phrase) >= 4 and phrase in body.casefold()
-            vector = scores.get(i, 0)
-            cosine = neural[i] if neural is not None else None
-            dense = 40 * max(0, cosine - 0.72) if cosine is not None else 0
-            score = round(lexical + 20 * vector + (12 if literal else 0) + dense, 6)
-            if score and score > best.get(path, {}).get("score", 0):
-                best[path] = dict(
-                    node,
-                    line=line,
-                    heading=heading[:140],
-                    score=score,
-                    lexical=lexical,
-                    embedding=vector,
-                    cosine=cosine,
-                    literal=bool(literal),
-                )
-        return sorted(best.values(), key=lambda x: (-x["score"], x["manual"]))
 
 
 def search(nodes, query, role=None, source=None):

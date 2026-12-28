@@ -245,7 +245,7 @@ def receipt(directory):
             f"{role} | {len(subset)} | {totals['unknown']} | {totals['review']} | {totals['edit']}"
         )
         values.extend([totals["unknown"], totals["review"]])
-    from guidance_semantic import review_queue
+    from guidance_semantic import review_queue, shared_sections
 
     groups = review_queue(items, rows)
     summary.extend(
@@ -254,9 +254,25 @@ def receipt(directory):
             f"Review queue · {len(groups)} groups, {sum(len(g['occurrences']) for g in groups)} locations. Download review-queue.json from the numeric receipt artifact.",
         ]
     )
+    priorities = {
+        key: sum(
+            len(group["occurrences"]) for group in groups if group["priority"] == key
+        )
+        for key in ("P0", "P1", "P2")
+    }
+    summary.append(
+        "Review order · "
+        + " · ".join(f"{key} {count}" for key, count in priorities.items())
+    )
     (Path(os.environ["RUNNER_TEMP"]) / "review-queue.json").write_text(
         json.dumps(
-            dict(schema=1, revision=os.environ.get("GITHUB_SHA"), groups=groups),
+            dict(
+                schema=1,
+                revision=os.environ.get("GITHUB_SHA"),
+                groups=groups,
+                priorities=priorities,
+                shared_sections=shared_sections(full),
+            ),
             separators=(",", ":"),
         )
     )

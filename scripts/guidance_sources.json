@@ -158,9 +158,23 @@
     ["admin", "vulnerability reporting", "SECURITY.md"],
     ["deploy", "merge_group", "docs/CI_QUEUE.md"],
     ["dev", "Mikrofon voice", "docs/VOICE.md"],
-    ["dev", "Wizards and process guidance", "docs/FORM_UX.md"]
+    ["dev", "Wizards and process guidance", "docs/FORM_UX.md"],
+    ["admin", "Security policy", "SECURITY.md"],
+    ["admin", "Bot code review", "docs/BOT_CODE_REVIEW.md"],
+    ["deploy", "Changesets npm package release", "CONTRIBUTING.md"],
+    ["deploy", "merge queue", "docs/CI_QUEUE.md"],
+    ["dev", "Verify form UX", "docs/FORM_UX_VERIFICATION.md"],
+    ["dev", "voice audio adapter", "docs/VOICE.md"]
   ],
   "generated_sections": {
     "docs/PROCESS_GUIDE.md": ["docs/FORM_UX.md", "## Wizards and process guidance"]
-  }
+  },
+  "operating_contract": [
+    ".github/workflows/release-npm.yml",
+    {
+      "permissions.id-token": "write",
+      "on.push.branches": ["main"],
+      "concurrency.cancel-in-progress": "false"
+    }
+  ]
 }
