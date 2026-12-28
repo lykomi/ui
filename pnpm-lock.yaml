@@ -44,8 +44,8 @@ importers:
         specifier: ^1.0.5
         version: 1.0.5(zod@4.6.7)
       "@azure/msal-browser":
-        specifier: ^5.0.0
-        version: 5.8.0
+        specifier: ^5.32.0
+        version: 5.32.0
       jsdom:
         specifier: ^28.1.0
         version: 28.1.0
@@ -332,11 +332,11 @@ importers:
         specifier: ^0.15.1
         version: 0.15.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(immer@11.1.18)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(use-sync-external-store@1.6.0(react@19.2.5))
       "@azure/msal-browser":
-        specifier: ^5.0.0
-        version: 5.8.0
+        specifier: ^5.32.0
+        version: 5.32.0
       "@azure/msal-react":
-        specifier: ^5.0.0
-        version: 5.3.1(@azure/msal-browser@5.8.0)(react@19.2.5)
+        specifier: ^5.9.1
+        version: 5.9.1(@azure/msal-browser@5.32.0)(react@19.2.5)
       "@types/react":
         specifier: ^19.2.2
         version: 19.2.14
@@ -551,28 +551,28 @@ packages:
       "@types/react":
         optional: true
 
-  "@azure/msal-browser@5.8.0":
+  "@azure/msal-browser@5.32.0":
     resolution:
       {
-        integrity: sha512-X7IZV77bN56l7sbLjkcbQJX1t3U4tgxqztDr/XFbUcUfKk+z2FavcLgKP+OYUNj0wl/pEEtV9lldW9siY8BuHQ==,
+        integrity: sha512-y1d1a7pmVUU9Wm3QrZA5Ci0eO2wcdFsp3kpOb7qOTBeM2VdMJqWXdFKAvZep+CqyNecuZn854aKLIS9W8efkhw==,
       }
     engines: { node: ">=0.8.0" }
 
-  "@azure/msal-common@16.5.1":
+  "@azure/msal-common@16.18.1":
     resolution:
       {
-        integrity: sha512-WS9w9SfI8SEYO7mTnxGeZ3UwQfhAVYCWglYF2/7GNx3ioHiAs2gPkl9eSwVs8cPrmiGh+zi9ai/OOKoq4cyzDw==,
+        integrity: sha512-TIVEKteNU/wwaGYhdxr399oRfE/J9XR4tJVW5SSrh5q97sSrjT/FMuJtZx1YrXaRO1zd1vEFreZWEStiL29Hcg==,
       }
     engines: { node: ">=0.8.0" }
 
-  "@azure/msal-react@5.3.1":
+  "@azure/msal-react@5.9.1":
     resolution:
       {
-        integrity: sha512-yR6BFVPyufFDg9qmtCxqpqMH3axxz/9hBL5ZO7zqMH9X9dZvjhcuAO5BL6zhS33VVPpNEZhJflU0LW1NHI2lIw==,
+        integrity: sha512-84L/RpzZHwNdvRsd3k/9jebwH8RgcIt7tHCmdGV6eeuKNFTo5WFKL+MzffLsFhY3FFtojXVXjwZ/oDXJobVA0w==,
       }
     engines: { node: ">=20" }
     peerDependencies:
-      "@azure/msal-browser": ^5.8.0
+      "@azure/msal-browser": ^5.32.0
       react: ^16.8.0 || ^17 || ^18 || ^19.2.1
 
   "@babel/code-frame@7.29.0":
@@ -6613,15 +6613,15 @@ snapshots:
     optionalDependencies:
       "@types/react": 19.2.14
 
-  "@azure/msal-browser@5.8.0":
+  "@azure/msal-browser@5.32.0":
     dependencies:
-      "@azure/msal-common": 16.5.1
+      "@azure/msal-common": 16.18.1
 
-  "@azure/msal-common@16.5.1": {}
+  "@azure/msal-common@16.18.1": {}
 
-  "@azure/msal-react@5.3.1(@azure/msal-browser@5.8.0)(react@19.2.5)":
+  "@azure/msal-react@5.9.1(@azure/msal-browser@5.32.0)(react@19.2.5)":
     dependencies:
-      "@azure/msal-browser": 5.8.0
+      "@azure/msal-browser": 5.32.0
       react: 19.2.5
 
   "@babel/code-frame@7.29.0":
