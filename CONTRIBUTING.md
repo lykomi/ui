@@ -33,11 +33,13 @@ when it merges. Never list sibling `@lykomi/*` packages in
 `peerDependencies` — see the "Never do" section of `AGENTS.md` for why.
 
 If later changesets arrive while a version PR is merging, an approved operator
-can dispatch **Release npm** on `main` with `versioned_sha` set to the current
-main commit and `versioned_packages` set to the exact approved
-space-separated `package@version` list. The job verifies all unpublished
-workspace versions against that list. Pending changesets are set aside only
-in the publishing checkout and stay on `main` for the next version PR.
+can dispatch **Release npm** on `main` in `versioned` mode. Set
+`versioned_sha` to the current main commit and `versioned_packages` to the
+exact approved space-separated `package@version` list. The job packs and
+publishes only the approved versions after the full release checks. It
+checks that the approved commit is still on the tip of `main` before each
+publication. Pending changesets go through the next normal Version PR.
+The `changesets` dispatch mode runs the same process as a push to `main`.
 
 ## Checks that must be green
 

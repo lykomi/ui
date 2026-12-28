@@ -22,6 +22,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      mode:
+        description: Select the release operation
+        type: choice
+        options: [versioned, changesets]
+        default: versioned
       versioned_sha:
         description: Exact current main commit containing the approved package versions
         type: string
@@ -33,23 +38,68 @@ concurrency:
   group: release-npm
   cancel-in-progress: false
 
-permissions:
-  contents: write # changesets action commits version bumps
-  pull-requests: write # changesets action opens Version Packages PR
-  id-token: write # required for future npm Trusted Publishing OIDC
+permissions: {}
 
 jobs:
   release:
     name: Version + Publish
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.mode == 'changesets')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Quality gate
+        run: pnpm test
+
+      - name: Check npm package contents
+        run: pnpm pack:check
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke generated starter in browser
+        run: pnpm smoke:starter:browser
+
+      - name: Create Version PR or publish
+        uses: changesets/action@v1
+        with:
+          version: pnpm changeset:version
+          publish: pnpm changeset:publish
+          commit: "chore: version packages"
+          title: "chore: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # NPM_TOKEN intentionally omitted — Trusted Publishing uses the
+          # OIDC token from `id-token: write` above; no static secret needed.
+
+  versioned:
+    name: Publish approved versions
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'versioned'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Verify the approved publication commit
-        if: inputs.versioned_sha != '' || inputs.versioned_packages != ''
         env:
           VERSIONED_SHA: ${{ inputs.versioned_sha }}
           VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
@@ -81,23 +131,8 @@ jobs:
       - name: Smoke generated starter in browser
         run: pnpm smoke:starter:browser
 
-      - name: Select the already-versioned packages
-        if: inputs.versioned_sha != '' || inputs.versioned_packages != ''
+      - name: Publish the approved tarballs
         env:
+          VERSIONED_SHA: ${{ inputs.versioned_sha }}
           VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
-        run: |
-          pnpm --recursive list --depth -1 --json | node scripts/verify-versioned-publication.mjs
-          pending=$(mktemp -d "$RUNNER_TEMP/pending-changesets.XXXXXX")
-          find .changeset -maxdepth 1 -type f -name '*.md' ! -name README.md -exec mv -t "$pending" -- {} +
-
-      - name: Create Version PR or publish
-        uses: changesets/action@v1
-        with:
-          version: pnpm changeset:version
-          publish: pnpm changeset:publish
-          commit: "chore: version packages"
-          title: "chore: version packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # NPM_TOKEN intentionally omitted — Trusted Publishing uses the
-          # OIDC token from `id-token: write` above; no static secret needed.
+        run: node scripts/publish-versioned-packages.mjs

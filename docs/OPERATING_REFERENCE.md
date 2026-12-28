@@ -18,6 +18,10 @@ Events — `merge_group`, `pull_request`, `push`
 
 Events — `push`, `workflow_dispatch`
 
+- `mode` (optional, `choice`) — `versioned`, `changesets` (default `versioned`)
+- `versioned_sha` (optional, `string`)
+- `versioned_packages` (optional, `string`)
+
 ## Dev
 
 [Open the procedure](../CONTRIBUTING.md). Verify the canonical plugin and both starter copies.
