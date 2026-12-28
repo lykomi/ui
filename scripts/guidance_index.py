@@ -1,13 +1,15 @@
 """Build the handbook graph from the checked-out revision. No network or database."""
 
 import argparse
+import hashlib
+from guidance_vectors import Embeddings, features, sections
 import copy
 import json
 from pathlib import Path
 import re
 import subprocess
 
-from guidance_semantic import CONFIG, ROLES, ROOT, inventory, read
+from guidance_semantic import CONFIG, ROLES, ROOT, canonical, inventory, read
 
 # Keep customer content, internal plans and generated references outside discovery.
 SHELVES = {"docs", "packages/eomi-cli/docs", "apps/spaces/docs"}
@@ -94,7 +96,7 @@ def graph(config):
         set(tags) <= TOPICS.keys() for tags in tagged.values()
     ):
         raise ValueError("Unknown handbook or topic")
-    for path, roles in sorted(manuals.items()):
+    for path, roles in sorted(canonical(config).items()):
         direct = sorted(config.get("handbook_sources", {}).get(path, []))
         yield dict(
             manual=path,
@@ -126,39 +128,124 @@ def graph(config):
         )
 
 
-def search(nodes, query, role=None, source=None):
-    wanted = tokens(query)
-    matches = []
-    for node in nodes:
-        path = node["manual"]
-        if role and role not in node["roles"]:
-            continue
-        if source and source not in node["sources"] + node["role_sources"]:
-            continue
+class LocalIndex:
+    def __init__(self, nodes, cache=None):
+        self.dense = None
+        self.nodes = list(nodes)
+        self.rows = []
+        digest = hashlib.sha256(
+            (
+                read("scripts/guidance_vectors.py")
+                + read("scripts/guidance_dense.py")
+                + read("scripts/guidance_index.py")
+            ).encode()
+        )
+        for node in self.nodes:
+            path = node["manual"]
+            body = read(path)
+            digest.update(json.dumps([path, body]).encode())
+            for line, title, block in sections(body):
+                self.rows.append((node, line, title or Path(path).stem, block))
+        self.digest = digest.hexdigest()
+        if cache:
+            if cache.stat().st_size > 64_000_000:
+                raise ValueError("Oversized index")
+            data = json.loads(cache.read_text())
+            bags = data["bags"]
+            if (
+                data.get("schema") != 1
+                or data.get("digest") != self.digest
+                or len(bags) != len(self.rows)
+            ):
+                raise ValueError("Index and checkout differ. Rebuild the index.")
+            if not all(
+                isinstance(bag, dict)
+                and all(
+                    re.fullmatch("[0-9a-f]{16}", k) and type(n) is int and 1 <= n <= 4
+                    for k, n in bag.items()
+                )
+                for bag in bags
+            ):
+                raise ValueError("Invalid index features")
+        else:
+            bags = [features(title + " " + block) for _, _, title, block in self.rows]
+        self.model = Embeddings(bags)
+
+    def save(self, path):
+        with path.open("x", encoding="utf-8") as f:
+            json.dump(
+                dict(schema=1, digest=self.digest, bags=self.model.bags),
+                f,
+                separators=(",", ":"),
+            )
+
+    def search(self, query, role=None, source=None, hybrid=True):
+        wanted = tokens(query)
+
+        def eligible(n):
+            return (not role or role in n["roles"]) and (
+                not source or source in n["sources"] + n["role_sources"]
+            )
+
         if not wanted:
-            matches.append(node)
-            continue
-        title = Path(path).stem
-        best = None
-        fence = None
-        for line, raw in enumerate(read(path).splitlines(), 1):
-            if raw.lstrip().startswith(("```", "~~~")):
-                fence = None if fence else True
-            if fence or not (line == 1 or raw.startswith("#")):
+            return [n for n in self.nodes if eligible(n)]
+        scores = self.model.scores(features(query)) if hybrid else {}
+        neural = self.dense.scores(query) if self.dense and hybrid else None
+        best = {}
+        for i, (node, line, heading, body) in enumerate(self.rows):
+            if not eligible(node):
                 continue
-            heading = raw.lstrip("# ").strip() if raw.startswith("#") else title
+            path = node["manual"]
+            title = Path(path).stem
             terms = tokens(heading + " " + title)
             exact = len(terms & wanted)
             semantic = len(topics(terms) & topics(wanted))
             route = len(set(node.get("topics", ())) & topics(wanted))
-            score = 4 * exact + semantic + 6 * route + 2 * len(tokens(title) & wanted)
-            if score and query.casefold() in heading.casefold():
-                score += 3
-            if score and (best is None or score > best["score"]):
-                best = dict(node, line=line, heading=heading[:140], score=score)
-        if best:
-            matches.append(best)
-    return sorted(matches, key=lambda x: (-x.get("score", 0), x["manual"]))
+            lexical = 4 * exact + semantic + 6 * route + 2 * len(tokens(title) & wanted)
+            phrase = query.strip().casefold()
+            if lexical and phrase in heading.casefold():
+                lexical += 3
+            literal = hybrid and len(phrase) >= 4 and phrase in body.casefold()
+            vector = scores.get(i, 0)
+            cosine = neural[i] if neural is not None else None
+            dense = 40 * max(0, cosine - 0.72) if cosine is not None else 0
+            score = round(lexical + 20 * vector + (12 if literal else 0) + dense, 6)
+            if score and score > best.get(path, {}).get("score", 0):
+                best[path] = dict(
+                    node,
+                    line=line,
+                    heading=heading[:140],
+                    score=score,
+                    lexical=lexical,
+                    embedding=vector,
+                    cosine=cosine,
+                    literal=bool(literal),
+                )
+        return sorted(best.values(), key=lambda x: (-x["score"], x["manual"]))
+
+
+def search(nodes, query, role=None, source=None):
+    return LocalIndex(nodes).search(query, role, source)
+
+
+def benchmark(index):
+    rows = []
+    for role, query, expected in json.loads(read(CONFIG))["retrieval_cases"]:
+
+        def rank(hybrid):
+            paths = [m["manual"] for m in index.search(query, role, hybrid=hybrid)]
+            return paths.index(expected) + 1 if expected in paths else None
+
+        rows.append(
+            dict(
+                role=role,
+                query=query,
+                expected=expected,
+                baseline=rank(False),
+                hybrid=rank(True),
+            )
+        )
+    return rows
 
 
 def main():
@@ -167,8 +254,42 @@ def main():
     parser.add_argument("--role", choices=ROLES)
     parser.add_argument("--source", help="Exact repository-relative path")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--save-index", type=Path)
+    parser.add_argument(
+        "--index", type=Path, help="Trusted local index for this checkout"
+    )
+    parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument(
+        "--model-dir", type=Path, help="Local verified multilingual E5 weights"
+    )
+    parser.add_argument(
+        "--vectors", type=Path, help="Trusted dense.json for the same revision"
+    )
+    parser.add_argument("--save-vectors", type=Path)
     args = parser.parse_args()
-    matches = search(graph(current()), args.query, args.role, args.source)
+    if (args.vectors or args.save_vectors) and not args.model_dir:
+        parser.error("--model-dir required for E5")
+    index = LocalIndex(graph(current()), args.index)
+    if args.model_dir:
+        from guidance_dense import Encoder, corpus
+
+        index.dense = Encoder(args.model_dir)
+        if args.vectors:
+            if args.vectors.stat().st_size > 64_000_000:
+                raise ValueError("Oversized E5 file")
+            data = json.loads(args.vectors.read_text())
+        else:
+            data = index.dense.build(corpus(index))
+        index.dense.load(data, index.digest, len(index.rows))
+        if args.save_vectors:
+            with args.save_vectors.open("x") as out:
+                json.dump(data, out)
+    if args.save_index:
+        index.save(args.save_index)
+    if args.benchmark:
+        print(json.dumps(benchmark(index), ensure_ascii=False))
+        return
+    matches = index.search(args.query, args.role, args.source)
     print(
         json.dumps(
             dict(schema=1, total=len(matches), results=matches[: args.limit]),

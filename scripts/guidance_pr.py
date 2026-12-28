@@ -245,6 +245,21 @@ def receipt(directory):
             f"{role} | {len(subset)} | {totals['unknown']} | {totals['review']} | {totals['edit']}"
         )
         values.extend([totals["unknown"], totals["review"]])
+    from guidance_semantic import review_queue
+
+    groups = review_queue(items, rows)
+    summary.extend(
+        [
+            "",
+            f"Review queue · {len(groups)} groups, {sum(len(g['occurrences']) for g in groups)} locations. Download review-queue.json from the numeric receipt artifact.",
+        ]
+    )
+    (Path(os.environ["RUNNER_TEMP"]) / "review-queue.json").write_text(
+        json.dumps(
+            dict(schema=1, revision=os.environ.get("GITHUB_SHA"), groups=groups),
+            separators=(",", ":"),
+        )
+    )
     values.extend(outcomes())
     values.append(int(os.environ["GITHUB_RUN_ATTEMPT"]))
     marker = "manual-v1-" + "-".join(map(str, values))

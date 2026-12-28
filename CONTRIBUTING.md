@@ -1,6 +1,6 @@
 # Contributing to LYKOMI UI
 
-Thanks for contributing! This is a pnpm monorepo publishing four runtime
+Thanks for contributing! This is a pnpm monorepo publishing seven runtime
 packages plus a scaffolding CLI. The short version:
 
 ## Setup
@@ -23,7 +23,7 @@ pnpm test           # build + lint + typecheck + unit tests — must pass before
    (`packages/web-ui/src/__tests__/open-core-guards.test.ts`) enforce the
    import-direction graph — don't work around them.
 5. **Add a changeset**: `pnpm changeset`. Every user-visible change needs one;
-   the four runtime packages version together as a fixed group.
+   four runtime packages version together in the [fixed group](.changeset/config.json).
 
 ## Releases
 
