@@ -372,6 +372,110 @@ class HandbookTests(unittest.TestCase):
         self.assertNotIn("seven", json.dumps(groups))
         self.assertNotIn("fourteen", json.dumps(groups))
 
+    def test_context_aliases_are_independent_of_heading_topics(self):
+        from guidance_vectors import features, topics
+
+        for left, right in [
+            ("restore", "rollback"),
+            ("secret", "credentials"),
+            ("403", "Berechtigung"),
+            ("workflow", "Ablauf"),
+        ]:
+            self.assertTrue(features(left).keys() & features(right).keys())
+        self.assertEqual(topics({"rollback"}), {"deploy"})
+
+    def test_keep_only_direct_flag_and_an_independent_owner(self):
+        names = {"--no-prune"}
+        flag = ("cli.py", 520, "--no-prune")
+        second = ("policy", 0, "review")
+        noise = [("cli.py", i, "other topic") for i in range(3)]
+        for hits in [
+            noise + [second, flag],
+            noise[:2] + [flag, second],
+            noise + [flag, second],
+        ]:
+            evidence = audit.choose_evidence(hits, names)
+            self.assertIn(flag, evidence)
+            self.assertIn(second, evidence)
+            self.assertEqual(len(set(evidence)), 3)
+        self.assertEqual(audit.choose_evidence([], names), [])
+
+    def test_exact_section_duplicates_keep_both_owners(self):
+        with patch.object(audit, "read", return_value="# Preview\n" + "word " * 90):
+            groups = audit.shared_sections([dict(path="a.md"), dict(path="b.md")])
+        self.assertEqual(groups[0]["locations"], [["a.md", 1], ["b.md", 1]])
+        self.assertNotIn("word", json.dumps(groups))
+
+    def test_operating_contract(self):
+        import yaml
+        import shlex
+
+        config = json.loads(audit.read(audit.CONFIG))
+        source, fields = config["operating_contract"]
+        self.assertTrue(fields)
+        self.assertTrue(
+            source.startswith(".github/workflows/") or source == "app-targets.json"
+        )
+        data = yaml.load(audit.read(source), Loader=yaml.BaseLoader)
+        for key, expected in fields.items():
+            value = data
+            for part in key.split("."):
+                value = value[part]
+            self.assertEqual(
+                value, expected, f"Review {source} {key} and its procedure"
+            )
+        for path in audit.canonical(config):
+            for line, raw in enumerate(audit.read(path).splitlines(), 1):
+                if not raw.strip().startswith("lykomi app apply ") or "[--" in raw:
+                    continue
+                args = shlex.split(raw, comments=True)[3:]
+                where = f"{path}:{line}"
+                self.assertIn("--no-prune", args, where)
+                self.assertFalse(
+                    {"--force", "--prune-plan", "--all", "--prune"}.intersection(args),
+                    where,
+                )
+                self.assertNotEqual("--publish" in args, "--no-publish" in args, where)
+                self.assertTrue(
+                    "--local" in args
+                    or (
+                        "-e" in args
+                        and args.index("-e") + 1 < len(args)
+                        and not args[args.index("-e") + 1].startswith("-")
+                    ),
+                    where,
+                )
+                if "--publish" in args:
+                    self.assertIn("--dry-run", args, where)
+
+    def test_triage_preserves_uncertainty(self):
+        for term in (
+            "admin",
+            "ACL",
+            "manage_permissions",
+            "uninstall",
+            "--reset",
+            "confirm_write",
+        ):
+            self.assertEqual(
+                audit.triage(dict(self.item, text=term), "unknown")["priority"],
+                "P1",
+                term,
+            )
+        item = dict(
+            self.item, text="Grant permissions before production deploy", refs=[]
+        )
+        self.assertEqual(audit.triage(item, "unknown")["evidence"], "missing-source")
+        self.assertEqual(audit.triage(item, "unknown")["priority"], "P1")
+        self.assertEqual(audit.triage(self.item, "unknown")["priority"], "P2")
+        groups = audit.review_queue(
+            [self.item, item], [["unknown"], ["review"]], self.get
+        )
+        self.assertEqual(groups[0]["priority"], "P0")
+        self.assertEqual(groups[0]["status"], "review")
+        self.assertEqual(groups[0]["occurrences"][0]["risks"], ["access", "release"])
+        self.assertNotIn("Grant", json.dumps(groups))
+
     def test_scoped_navigation(self):
         import guidance_index as index
 

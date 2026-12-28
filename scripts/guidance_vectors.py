@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from functools import lru_cache
+from pathlib import Path
 import hashlib
 import math
 import re
@@ -22,7 +23,7 @@ GROUPS = (
     "image images digest container registry artefakt abbild",
     "secret credentials credential password key passwort schlüssel zugangsdaten",
 )
-ALIASES = {
+CONCEPT_ALIASES = {
     word: f"concept{i}" for i, group in enumerate(GROUPS) for word in group.split()
 }
 STOP = set(
@@ -39,8 +40,8 @@ def features(text):
     raw = re.findall(r"--[a-z][a-z0-9-]+|[^\W_]{2,}", text.casefold())
     terms = Counter(w for w in raw if w not in STOP)
     for word in list(terms):
-        if word in ALIASES:
-            terms["@" + ALIASES[word]] += 2
+        if word in CONCEPT_ALIASES:
+            terms["@" + CONCEPT_ALIASES[word]] += 2
     return {key(w): min(n, 4) for w, n in sorted(terms.items())}
 
 
@@ -125,3 +126,78 @@ def rank_guides(question, sources):
         return scores.get(i, 0) + 0.05 * len(terms.intersection(model.bags[i]))
 
     return [keys[i] for i in sorted(range(len(keys)), key=lambda i: -score(i))]
+
+
+TOPICS = {
+    "access": "permissions permission roles role denied login identity authorize zugriff rechte berechtigung berechtigungen anmeldung",
+    "draft": "draft preview app apply maker publish publication entwurf vorschau veröffentlichen veröffentlichung",
+    "deploy": "deploy deployment rollout provision promotion release rollback ausrollen bereitstellung rücknahme freigabe",
+    "verify": "check tests validation verify lint prüfen testen validieren",
+    "agent": "agents agent coding skill skills instructions codex claude anweisungen agenten",
+    "cost": "cost costs spend billing usage budget kosten abrechnung verbrauch",
+    "setup": "setup installation install starter bootstrap scaffold einrichten start erstellen",
+    "retention": "purge retention expiry prune cleanup löschen aufbewahrung bereinigung",
+}
+TOPIC_ALIASES = {
+    word: topic
+    for topic, terms in TOPICS.items()
+    for word in (topic + " " + terms).split()
+}
+
+
+def tokens(text):
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def topics(terms):
+    return {TOPIC_ALIASES[t] for t in terms if t in TOPIC_ALIASES}
+
+
+class Retrieval:
+    """Read-only ranking over (metadata, line, heading, body) rows."""
+
+    dense = None
+
+    def search(self, query, role=None, source=None, hybrid=True):
+        wanted = tokens(query)
+
+        def eligible(n):
+            return (not role or role in n["roles"]) and (
+                not source or source in n["sources"] + n["role_sources"]
+            )
+
+        if not wanted:
+            return [n for n in self.nodes if eligible(n)]
+        scores = self.model.scores(features(query)) if hybrid else {}
+        neural = self.dense.scores(query) if self.dense and hybrid else None
+        best = {}
+        for i, (node, line, heading, body) in enumerate(self.rows):
+            if not eligible(node):
+                continue
+            path = node["manual"]
+            title = Path(path).stem
+            terms = tokens(heading + " " + title)
+            exact = len(terms & wanted)
+            semantic = len(topics(terms) & topics(wanted))
+            route = len(set(node.get("topics", ())) & topics(wanted))
+            lexical = 4 * exact + semantic + 6 * route + 2 * len(tokens(title) & wanted)
+            phrase = query.strip().casefold()
+            if lexical and phrase in heading.casefold():
+                lexical += 3
+            literal = hybrid and len(phrase) >= 4 and phrase in body.casefold()
+            vector = scores.get(i, 0)
+            cosine = neural[i] if neural is not None else None
+            dense = 40 * max(0, cosine - 0.72) if cosine is not None else 0
+            score = round(lexical + 20 * vector + (12 if literal else 0) + dense, 6)
+            if score and score > best.get(path, {}).get("score", 0):
+                best[path] = dict(
+                    node,
+                    line=line,
+                    heading=heading[:140],
+                    score=score,
+                    lexical=lexical,
+                    embedding=vector,
+                    cosine=cosine,
+                    literal=bool(literal),
+                )
+        return sorted(best.values(), key=lambda x: (-x["score"], x["manual"]))
