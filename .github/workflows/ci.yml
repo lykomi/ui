@@ -24,7 +24,7 @@ jobs:
     name: Quality
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Full history so the scan can diff commit messages against the base.
           fetch-depth: 0
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v5
       - name: Test runtime skill activation against the supported minimum
         env:
@@ -145,7 +145,7 @@ jobs:
       NEO4J_PASSWORD: testpassword
       NEO4J_DATABASE: neo4j
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v5
 
