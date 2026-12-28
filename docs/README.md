@@ -1,5 +1,7 @@
 # LYKOMI UI contributor guide
 
+[Admin](../SECURITY.md) · [Deploy](../CONTRIBUTING.md) · [Dev](FORM_UX.md)
+
 Choose a task before loading a package. For the instruction chain and references,
 run `python3 scripts/guidance.py --paths packages/web-ui/src/index.ts --json`.
 Use `--changed origin/main` for tracked edits. Check unmapped files separately.
@@ -86,29 +88,43 @@ in the owning procedure.
 
 ### Audit unmarked handbook text
 
-Open **Guidance corrections** on main. The selection summary lists every manual
-and role. A push compares changed passages and their retrieved evidence.
-Monday's scheduled run and a manual dispatch cover the full inventory. The
-daily deterministic checks still run independently of model availability.
+Open **Guidance corrections** on main. Pushes select changed text and
+evidence. The weekly and manual audits cover the inventory. Each passage
+uses up to three excerpts on isolated runners. No external model receives
+the text. Unclear means insufficient evidence. Review means a possible
+conflict. Check the original source before accepting a draft. A model
+verdict never authorizes an operation.
 
-The inventory combines each role's guide, related manuals, prose bindings
-and `manuals` in `scripts/guidance_sources.json`. Add new runbooks there.
-The local model compares each passage with up to three relevant excerpts
-from the declared sources, policy files and repository instructions.
-Use `handbook_sources` in `scripts/guidance_sources.json` to bind a manual to specific implementation files. Any change to a bound file selects that manual. Recheck proposals against all retrieved excerpts.
+## Handbook evidence
 
-No external inference service receives repository text. Form UX and its generated process guide are review-only. Edit the source and regenerate all copies together.
+```mermaid
+flowchart LR
+    A[Form UX source] --> B[Generate references]
+    B --> C[Check starter and agent copies]
+    C --> D[Build and test packages]
+    D --> E[Review package release]
+    E --> F[Verify published package in consumer]
+```
 
-Read the shard summaries. **Unknown** means the model lacks evidence.
-**Review** points to a possible contradiction that needs a decision. A
-consistent result is a model assessment of the selected excerpts, never
-proof of correctness. An incomplete shard blocks semantic publication.
+Search by task or work backwards from an implementation file. The index
+returns JSON with paths, heading lines, roles and source relationships.
 
-For an eligible correction, the model checks the revised passage again.
-The publisher reconstructs the edit from the original text and the cited
-source. It proposes a draft for review. Check the source line and its scope
-before merging. Resolve an existing draft or deterministic drift first,
-then rerun on current main. Review permissions, safety rules, commands and
-ambiguous policy manually. No audit authorizes an operational change.
+```bash
+python3 scripts/guidance_index.py "deployment" --limit 3
+python3 scripts/guidance_index.py --source .github/workflows/guidance-corrections.yml
+```
+
+Direct links in [the source map](../scripts/guidance_sources.json) select
+the whole manual when a bound file changes. Role sources provide context.
+The index ranks headings by words and related English and German terms.
+Search results are navigation hints. Validate the applicable version,
+target and permissions in the linked implementation.
+
+The index also discovers tracked Markdown directly under `docs/`,
+`packages/eomi-cli/docs/` and `apps/spaces/docs/` where present.
+Plans, migrations, instructions and generated operating references stay
+separate. Discovered pages are review-only. Register the owning role and
+`handbook_sources` before making a page eligible for corrections.
+Form UX and the generated process guide remain review-only. Regenerate all copies together.
 
 The Runtime skills job checks the supported minimum agent dependencies on a single CPU. Quality and Neo4j preset retain full runners for browser and service checks. If a smaller runner fails, inspect the job log and restore the previous runner when necessary. All three checks still run on PRs and main.

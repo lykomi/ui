@@ -1,7 +1,33 @@
 {
   "handbook_sources": {
-    "docs/README.md": [".github/workflows/guidance-corrections.yml"],
-    "docs/CI_QUEUE.md": [".github/main-queue.json"]
+    "docs/README.md": [
+      ".github/workflows/guidance-corrections.yml",
+      ".github/workflows/guidance-impact.yml",
+      "scripts/guidance_pr.py",
+      "scripts/guidance_semantic.py"
+    ],
+    "docs/CI_QUEUE.md": [".github/main-queue.json"],
+    "docs/VOICE.md": [
+      "packages/web-voice/src/adapter/session-config.ts",
+      "packages/web-voice/src/adapter/voice-bridge.ts"
+    ],
+    "docs/FORM_UX.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs"
+    ],
+    "docs/PROCESS_GUIDE.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs"
+    ],
+    "docs/FORM_UX_VERIFICATION.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs"
+    ],
+    "README.md": ["package.json", "scripts/check-packages.mjs"],
+    "CONTRIBUTING.md": [".github/workflows/release-npm.yml", "package.json"]
   },
   "review_only": ["docs/PROCESS_GUIDE.md", "docs/FORM_UX.md"],
   "admin": {
@@ -93,5 +119,11 @@
       "<!-- fact:release-pnpm -->",
       "<!-- /fact:release-pnpm -->"
     ]
-  ]
+  ],
+  "handbook_topics": {
+    "SECURITY.md": ["access"],
+    "CONTRIBUTING.md": ["setup", "deploy"],
+    "docs/FORM_UX_VERIFICATION.md": ["verify"],
+    "docs/README.md": ["agent"]
+  }
 }

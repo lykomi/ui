@@ -50,7 +50,9 @@ class HandbookTests(unittest.TestCase):
             patch.object(
                 audit,
                 "git",
-                side_effect=lambda _, ref: audit.read(ref.split(":", 1)[1]).encode(),
+                side_effect=lambda op, *args: b""
+                if op == "ls-tree"
+                else audit.read(args[0].split(":", 1)[1]).encode(),
             ),
             patch.object(
                 audit,
@@ -205,6 +207,127 @@ class HandbookTests(unittest.TestCase):
             self.assertTrue(draft["draft"])
             self.assertEqual(draft["base"], "main")
             self.assertIn(citations[0], draft["body"])
+
+    def test_discovery_and_navigation(self):
+        import guidance_index as index
+
+        config = json.loads(audit.read(audit.CONFIG))
+        new = "docs/ACCESS_OPERATIONS.md"
+        names = [
+            new,
+            "docs/plans/previous.md",
+            "docs/work-plan.md",
+            "docs/SKILL.md",
+            "environments/qm/README.md",
+        ]
+        augmented = index.discover(config, names)
+        self.assertEqual(
+            set(audit.inventory(augmented)[0]) - set(audit.inventory(config)[0]), {new}
+        )
+        self.assertIn(new, augmented["review_only"])
+        with patch.object(
+            index,
+            "read",
+            side_effect=lambda file: "# Permissions"
+            if file == new
+            else audit.read(file),
+        ):
+            self.assertEqual(
+                index.search(
+                    [dict(manual=new, roles=["admin"])], "Berechtigungen", "admin"
+                )[0]["line"],
+                1,
+            )
+        self.assertTrue(
+            any(
+                x["manual"] == "docs/README.md"
+                for x in index.search(
+                    index.graph(config),
+                    "",
+                    source=".github/workflows/guidance-corrections.yml",
+                )
+            )
+        )
+        # Discovered pages participate even if no editor bound a source yet.
+        full = list(audit.tasks(index.current()))
+        self.assertTrue(full)
+        self.assertTrue(all(x["path"] != r[0] for x in full for r in x["refs"]))
+
+    def test_draft_outcomes(self):
+        repo = "org/repo"
+        head = dict(ref=bot.PREFIX + "semantic-" + "c" * 40, repo=dict(full_name=repo))
+        pr = dict(user=dict(id=41898282), state="closed", merged_at=None, head=head)
+        with (
+            patch.dict(os.environ, GITHUB_REPOSITORY=repo),
+            patch.object(
+                bot,
+                "api",
+                return_value=[
+                    pr,
+                    dict(pr, merged_at="done"),
+                    dict(pr, state="open"),
+                    dict(pr, user=dict(id=1)),
+                    dict(pr, head=dict(head, repo=None)),
+                ],
+            ),
+        ):
+            self.assertEqual(bot.outcomes(), [1, 1, 1])
+
+    def test_publish_counts_without_path_or_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = [self.item]
+            with (
+                patch.dict(
+                    os.environ,
+                    GITHUB_RUN_ATTEMPT="1",
+                    GITHUB_OUTPUT=str(root / "out"),
+                    RUNNER_TEMP=tmp,
+                    GITHUB_STEP_SUMMARY=str(root / "summary"),
+                ),
+                patch.object(audit, "selection", return_value=(data, data)),
+                patch.object(
+                    audit,
+                    "collect",
+                    return_value=(
+                        [["consistent"]],
+                        dict(consistent=1, unknown=0, review=0, edit=0),
+                        {},
+                        [],
+                    ),
+                ),
+                patch.object(bot, "outcomes", return_value=[0, 0, 0]),
+            ):
+                self.assertEqual(bot.receipt(root), ({}, []))
+                self.assertEqual(
+                    (root / "out").read_text().strip(),
+                    "receipt=manual-v1-1-1-1-1-0-0-0-0-0-0-0-0-0-0-0-0-1",
+                )
+
+    def test_scoped_navigation(self):
+        import guidance_index as index
+
+        config = index.current()
+        nodes = list(index.graph(config))
+        for query, topic in [
+            ("Berechtigungen", "access"),
+            ("Ausrollen", "deploy"),
+            ("Einrichten", "setup"),
+        ]:
+            matches = index.search(nodes, query)
+            self.assertTrue(any(topic in n["topics"] for n in matches[:3]), query)
+        self.assertTrue(all(node["instructions"][0] == "AGENTS.md" for node in nodes))
+
+    def test_test_selection_examples(self):
+        import re
+
+        table = audit.ROOT / "apps/spaces/docs/TEST_SELECTION.md"
+        if not table.exists():
+            return
+        names = set(re.findall(r"(?<![\w/])tests/[\w./-]+\.py", table.read_text()))
+        self.assertTrue(names)
+        for path in sorted(names):
+            self.assertTrue((table.parent.parent / path).is_file(), path)
 
     def test_safety(self):
         for prefix in (
