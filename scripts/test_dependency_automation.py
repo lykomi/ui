@@ -273,6 +273,48 @@ class AutomationTests(unittest.TestCase):
         with patch.object(automation, "pages", return_value=[rule]):
             self.assertFalse(automation.strict_protection("lykomi/lykomi"))
 
+    def test_ui_handoff_is_head_bound_and_never_enqueues_with_actions_token(self):
+        prs = [{"number": n, "user": {"id": automation.DEPENDABOT}} for n in [1, 2]]
+        decision = {"eligible": True, "head": HEAD, "node_id": "PR_1"}
+        response = {"data": {"enqueuePullRequest": {"mergeQueueEntry": {"id": "Q"}}}}
+        with (
+            patch.object(automation, "pages", return_value=prs),
+            patch.object(
+                automation,
+                "decision",
+                side_effect=lambda r, n: dict(decision, number=n, reason="routine"),
+            ),
+            patch.object(automation, "gh", return_value=response) as enqueue,
+        ):
+            automation.run("lykomi/ui", False)
+            enqueue.assert_not_called()
+            handoff = automation.run("lykomi/ui", True)
+            enqueue.assert_not_called()
+            self.assertEqual(handoff["decisions"][0]["queue_candidate"], HEAD)
+            self.assertEqual(handoff["merged"], 0)
+
+    def test_ui_requires_strict_checks_and_allgreen_queue(self):
+        rules = [
+            {
+                "type": "required_status_checks",
+                "parameters": {
+                    "strict_required_status_checks_policy": True,
+                    "required_status_checks": [
+                        {"context": n, "integration_id": automation.GITHUB_ACTIONS}
+                        for n in automation.REPOSITORIES["lykomi/ui"]
+                    ],
+                },
+            }
+        ]
+        with patch.object(automation, "pages", return_value=rules):
+            self.assertFalse(automation.strict_protection("lykomi/ui"))
+            rules.append(
+                {"type": "merge_queue", "parameters": {"grouping_strategy": "ALLGREEN"}}
+            )
+            self.assertTrue(automation.strict_protection("lykomi/ui"))
+            rules[-1]["parameters"]["grouping_strategy"] = "HEADGREEN"
+            self.assertFalse(automation.strict_protection("lykomi/ui"))
+
     def test_changed_head_is_not_merged_and_per_run_limit_is_one(self):
         prs = [{"number": n, "user": {"id": automation.DEPENDABOT}} for n in [1, 2, 3]]
         decisions = [
@@ -365,6 +407,34 @@ class AutomationTests(unittest.TestCase):
             ):
                 return automation.decision(repo, 1)
 
+        ui = copy.deepcopy(values)
+        repo = "lykomi/ui"
+        prefix = "repos/" + repo
+        ui["pr"]["head"]["repo"]["full_name"] = repo
+        ui["pr"].update(node_id="PR_1", mergeable_state="behind")
+        ui["behind"] = 1
+        ui["checks"] = [
+            dict(values["checks"][0], name=n) for n in automation.REPOSITORIES[repo]
+        ]
+        node = {"headRefOid": HEAD, "mergeQueueEntry": None}
+        with patch.object(automation, "gh", return_value={"data": {"node": node}}):
+            self.assertTrue(evaluate(ui)["eligible"])
+            for state in ("dirty", "blocked", "unknown"):
+                self.assertFalse(
+                    evaluate(dict(ui, pr=dict(ui["pr"], mergeable_state=state)))[
+                        "eligible"
+                    ]
+                )
+            self.assertFalse(evaluate(dict(ui, unresolved=True))["eligible"])
+            self.assertFalse(
+                evaluate(dict(ui, pr=dict(ui["pr"], mergeable=False)))["eligible"]
+            )
+            node["mergeQueueEntry"] = {"id": "Q"}
+            self.assertFalse(evaluate(ui)["eligible"])
+            node.update(headRefOid="c" * 40, mergeQueueEntry=None)
+            self.assertFalse(evaluate(ui)["eligible"])
+        repo = "lykomi/lykomi"
+        prefix = "repos/" + repo
         self.assertTrue(evaluate(values)["eligible"])
         waiting = evaluate({**values, "reviews": []})
         self.assertFalse(waiting["eligible"])

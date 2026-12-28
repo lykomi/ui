@@ -232,7 +232,14 @@ def unresolved_threads(repo, number):
 
 def strict_protection(repo):
     required = REPOSITORIES[repo]
-    for rule in pages(f"repos/{repo}/rules/branches/main?per_page=100"):
+    rules = pages(f"repos/{repo}/rules/branches/main?per_page=100")
+    if repo == "lykomi/ui" and not any(
+        rule["type"] == "merge_queue"
+        and rule.get("parameters", {}).get("grouping_strategy") == "ALLGREEN"
+        for rule in rules
+    ):
+        return False
+    for rule in rules:
         params = rule.get("parameters", {})
         checks = {
             item["context"]
@@ -328,7 +335,9 @@ def decision(repo, number):
     ):
         return stop("waiting for successful checks")
     comparison = api(f"{prefix}/compare/main...{head}")
-    if comparison["behind_by"] != 0 or pr.get("mergeable") is not True:
+    # UI re-tests the actual combination via merge_group. Never update a bot branch.
+    queue = repo == "lykomi/ui"
+    if (comparison["behind_by"] != 0 and not queue) or pr.get("mergeable") is not True:
         return stop("base changed, mergeability unknown or protection blocked")
     reviews = pages(f"{prefix}/pulls/{number}/reviews?per_page=100")
     comments = pages(f"{prefix}/issues/{number}/comments?per_page=100")
@@ -349,7 +358,21 @@ def decision(repo, number):
                 for review in reviews
             ),
         }
-    if pr.get("mergeable_state") != "clean":
+    if queue:
+        query = """query($id:ID!){node(id:$id){... on PullRequest{
+          headRefOid mergeQueueEntry{id}
+        }}}"""
+        node = gh(
+            "api", "graphql", "-f", "query=" + query, "-f", "id=" + pr["node_id"]
+        )["data"]["node"]
+        if (
+            not node
+            or node["headRefOid"] != head
+            or node["mergeQueueEntry"] is not None
+        ):
+            return stop("already queued or head changed")
+        result["node_id"] = pr["node_id"]
+    if pr.get("mergeable_state") not in ({"clean", "behind"} if queue else {"clean"}):
         return stop("base changed, mergeability unknown or protection blocked")
     return {**result, "eligible": True, "reason": "reviewed and tested routine update"}
 
@@ -391,19 +414,27 @@ def run(repo, apply=False):
             # Repeat all state checks immediately before a SHA-conditional merge.
             fresh = decision(repo, pr["number"])
             if fresh["eligible"] and fresh["head"] == report["head"]:
-                response = gh(
-                    "api",
-                    "--method",
-                    "PUT",
-                    f"repos/{repo}/pulls/{pr['number']}/merge",
-                    "-f",
-                    "sha=" + report["head"],
-                    "-f",
-                    "merge_method=squash",
-                )
-                report["merged"] = response.get("merged") is True
-                report["merge_sha"] = response.get("sha")
-                merged += int(report["merged"])
+                if repo == "lykomi/ui":
+                    # GITHUB_TOKEN cannot reliably trigger the required merge_group
+                    # runs. Leave the exact revision for the maintenance owner.
+                    report["queue_candidate"] = fresh["head"]
+                    report["reason"] = (
+                        "reviewed, waiting for maintenance owner to enqueue"
+                    )
+                else:
+                    response = gh(
+                        "api",
+                        "--method",
+                        "PUT",
+                        f"repos/{repo}/pulls/{pr['number']}/merge",
+                        "-f",
+                        "sha=" + report["head"],
+                        "-f",
+                        "merge_method=squash",
+                    )
+                    report["merged"] = response.get("merged") is True
+                    report["merge_sha"] = response.get("sha")
+                    merged += int(report["merged"])
         reports.append(report)
     output = {
         "repository": repo,
@@ -419,7 +450,7 @@ def run(repo, apply=False):
             for report in reports:
                 stream.write(
                     f"- #{report['number']}: {report['reason']}; "
-                    f"merged={report.get('merged', False)}\n"
+                    f"awaiting_app={'queue_candidate' in report}, merged={report.get('merged', False)}\n"
                 )
     return output
 
