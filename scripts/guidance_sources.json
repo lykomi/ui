@@ -44,6 +44,7 @@
     "README.md": ["package.json", "scripts/check-packages.mjs"],
     "CONTRIBUTING.md": [
       ".github/workflows/release-npm.yml",
+      "scripts/publish-versioned-packages.mjs",
       "package.json",
       ".changeset/config.json",
       "packages/create-lykomi-app/template/src/main.tsx",
@@ -172,9 +173,17 @@
   "operating_contract": [
     ".github/workflows/release-npm.yml",
     {
-      "permissions.id-token": "write",
+      "permissions": {},
+      "jobs.release.permissions.id-token": "write",
+      "jobs.prepare-versioned.permissions": {"contents": "read"},
+      "jobs.versioned.permissions": {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write"
+      },
       "on.push.branches": ["main"],
-      "concurrency.cancel-in-progress": "false"
+      "concurrency.cancel-in-progress": "false",
+      "concurrency.queue": "max"
     }
   ]
 }

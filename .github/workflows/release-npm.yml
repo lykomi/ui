@@ -21,21 +21,44 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Select the release operation
+        type: choice
+        options: [versioned, changesets]
+        default: versioned
+      versioned_sha:
+        description: Exact commit on main that assigned the approved package versions
+        type: string
+      versioned_packages:
+        description: Space-separated approved package@version list
+        type: string
 
 concurrency:
   group: release-npm
   cancel-in-progress: false
+  queue: max
 
-permissions:
-  contents: write # changesets action commits version bumps
-  pull-requests: write # changesets action opens Version Packages PR
-  id-token: write # required for future npm Trusted Publishing OIDC
+permissions: {}
 
 jobs:
   release:
     name: Version + Publish
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.mode == 'changesets')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     steps:
+      - name: Reject version approvals in Changesets mode
+        env:
+          VERSIONED_SHA: ${{ inputs.versioned_sha }}
+          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+        run: |
+          test -z "$VERSIONED_SHA"
+          test -z "$VERSIONED_PACKAGES"
+
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -74,3 +97,114 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # NPM_TOKEN intentionally omitted — Trusted Publishing uses the
           # OIDC token from `id-token: write` above; no static secret needed.
+
+  prepare-versioned:
+    name: Verify and pack approved versions
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'versioned'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: versioned-source
+    env:
+      VERSIONED_SHA: ${{ inputs.versioned_sha }}
+      VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the version assignment commit
+        working-directory: .
+        run: |
+          [[ "$VERSIONED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$VERSIONED_PACKAGES"
+          source=$(git log --first-parent --format=%H "$GITHUB_SHA" | grep -Fx "$VERSIONED_SHA")
+          git worktree add --detach versioned-source "$source"
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        with:
+          package_json_file: versioned-source/package.json
+          cache: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Quality gate
+        run: pnpm test
+
+      - name: Check npm package contents
+        run: pnpm pack:check
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke generated starter in browser
+        run: pnpm smoke:starter:browser
+
+      - name: Pack the approved versions
+        env:
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: node ../scripts/publish-versioned-packages.mjs pack
+
+      - name: Store the verified tarballs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: versioned-npm
+          path: ${{ runner.temp }}/versioned-npm
+          if-no-files-found: error
+          overwrite: true
+
+  versioned:
+    name: Publish approved versions
+    needs: prepare-versioned
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      VERSIONED_SHA: ${{ inputs.versioned_sha }}
+      VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: versioned-npm
+          path: ${{ runner.temp }}/versioned-npm
+
+      - name: Verify the downloaded tarballs and record their source
+        env:
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: |
+          node scripts/publish-versioned-packages.mjs verify
+          jq -n --arg repository "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg commit "$VERSIONED_SHA" \
+            '{source: {repository: $repository, commit: $commit}}' > "$RUNNER_TEMP/versioned-source.json"
+
+      - name: Attest the tarballs against their build source
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ runner.temp }}/versioned-npm/*.tgz
+          predicate-type: https://github.com/lykomi/ui/blob/main/CONTRIBUTING.md#releases
+          predicate-path: ${{ runner.temp }}/versioned-source.json
+
+      - name: Publish verified tarballs
+        env:
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: node scripts/publish-versioned-packages.mjs publish

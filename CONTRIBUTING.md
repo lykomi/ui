@@ -32,6 +32,19 @@ Merged changesets accumulate on `main`; the release workflow
 when it merges. Never list sibling `@lykomi/*` packages in
 `peerDependencies` — see the "Never do" section of `AGENTS.md` for why.
 
+If later changesets arrive while a version PR is merging, an approved operator
+can dispatch **Release npm** on `main` in `versioned` mode. Set
+`versioned_sha` to the commit on main that assigned the versions and
+`versioned_packages` to the exact approved space-separated `package@version`
+list. The build job runs the full release checks and packs those versions
+from the approved source. The publish job verifies the tarballs, checks that
+the workflow is still at the tip of main, and publishes dependencies first.
+The GitHub artifact attestation links each tarball digest to the build
+source in its `source.repository` and `source.commit` fields.
+Pending changesets go through the next normal Version PR. The `changesets`
+dispatch mode takes no version approval inputs and runs the same process as
+a push to main.
+
 ## Checks that must be green
 
 - `pnpm test` — build, Prettier, typecheck, Vitest
