@@ -203,6 +203,59 @@ def publish(base, sha, updates, *, citations=None):
     print("Opened guidance draft", int(pr["number"]))
 
 
+def outcomes():
+    """Recently updated, repository-owned GitHub Actions drafts only."""
+    from collections import Counter
+
+    counts = Counter()
+    for pr in api("pulls?state=all&base=main&sort=updated&direction=desc&per_page=100"):
+        if (
+            (pr.get("user") or {}).get("id") != 41898282
+            or not re.fullmatch(PREFIX + "semantic-[a-f0-9]{40}", pr["head"]["ref"])
+            or (pr["head"].get("repo") or {}).get("full_name")
+            != os.environ["GITHUB_REPOSITORY"]
+        ):
+            continue
+        counts["merged" if pr["merged_at"] else pr["state"]] += 1
+    return [counts[k] for k in ("open", "merged", "closed")]
+
+
+def receipt(directory):
+    """Emit only numeric totals. Never send text, paths or model output to Meta."""
+    from guidance_semantic import collect, selection, ROLES
+
+    full, items = selection()
+    rows, counts, updates, citations = collect(directory, items)
+    if not items:
+        raise ValueError("Empty semantic receipt")
+    values = [len({t["path"] for t in items}), len(items), len(full)]
+    values.extend(counts[k] for k in ("consistent", "unknown", "review", "edit"))
+    summary = [
+        "### Handbook results",
+        "",
+        "Task | Checked | Unclear | Review | Eligible edits",
+        "---|---:|---:|---:|---:",
+    ]
+    from guidance_semantic import evaluate
+
+    for role in ROLES:
+        subset = [(i, r) for i, r in zip(items, rows) if role in i["roles"]]
+        totals = evaluate([i for i, _ in subset], [r for _, r in subset])[0]
+        summary.append(
+            f"{role} | {len(subset)} | {totals['unknown']} | {totals['review']} | {totals['edit']}"
+        )
+        values.extend([totals["unknown"], totals["review"]])
+    values.extend(outcomes())
+    values.append(int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    marker = "manual-v1-" + "-".join(map(str, values))
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print("receipt=" + marker, file=out)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+        print("\n".join(summary), file=out)
+    (Path(os.environ["RUNNER_TEMP"]) / "counts.txt").write_text(marker + "\n")
+    return updates, citations
+
+
 def main():
     if (
         os.environ["GITHUB_REF"] != "refs/heads/main"
@@ -240,11 +293,15 @@ def main():
         )
     deterministic = changes(sha)
     publish(base, sha, deterministic)
-    if base == "main" and os.getenv("SEMANTIC_REPORTS") and not deterministic:
-        from guidance_semantic import propose
-
-        updates, citations = propose(Path(os.environ["SEMANTIC_REPORTS"]))
-        publish(base, sha, updates, citations=citations)
+    if base == "main" and os.getenv("SEMANTIC_REPORTS"):
+        updates, citations = receipt(Path(os.environ["SEMANTIC_REPORTS"]))
+        if updates and not deterministic:
+            if api("commits/main")["sha"] != sha:
+                print(
+                    "::warning::Main moved. Keeping the audit for its original revision without opening a stale draft."
+                )
+                return
+            publish(base, sha, updates, citations=citations)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Offline handbook audit. Model text never enters GitHub output or a patch."""
 
 import collections
+import functools
 import hashlib
 import json
 import math
@@ -81,6 +82,15 @@ def words(body):
     return {w for w in WORDS.findall(body.lower()) if len(w) > 2 and w not in STOP}
 
 
+def names(text):
+    return set(
+        re.findall(
+            r"--[a-z][a-z0-9-]+|[a-z]+_[a-z0-9_]+|[\w.-]+\.(?:py|yml|sh|mjs)",
+            text.lower(),
+        )
+    )
+
+
 def tasks(config, get=read):
     manuals, sources = inventory(config)
     direct = config.get("handbook_sources", {})
@@ -98,7 +108,9 @@ def tasks(config, get=read):
                 for start, raw in chunks(get(src), 520):
                     terms = words(raw)
                     freq.update(terms)
-                    pool.append((src, start, raw, terms))
+                    pool.append(
+                        (src, start, raw, terms, names(raw) | {Path(src).name.lower()})
+                    )
             weights = {w: math.log(1 + len(pool) / n) for w, n in freq.items()}
             signatures = {
                 src: hashlib.sha256(get(src).encode()).hexdigest() for src in extra
@@ -112,15 +124,29 @@ def tasks(config, get=read):
             if not text.strip():
                 continue
             terms = words(text)
+            identifiers = names(text)
 
             def score(item):
-                return sum(weights[t] for t in sorted(item[3] & terms)) / math.sqrt(
-                    len(item[3]) + 1
+                src, _, _, tokens, exact_terms = item
+                shared = tokens & terms
+                weight = sum(weights[t] for t in sorted(shared)) / math.sqrt(
+                    len(tokens) + 1
                 )
+                exact = len(identifiers & exact_terms)
+                return (weight + 2 * min(3, exact)) * (1.7 if src in extra else 1)
 
-            refs = [
-                x[:3] for x in sorted(pool, key=score, reverse=True)[:3] if score(x) > 0
-            ]
+            ranked = sorted(
+                ((score(x), x[:3]) for x in pool if x[0] != path),
+                key=lambda pair: -pair[0],
+            )
+            hits = [ref for rank, ref in ranked if rank > 0]
+            refs = hits[:3]
+            # Reserve one slot for independent context when the top hits all
+            # come from one file. Do not select an unrelated zero-score hit.
+            if len(refs) == 3 and len({ref[0] for ref in refs}) == 1:
+                other = next((x for x in hits[3:] if x[0] != refs[0][0]), None)
+                if other:
+                    refs[-1] = other
             yield dict(
                 path=path,
                 roles=roles,
@@ -140,8 +166,10 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
-def plan():
-    config = json.loads(read(CONFIG))
+def selection():
+    from guidance_index import current, discover, SHELVES
+
+    config = current()
     items = list(tasks(config))
     before = os.getenv("BEFORE", "")
     previous = set()
@@ -151,14 +179,38 @@ def plan():
         # A shallow or multi-commit push can lack the previous tree. Audit all in that case.
         try:
 
+            @functools.cache
             def old(path):
                 return git("show", f"{before}:{path}").decode("utf-8")
 
-            if old(SCRIPT) == read(SCRIPT) and old(CONFIG) == read(CONFIG):
-                previous = {fingerprint(t) for t in tasks(config, old)}
+            index = "scripts/guidance_index.py"
+            if (
+                old(SCRIPT) == read(SCRIPT)
+                and old(index) == read(index)
+                and old(CONFIG) == read(CONFIG)
+            ):
+                names = (
+                    git(
+                        "ls-tree",
+                        "-r",
+                        "--name-only",
+                        "-z",
+                        before,
+                        "--",
+                        *sorted(SHELVES),
+                    )
+                    .decode()
+                    .split("\0")
+                )
+                prior = discover(json.loads(old(CONFIG)), names)
+                previous = {fingerprint(t) for t in tasks(prior, old)}
         except subprocess.CalledProcessError:
             previous = set()
-    return [t for t in items if fingerprint(t) not in previous]
+    return items, [t for t in items if fingerprint(t) not in previous]
+
+
+def plan():
+    return selection()[1]
 
 
 def ask(system, payload, check=False):
@@ -418,8 +470,7 @@ def shard(items, index):
     return selected
 
 
-def propose(directory):
-    items = plan()
+def collect(directory, items):
     rows = []
     for index in range(math.ceil(len(items) / BATCH)):
         # A failed-only retry can retain successful shards from earlier attempts.
@@ -448,6 +499,11 @@ def propose(directory):
     counts, _, updates, citations = evaluate(items, rows)
     if counts["error"] or len(citations) > 30:
         raise ValueError("Review incomplete or large audit")
+    return rows, counts, updates, citations
+
+
+def propose(directory):
+    _, _, updates, citations = collect(directory, plan())
     return updates, citations
 
 
@@ -464,7 +520,9 @@ def prepare():
         f"{len(items)} selected blocks. A push checks changed text and retrieved evidence. Scheduled and manual runs cover the full inventory.",
         "",
     ]
-    for path, roles in sorted(inventory(json.loads(read(CONFIG)))[0].items()):
+    from guidance_index import current
+
+    for path, roles in sorted(inventory(current())[0].items()):
         count = sum(1 for item in items if item["path"] == path)
         lines.append(f"- `{path}` · {', '.join(sorted(roles))} · {count}")
     Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines))
@@ -505,6 +563,9 @@ def finish(items, index, directory):
 
 if __name__ == "__main__":
     stage = sys.argv[1]
+    if stage != "worker":
+        # Isolated Python omits the trusted script directory. The worker has no checkout.
+        sys.path.insert(0, str(ROOT / "scripts"))
     if stage == "worker":
         worker()
     elif stage == "plan":
