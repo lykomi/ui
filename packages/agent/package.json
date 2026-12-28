@@ -46,7 +46,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "zustand": "^5.0.0",
+    "zustand": "^5.1.0",
     "@ag-ui/client": "^1.0.5",
     "@ag-ui/core": "^1.0.5",
     "@azure/msal-browser": "^5.0.0",
@@ -64,7 +64,7 @@
     "jsdom": "^28.1.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.4",
-    "zustand": "^5.0.0",
+    "zustand": "^5.1.0",
     "zod": "^4.6.6"
   }
 }
