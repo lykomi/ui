@@ -21,6 +21,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      versioned_sha:
+        description: Exact current main commit containing the approved package versions
+        type: string
+      versioned_packages:
+        description: Space-separated approved package@version list
+        type: string
 
 concurrency:
   group: release-npm
@@ -34,11 +41,22 @@ permissions:
 jobs:
   release:
     name: Version + Publish
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Verify the approved publication commit
+        if: inputs.versioned_sha != '' || inputs.versioned_packages != ''
+        env:
+          VERSIONED_SHA: ${{ inputs.versioned_sha }}
+          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+        run: |
+          test -n "$VERSIONED_PACKAGES"
+          test "$VERSIONED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$VERSIONED_SHA"
 
       - uses: pnpm/action-setup@v5
 
@@ -62,6 +80,15 @@ jobs:
 
       - name: Smoke generated starter in browser
         run: pnpm smoke:starter:browser
+
+      - name: Select the already-versioned packages
+        if: inputs.versioned_sha != '' || inputs.versioned_packages != ''
+        env:
+          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+        run: |
+          pnpm --recursive list --depth -1 --json | node scripts/verify-versioned-publication.mjs
+          pending=$(mktemp -d "$RUNNER_TEMP/pending-changesets.XXXXXX")
+          find .changeset -maxdepth 1 -type f -name '*.md' ! -name README.md -exec mv -t "$pending" -- {} +
 
       - name: Create Version PR or publish
         uses: changesets/action@v1

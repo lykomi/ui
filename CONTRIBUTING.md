@@ -32,6 +32,13 @@ Merged changesets accumulate on `main`; the release workflow
 when it merges. Never list sibling `@lykomi/*` packages in
 `peerDependencies` — see the "Never do" section of `AGENTS.md` for why.
 
+If later changesets arrive while a version PR is merging, an approved operator
+can dispatch **Release npm** on `main` with `versioned_sha` set to the current
+main commit and `versioned_packages` set to the exact approved
+space-separated `package@version` list. The job verifies all unpublished
+workspace versions against that list. Pending changesets are set aside only
+in the publishing checkout and stay on `main` for the next version PR.
+
 ## Checks that must be green
 
 - `pnpm test` — build, Prettier, typecheck, Vitest
