@@ -7,6 +7,7 @@
       "scripts/guidance_semantic.py",
       "scripts/guidance_index.py",
       "scripts/guidance_vectors.py",
+      "scripts/guidance_dense.py",
       "scripts/guidance_impact.py"
     ],
     "docs/CI_QUEUE.md": [".github/main-queue.json"],
