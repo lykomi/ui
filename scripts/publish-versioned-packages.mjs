@@ -1,102 +1,200 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const registry = "https://registry.npmjs.org";
 const sha = process.env.VERSIONED_SHA;
+const output = process.env.VERSIONED_ARTIFACTS;
 const approved = (process.env.VERSIONED_PACKAGES ?? "").trim().split(/\s+/).filter(Boolean);
 const versionRef = /^(?:@lykomi\/[a-z0-9-]+|create-lykomi-app)@\d+\.\d+\.\d+$/;
 if (
   process.env.GITHUB_ACTIONS !== "true" ||
+  process.env.GITHUB_REF !== "refs/heads/main" ||
   !/^[a-f0-9]{40}$/.test(sha ?? "") ||
-  sha !== process.env.GITHUB_SHA ||
+  !output ||
   approved.length === 0 ||
   approved.some((ref) => !versionRef.test(ref)) ||
   approved.length !== new Set(approved).size
 ) {
   throw new Error(
-    "Run the official release workflow with an approved main SHA and exact stable versions.",
+    "Run the official release workflow with an approved source SHA and exact stable versions.",
   );
 }
 
-function verifyMain() {
-  const local = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const remote = execFileSync("git", ["ls-remote", "--exit-code", "origin", "refs/heads/main"], {
-    encoding: "utf8",
-  }).trim();
-  if (local !== sha || remote !== `${sha}\trefs/heads/main`) {
-    throw new Error(
-      "Main moved or could not be verified. Dispatch against the newly reviewed main tip.",
-    );
+function command(program, args) {
+  return execFileSync(program, args, { encoding: "utf8" }).trim();
+}
+
+function filename(ref) {
+  return `${encodeURIComponent(ref)}.tgz`;
+}
+
+function manifest(tarball, path = "package/package.json") {
+  return JSON.parse(command("tar", ["-xOf", tarball, path]));
+}
+
+function verifiedManifest(ref) {
+  const tarball = join(output, filename(ref));
+  const pkg = manifest(tarball);
+  if (
+    `${pkg.name}@${pkg.version}` !== ref ||
+    pkg.private ||
+    pkg.publishConfig?.registry ||
+    pkg.publishConfig?.tag ||
+    pkg.publishConfig?.access !== "public"
+  ) {
+    throw new Error(`Unexpected tarball publication metadata for ${ref}.`);
+  }
+  return pkg;
+}
+
+function pack() {
+  if (command("git", ["rev-parse", "HEAD"]) !== sha) {
+    throw new Error("The build checkout does not match the approved source.");
+  }
+  const workspace = JSON.parse(command("pnpm", ["--recursive", "list", "--depth", "-1", "--json"]));
+  const packages = approved.map((ref) => {
+    const pkg = workspace.find(({ name, version }) => `${name}@${version}` === ref);
+    if (!pkg || pkg.private)
+      throw new Error(`Expected a public workspace package matching ${ref}.`);
+    const path = relative(process.cwd(), join(pkg.path, "package.json"));
+    const previous = JSON.parse(command("git", ["show", `${sha}^1:${path}`]));
+    if (previous.name !== pkg.name || previous.version === pkg.version) {
+      throw new Error(`The approved commit did not assign the version for ${ref}.`);
+    }
+    return { ref, path: pkg.path };
+  });
+  mkdirSync(output);
+  const staging = mkdtempSync(join(tmpdir(), "ui-versioned-release-"));
+  try {
+    for (const { ref, path } of packages) {
+      const destination = mkdtempSync(join(staging, "tarball-"));
+      execFileSync("pnpm", ["pack", "--pack-destination", destination], {
+        cwd: path,
+        stdio: "inherit",
+      });
+      const files = readdirSync(destination);
+      if (files.length !== 1 || !files[0].endsWith(".tgz")) {
+        throw new Error(`Expected one pnpm tarball for ${ref}.`);
+      }
+      copyFileSync(join(destination, files[0]), join(output, filename(ref)));
+      verifiedManifest(ref);
+    }
+    writeFileSync(join(output, "source.txt"), sha);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
 }
 
-async function isPublished(name, version) {
+async function isPublished(ref) {
+  const split = ref.lastIndexOf("@");
+  const name = ref.slice(0, split);
+  const version = ref.slice(split + 1);
   const url = `${registry}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
   const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
   if (response.status === 404) return false;
-  if (!response.ok)
-    throw new Error(`Could not check ${name}@${version} on npm (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(`Could not check ${ref} on npm (HTTP ${response.status}).`);
   const published = await response.json();
   if (published.name !== name || published.version !== version) {
-    throw new Error(`Unexpected npm metadata for ${name}@${version}.`);
+    throw new Error(`Unexpected npm metadata for ${ref}.`);
   }
   return true;
 }
 
-verifyMain();
-const workspace = JSON.parse(
-  execFileSync("pnpm", ["--recursive", "list", "--depth", "-1", "--json"], { encoding: "utf8" }),
-);
-const packages = approved.map((ref) => {
-  const pkg = workspace.find(({ name, version }) => `${name}@${version}` === ref);
-  if (!pkg || pkg.private) throw new Error(`Expected a public workspace package matching ${ref}.`);
-  return pkg;
-});
-const alreadyPublished = await Promise.all(
-  packages.map(({ name, version }) => isPublished(name, version)),
-);
-
-const staging = mkdtempSync(join(tmpdir(), "ui-versioned-release-"));
-try {
-  const tarballs = [];
-  for (const [index, { name, version, path }] of packages.entries()) {
-    if (alreadyPublished[index]) {
-      console.log(`Already published: ${name}@${version}`);
-      continue;
-    }
-    const destination = mkdtempSync(join(staging, "tarball-"));
-    execFileSync("pnpm", ["pack", "--pack-destination", destination], {
-      cwd: path,
-      stdio: "inherit",
-    });
-    const files = readdirSync(destination);
-    if (files.length !== 1 || !files[0].endsWith(".tgz")) {
-      throw new Error(`Expected one pnpm tarball for ${name}@${version}.`);
-    }
-    const tarball = join(destination, files[0]);
-    const manifest = JSON.parse(
-      execFileSync("tar", ["-xOf", tarball, "package/package.json"], { encoding: "utf8" }),
-    );
-    if (
-      manifest.name !== name ||
-      manifest.version !== version ||
-      manifest.private ||
-      manifest.publishConfig?.registry ||
-      manifest.publishConfig?.tag ||
-      manifest.publishConfig?.access !== "public"
-    ) {
-      throw new Error(`Unexpected tarball publication metadata for ${name}@${version}.`);
-    }
-    tarballs.push(tarball);
+function requiredVersions(pkg, ref) {
+  const manifests = [pkg];
+  if (pkg.name === "create-lykomi-app") {
+    manifests.push(manifest(join(output, filename(ref)), "package/template/package.json"));
   }
-  for (const tarball of tarballs) {
-    verifyMain();
-    execFileSync("npm", ["publish", tarball, "--access", "public", "--registry", registry], {
-      stdio: "inherit",
-    });
-  }
-} finally {
-  rmSync(staging, { recursive: true, force: true });
+  const dependencies = manifests.flatMap(
+    ({ dependencies, optionalDependencies, peerDependencies }) => [
+      ...Object.entries(dependencies ?? {}),
+      ...Object.entries(optionalDependencies ?? {}),
+      ...Object.entries(peerDependencies ?? {}),
+    ],
+  );
+  return dependencies.flatMap(([name, range]) => {
+    if (!name.startsWith("@lykomi/")) return [];
+    const key = `${name}@${range.replace(/^[~^]/, "")}`;
+    if (!versionRef.test(key))
+      throw new Error(`Cannot verify ${name} version range required by ${ref}.`);
+    return [key];
+  });
 }
+
+function verifyMain() {
+  const head = process.env.GITHUB_SHA;
+  const local = command("git", ["rev-parse", "HEAD"]);
+  const remote = command("git", ["ls-remote", "--exit-code", "origin", "refs/heads/main"]);
+  if (local !== head || remote !== `${head}\trefs/heads/main`) {
+    throw new Error(
+      "Main moved or could not be verified. Dispatch with the same approved source from current main.",
+    );
+  }
+}
+
+async function publish() {
+  verifyMain();
+  if (readFileSync(join(output, "source.txt"), "utf8") !== sha) {
+    throw new Error("The tarballs were not packed from the approved version assignment commit.");
+  }
+  const released = await Promise.all(approved.map(isPublished));
+  const available = new Set(approved.filter((_, index) => released[index]));
+  const pending = approved.map((ref) => ({
+    ref,
+    dependencies: requiredVersions(verifiedManifest(ref), ref),
+  }));
+  const prerequisites = new Set(pending.flatMap(({ dependencies }) => dependencies));
+  await Promise.all(
+    [...prerequisites]
+      .filter((ref) => !approved.includes(ref))
+      .map(async (ref) => {
+        if (!(await isPublished(ref)))
+          throw new Error(`Required npm version is missing from approval: ${ref}.`);
+        available.add(ref);
+      }),
+  );
+
+  const remaining = pending.filter(({ ref }) => !available.has(ref));
+  const ordered = [];
+  while (remaining.length) {
+    const index = remaining.findIndex(({ dependencies }) =>
+      dependencies.every((ref) => available.has(ref)),
+    );
+    if (index < 0) throw new Error("The approved packages have an unresolved dependency cycle.");
+    const [{ ref }] = remaining.splice(index, 1);
+    ordered.push(ref);
+    available.add(ref);
+  }
+  for (const ref of ordered) {
+    verifyMain();
+    execFileSync(
+      "npm",
+      [
+        "publish",
+        join(output, filename(ref)),
+        "--ignore-scripts",
+        "--access",
+        "public",
+        "--registry",
+        registry,
+      ],
+      {
+        stdio: "inherit",
+      },
+    );
+  }
+}
+
+if (process.argv[2] === "pack") pack();
+else if (process.argv[2] === "publish") await publish();
+else throw new Error("Specify pack or publish.");

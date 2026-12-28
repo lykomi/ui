@@ -28,7 +28,7 @@ on:
         options: [versioned, changesets]
         default: versioned
       versioned_sha:
-        description: Exact current main commit containing the approved package versions
+        description: Exact commit on main that assigned the approved package versions
         type: string
       versioned_packages:
         description: Space-separated approved package@version list
@@ -37,6 +37,7 @@ on:
 concurrency:
   group: release-npm
   cancel-in-progress: false
+  queue: max
 
 permissions: {}
 
@@ -50,6 +51,14 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
+      - name: Reject version approvals in Changesets mode
+        env:
+          VERSIONED_SHA: ${{ inputs.versioned_sha }}
+          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+        run: |
+          test -z "$VERSIONED_SHA"
+          test -z "$VERSIONED_PACKAGES"
+
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -89,32 +98,46 @@ jobs:
           # NPM_TOKEN intentionally omitted — Trusted Publishing uses the
           # OIDC token from `id-token: write` above; no static secret needed.
 
-  versioned:
-    name: Publish approved versions
+  prepare-versioned:
+    name: Verify and pack approved versions
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'versioned'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
+    defaults:
+      run:
+        working-directory: versioned-source
+    env:
+      VERSIONED_SHA: ${{ inputs.versioned_sha }}
+      VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
-      - name: Verify the approved publication commit
-        env:
-          VERSIONED_SHA: ${{ inputs.versioned_sha }}
-          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
+      - name: Verify the version assignment commit
+        working-directory: .
         run: |
+          [[ "$VERSIONED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test -n "$VERSIONED_PACKAGES"
-          test "$VERSIONED_SHA" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$VERSIONED_SHA"
+          git log --first-parent --format=%H "$GITHUB_SHA" | grep -Fx "$VERSIONED_SHA"
 
-      - uses: pnpm/action-setup@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.versioned_sha }}
+          fetch-depth: 2
+          path: versioned-source
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        with:
+          package_json_file: versioned-source/package.json
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+          cache-dependency-path: versioned-source/pnpm-lock.yaml
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -131,8 +154,42 @@ jobs:
       - name: Smoke generated starter in browser
         run: pnpm smoke:starter:browser
 
-      - name: Publish the approved tarballs
+      - name: Pack the approved versions
+        env:
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: node ../scripts/publish-versioned-packages.mjs pack
+
+      - name: Store the verified tarballs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: versioned-npm
+          path: ${{ runner.temp }}/versioned-npm
+          if-no-files-found: error
+          overwrite: true
+
+  versioned:
+    name: Publish approved versions
+    needs: prepare-versioned
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: versioned-npm
+          path: ${{ runner.temp }}/versioned-npm
+
+      - name: Publish verified tarballs
         env:
           VERSIONED_SHA: ${{ inputs.versioned_sha }}
           VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
-        run: node scripts/publish-versioned-packages.mjs
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: node scripts/publish-versioned-packages.mjs publish
