@@ -173,6 +173,25 @@ describe("Sidebar active state", () => {
     });
   };
 
+  it("widens past the old limit and leaves room for content on smaller desktops", async () => {
+    await renderWithItems([]);
+    const sidebar = desktopSidebar(container);
+    const resize = sidebar.querySelector<HTMLElement>('[role="separator"]')!;
+    await act(async () => {
+      resize.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect(sidebar.style.width).toBe("760px");
+    expect(resize.getAttribute("aria-valuenow")).toBe("760");
+
+    await act(async () => {
+      window.innerWidth = 900;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(sidebar.style.width).toBe("540px");
+    expect(resize.getAttribute("aria-valuemax")).toBe("540");
+    expect(useSidebarStore.getState().width).toBe(760);
+  });
+
   it("keeps the nested row as the drag source inside a draggable branch", async () => {
     const type = "application/x-test-entity";
     const dnd = (id: string) => ({

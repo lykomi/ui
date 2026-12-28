@@ -5,19 +5,34 @@
  * Persists expanded/collapsed state to localStorage.
  */
 
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 
 export const SIDEBAR_WIDTH = 272;
 export const RAIL_WIDTH = 52;
 export const SIDEBAR_MIN_WIDTH = 248;
-export const SIDEBAR_MAX_WIDTH = 440;
+export const SIDEBAR_MAX_WIDTH = 760;
 const MOBILE_BREAKPOINT = 768;
+const DESKTOP_CONTENT_MIN_WIDTH = 360;
 const STORAGE_KEY = "sidebar";
 const WIDTH_STORAGE_KEY = "sidebar-width";
 const WIDTH_VERSION_STORAGE_KEY = "sidebar-width-version";
 const WIDTH_PERSIST_DELAY_MS = 120;
 const SIDEBAR_WIDTH_VERSION = "2026-03-27-narrow";
 let persistWidthTimer: ReturnType<typeof setTimeout> | null = null;
+
+function subscribeViewport(notify: () => void): () => void {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+}
+
+function sidebarWidthLimit(): number {
+  return clampWidth(window.innerWidth - DESKTOP_CONTENT_MIN_WIDTH);
+}
+
+export function useSidebarWidthLimit(): number {
+  return useSyncExternalStore(subscribeViewport, sidebarWidthLimit, () => SIDEBAR_MAX_WIDTH);
+}
 
 function clampWidth(width: number): number {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
