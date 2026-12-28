@@ -16,7 +16,7 @@ packages/web-voice/       → @lykomi/web-voice (OPTIONAL spoken conversation �
 packages/create-lykomi-app/ → create-lykomi-app (scaffolding CLI — `npm create lykomi-app`)
 ```
 
-**`web-voice` is optional and versions on its own.** Nothing in this repo imports it, and it is
+**`web-voice` is optional and versions on its own.** The starter template can import it. It is
 deliberately outside the `fixed` changesets group — a voice release must not bump the coordinated
 four.
 
@@ -78,7 +78,7 @@ Rules:
 - Use `@/` path aliases in packages (relative imports only).
 - Add backward-compatibility shims pre-1.0 — every caller updates lock-step in the same PR.
 - Import `react`, `react-dom`, `@assistant-ui/*`, or bare `"zustand"` inside `packages/agent/src/` (msal subpath excepted for `@azure/msal-browser`).
-- **Re-introduce sibling `@lykomi/*` packages into `peerDependencies`.** They belong in `dependencies` with `workspace:*` — the four ship together as a coordinated `fixed` changesets group, and pnpm hoists by name so consumers still get a single instance. As peerDeps they trigger changesets' `shouldBumpMajor` cascade: one `minor` on any sibling exits the strict `^0.x.y` peer range, promotes every dependent to a major bump, and the `fixed` group then syncs all four to it. This has fired once — `1.0.0` and `1.0.1` exist on npm as a result and can never be reused, which is why the version line skips them. Enforced by [`open-core-guards.test.ts`](packages/web-ui/src/__tests__/open-core-guards.test.ts).
+- **Re-introduce sibling `@lykomi/*` packages into `peerDependencies`.** They belong in `dependencies` with `workspace:^` — the four ship together as a coordinated `fixed` changesets group, and pnpm hoists by name so consumers still get a single instance. As peerDeps they trigger changesets' `shouldBumpMajor` cascade: one `minor` on any sibling exits the strict `^0.x.y` peer range, promotes every dependent to a major bump, and the `fixed` group then syncs all four to it. This has fired once — `1.0.0` and `1.0.1` exist on npm as a result and can never be reused, which is why the version line skips them. Enforced by [`open-core-guards.test.ts`](packages/web-ui/src/__tests__/open-core-guards.test.ts).
 - **Publish by hand with `npm publish`.** The sibling `@lykomi/*` deps carry
   `workspace:^`, and only pnpm rewrites that into a real range when packing — `npm publish` uploads
   the protocol string verbatim, and every install of the result fails with

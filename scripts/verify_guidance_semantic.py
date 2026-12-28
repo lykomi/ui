@@ -27,7 +27,7 @@ class HandbookTests(unittest.TestCase):
 
     def test_inventory_and_tails(self):
         config = json.loads(audit.read(audit.CONFIG))
-        manuals, _ = audit.inventory(config)
+        manuals = audit.canonical(config)
         items = list(audit.tasks(config))
         self.assertEqual(set(manuals), {x["path"] for x in items})
         self.assertEqual(set(audit.ROLES), {r for x in items for r in x["roles"]})
@@ -72,6 +72,8 @@ class HandbookTests(unittest.TestCase):
             side_effect=[
                 {"verdict": "conflict"},
                 {"old": "seven", "new": "fourteen"},
+                {"verdict": "consistent"},
+                {"verdict": "conflict"},
                 {"verdict": "consistent"},
             ],
         ):
@@ -303,6 +305,72 @@ class HandbookTests(unittest.TestCase):
                     (root / "out").read_text().strip(),
                     "receipt=manual-v1-1-1-1-1-0-0-0-0-0-0-0-0-0-0-0-0-1",
                 )
+
+    def test_cited_source_must_pass_countercheck(self):
+        with patch.object(
+            audit,
+            "ask",
+            side_effect=[
+                {"verdict": "conflict"},
+                {"old": "seven", "new": "fourteen"},
+                {"verdict": "consistent"},
+                {"verdict": "unknown"},
+            ],
+        ):
+            self.assertEqual(audit.judge(self.item)[0], "review")
+
+    def test_local_retrieval(self):
+        import guidance_index as index
+        import guidance_vectors as vectors
+
+        model = vectors.Embeddings(
+            [
+                vectors.features("tulip garden"),
+                vectors.features("orchid garden"),
+                vectors.features("plane flight"),
+            ]
+        )
+        scores = model.scores(vectors.features("tulip"))
+        self.assertGreater(scores[0], scores[1])
+        self.assertGreater(scores[1], scores.get(2, 0))
+        nodes = list(index.graph(index.current()))
+        local = index.LocalIndex(nodes)
+        checks = index.benchmark(local)
+        self.assertEqual({q["role"] for q in checks}, set(audit.ROLES))
+        self.assertTrue(all(0 < (q["hybrid"] or 99) <= 3 for q in checks), checks)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "index.json"
+            local.save(path)
+            self.assertEqual(checks, index.benchmark(index.LocalIndex(nodes, path)))
+            with self.assertRaises(ValueError):
+                index.LocalIndex(nodes[:-1], path)
+            with self.assertRaises(FileExistsError):
+                local.save(path)
+
+    def test_generated_sections(self):
+        config = json.loads(audit.read(audit.CONFIG))
+        config["dev"].setdefault("manuals", []).extend(
+            ["docs/Example.md", "docs/Mirror.md"]
+        )
+        config["generated_sections"] = {
+            "docs/Mirror.md": ["docs/Example.md", "## Start"]
+        }
+        docs = {
+            "docs/Example.md": "before\n## Start",
+            "docs/Mirror.md": "<!-- Generated from docs/Example.md; do not edit. -->\n\n## Start",
+        }
+        self.assertNotIn("docs/Mirror.md", audit.canonical(config, docs.__getitem__))
+        docs["docs/Mirror.md"] += "!"
+        with self.assertRaises(ValueError):
+            audit.canonical(config, docs.__getitem__)
+
+    def test_queue_keeps_every_reference(self):
+        groups = audit.review_queue(
+            [self.item] * 3, [["review"], ["review"], ["unknown"]], self.get
+        )
+        self.assertEqual([len(g["occurrences"]) for g in groups], [2, 1])
+        self.assertNotIn("seven", json.dumps(groups))
+        self.assertNotIn("fourteen", json.dumps(groups))
 
     def test_scoped_navigation(self):
         import guidance_index as index

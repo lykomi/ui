@@ -68,7 +68,7 @@ unless a tool gives it one.
 | Grounded in your corpus  | yes, via your agent | only via tools      |
 | Tool cards in the thread | yes                 | tools run, no cards |
 | Persisted to history     | yes                 | **no** — see below  |
-| Latency to first word    | your agent's        | sub-second          |
+| Latency to first word    | your agent's        | measure per session |
 | Barge-in                 | yes                 | yes                 |
 
 ## Two platform constraints
@@ -87,17 +87,10 @@ nothing else.
 
 ## What we did not use, and why
 
-The Voice Live SDK also ships
-[`@iloveagents/foundry-voice-live-agui`](https://www.npmjs.com/package/@iloveagents/foundry-voice-live-agui),
-which maps a Voice Live session onto AG-UI runs (`VoiceLiveAgent extends AbstractAgent`). It is the
-right choice for a CopilotKit-style consumer that renders `agent.messages` directly.
-
-It is not the right choice here. assistant-ui's `LocalRuntime` is pull-driven — an assistant
-message only exists in response to a user append — while a voice turn is server-initiated, and the
-voice contract it exposes consumes _transcripts_, not runs. Routing through the AG-UI mapper would
-mean flattening its runs straight back into transcripts, and would pull the workspace's `@ag-ui/*`
-singletons from `^0.0.52` to `>=0.0.58` plus an `rxjs` peer for no behaviour gained. Worth
-revisiting if assistant-ui ever grows a run-shaped voice surface.
+The adapter delivers transcripts to assistant-ui. A voice turn can start
+without a local user append. Check the [workspace catalog](../pnpm-workspace.yaml)
+and [adapter manifest](../packages/web-voice/package.json) before changing
+protocol dependencies. Measure latency on the intended transport and model.
 
 ## While the call is live
 

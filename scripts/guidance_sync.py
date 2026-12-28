@@ -135,6 +135,8 @@ def outputs(config, get):
         "# Review a behavior change",
         "",
         "Run `python3 scripts/guidance.py --changed origin/main --json`. Classify unmapped paths and read the applicable instructions. Compare the affected procedures below with the changed sources.",
+        "Find affected sections with `python3 scripts/guidance_index.py --source PATH`. For a task query, filter by role with e.g. `--role deploy`. Verify each proposed correction in the owning implementation. Similarity alone cannot establish correctness.",
+        "",
         "",
     ]
     for role in ROLES:

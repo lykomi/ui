@@ -91,17 +91,46 @@ def names(text):
     )
 
 
+def canonical(config, get=read):
+    """Skip generated mirrors only after exact comparison with their owner."""
+    manuals = inventory(config)[0]
+    mirrors = config.get("generated_sections", {})
+    for path, (owner, heading) in mirrors.items():
+        if (
+            path not in manuals
+            or owner not in manuals
+            or owner in mirrors
+            or not manuals[path] <= manuals[owner]
+        ):
+            raise ValueError("Invalid generated source")
+        body = get(owner)
+        if (
+            not heading
+            or heading not in body
+            or get(path)
+            != f"<!-- Generated from {owner}; do not edit. -->\n\n"
+            + body[body.index(heading) :]
+        ):
+            raise ValueError("Regenerate the handbook mirror: " + path)
+        del manuals[path]
+    return manuals
+
+
 def tasks(config, get=read):
+    from guidance_vectors import Embeddings, features
+
     manuals, sources = inventory(config)
     direct = config.get("handbook_sources", {})
     if not direct.keys() <= manuals.keys():
         raise ValueError("Evidence declared for unknown handbook")
     groups = {}
-    for path in sorted(manuals):
+    for path in sorted(canonical(config, get)):
         roles = tuple(sorted(manuals[path]))
         extra = tuple(sorted(direct.get(path, [])))
         group = roles, extra
         if group not in groups:
+            if len(groups) >= 4:
+                groups.pop(next(iter(groups)))
             pool = []
             freq = collections.Counter()
             for src in sorted(set(extra).union(*(sources[r] for r in roles))):
@@ -115,8 +144,13 @@ def tasks(config, get=read):
             signatures = {
                 src: hashlib.sha256(get(src).encode()).hexdigest() for src in extra
             }
-            groups[group] = pool, weights, signatures
-        pool, weights, signatures = groups[group]
+            groups[group] = (
+                pool,
+                weights,
+                signatures,
+                Embeddings([features(raw) for _, _, raw, *_ in pool]),
+            )
+        pool, weights, signatures, model = groups[group]
         body = get(path)
         if not body.strip() or not pool:
             raise ValueError("Empty handbook or evidence")
@@ -126,17 +160,21 @@ def tasks(config, get=read):
             terms = words(text)
             identifiers = names(text)
 
-            def score(item):
+            relevance = model.scores(features(text))
+
+            def score(index, item):
                 src, _, _, tokens, exact_terms = item
                 shared = tokens & terms
                 weight = sum(weights[t] for t in sorted(shared)) / math.sqrt(
                     len(tokens) + 1
                 )
                 exact = len(identifiers & exact_terms)
-                return (weight + 2 * min(3, exact)) * (1.7 if src in extra else 1)
+                return (weight + 2 * min(3, exact) + 4 * relevance.get(index, 0)) * (
+                    1.7 if src in extra else 1
+                )
 
             ranked = sorted(
-                ((score(x), x[:3]) for x in pool if x[0] != path),
+                ((score(i, x), x[:3]) for i, x in enumerate(pool) if x[0] != path),
                 key=lambda pair: -pair[0],
             )
             hits = [ref for rank, ref in ranked if rank > 0]
@@ -187,6 +225,8 @@ def selection():
             if (
                 old(SCRIPT) == read(SCRIPT)
                 and old(index) == read(index)
+                and old("scripts/guidance_vectors.py")
+                == read("scripts/guidance_vectors.py")
                 and old(CONFIG) == read(CONFIG)
             ):
                 names = (
@@ -299,6 +339,13 @@ def judge(item):
     if ref.count(new) != 1:
         return ["review"]
     if classify(text.replace(old, new), refs) != "consistent":
+        return ["review", k]
+    # Require the unique cited excerpt to support the correction on its own.
+    # Recheck the original as a negative control against that same excerpt.
+    if (
+        classify(text, [ref]) != "conflict"
+        or classify(text.replace(old, new), [ref]) != "consistent"
+    ):
         return ["review", k]
     a, b = text.index(old), ref.index(new)
     while old and new and old[0] == new[0] and old[0].isspace():
@@ -507,6 +554,51 @@ def propose(directory):
     return updates, citations
 
 
+def review_queue(items, rows, get=read):
+    """Preserve every occurrence. Group only identical claims with the same verdict."""
+    if len(items) != len(rows):
+        raise ValueError("Missing review rows")
+    groups = {}
+    bodies = {}
+
+    def line(path, position):
+        if path not in bodies:
+            bodies[path] = get(path)
+        return bodies[path][:position].count("\n") + 1
+
+    for item, row in zip(items, rows):
+        if row[0] == "consistent":
+            continue
+        status = row[0]
+        if status == "edit" and not resolve(item, row, get):
+            status = "review"
+        digest = hashlib.sha256(item["text"].strip().encode()).hexdigest()
+        group = groups.setdefault(
+            (status, digest), dict(id=digest, status=status, occurrences=[])
+        )
+        path = item["path"]
+        refs = [[src, line(src, start)] for src, start, _ in item["refs"]]
+        group["occurrences"].append(
+            dict(
+                manual=path,
+                line=line(path, item["start"]),
+                roles=item["roles"],
+                sources=refs,
+                action=(
+                    "verify-conflict"
+                    if status == "review"
+                    else "inspect-proposal"
+                    if status == "edit"
+                    else "attach-evidence"
+                    if not refs
+                    else "check-source-coverage"
+                ),
+                read_only=item.get("review_only", False),
+            )
+        )
+    return sorted(groups.values(), key=lambda g: (g["status"] == "unknown", g["id"]))
+
+
 def prepare():
     items = plan()
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
@@ -522,7 +614,7 @@ def prepare():
     ]
     from guidance_index import current
 
-    for path, roles in sorted(inventory(current())[0].items()):
+    for path, roles in sorted(canonical(current()).items()):
         count = sum(1 for item in items if item["path"] == path)
         lines.append(f"- `{path}` · {', '.join(sorted(roles))} · {count}")
     Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines))
