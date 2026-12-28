@@ -13,7 +13,7 @@ ignoredBuiltDependencies:
 # here; do NOT duplicate them in package.json `pnpm.overrides` — two copies
 # drift). The meta workspace (ltwlf/lastspace-meta) mirrors these.
 overrides:
-  react-router: "^7.14.1"
+  react-router: "^7.18.8"
   "@assistant-ui/react": "^0.15.1"
   # Upper bound, not a preference. `@assistant-ui/react@0.15.1` depends on
   # `@assistant-ui/tap: ^0.9.7`, and tap 0.9.13 rewrote its internal
