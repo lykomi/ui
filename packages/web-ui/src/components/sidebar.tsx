@@ -1292,6 +1292,7 @@ function CollapsibleNavItem({
       <div
         data-active-nav-row={selected ? "true" : undefined}
         data-nav-depth={0}
+        {...(isDisabled ? {} : draggableProps)}
         className={cn(
           "group relative flex items-center w-full rounded-xl border border-transparent transition-colors",
           isDisabled
@@ -1393,11 +1394,7 @@ function CollapsibleNavItem({
     );
 
     return (
-      <div
-        aria-busy={item.childrenLoading || undefined}
-        {...(isDisabled ? {} : dropTargetProps)}
-        {...(isDisabled ? {} : draggableProps)}
-      >
+      <div aria-busy={item.childrenLoading || undefined} {...(isDisabled ? {} : dropTargetProps)}>
         {inner(isActive, isAncestorActive)}
         {isExpanded && (
           <>
