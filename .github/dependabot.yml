@@ -48,4 +48,10 @@ updates:
             "python-jose",
             "pyopenssl",
           ]
+      # Align the same remaining package across the starter and its presets.
+      # Routine groups above keep precedence. Security alerts stay separate.
+      same-template-dependency:
+        applies-to: version-updates
+        group-by: dependency-name
+        patterns: ["*"]
     open-pull-requests-limit: 15
