@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.3
+
+### Patch Changes
+
+- 7dbf202: Preserve the sidebar drag source when moving an item inside an expanded, draggable branch.
+  - @lykomi/agent@0.61.3
+  - @lykomi/web-primitives@0.61.3
+
 ## 0.61.2
 
 ### Patch Changes
