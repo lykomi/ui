@@ -1,11 +1,16 @@
 # create-lykomi-app
 
+## 0.13.50
+
+### Patch Changes
+
+- 55459d6: Use React Router 7.18.8 in the starter and development workspace while preserving support for React Router 7 peers. Update DOMPurify to 3.5.2 for HTML sanitization.
+
 ## 0.13.49
 
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/agent: 0.61.2 → 0.61.3
   - @lykomi/web-primitives: 0.61.2 → 0.61.3
   - @lykomi/web-shell: 0.61.2 → 0.61.3
@@ -16,7 +21,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.19.2 → 0.20.0
 
 ## 0.13.47
@@ -24,7 +28,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.19.1 → 0.19.2
 
 ## 0.13.46
@@ -32,7 +35,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.19.0 → 0.19.1
 
 ## 0.13.45
@@ -40,7 +42,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.18.0 → 0.19.0
 
 ## 0.13.44
@@ -48,7 +49,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.17.0 → 0.18.0
 
 ## 0.13.43
@@ -56,7 +56,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.16.0 → 0.17.0
 
 ## 0.13.42
@@ -64,7 +63,6 @@
 ### Patch Changes
 
 - Release the starter with the updated Foundry package pins:
-
   - @lykomi/web-graph: 0.15.1 → 0.16.0
 
 ## 0.13.41
