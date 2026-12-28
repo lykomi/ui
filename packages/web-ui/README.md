@@ -280,7 +280,7 @@ mixes, selection and borders continue to work. Existing themes default to `none`
 
 Feature modules (like SPACES) plug into `@lykomi/web-ui` via registries — no direct imports needed:
 
-- **NavItem.dnd** — drag-and-drop behavior on sidebar items
+- **NavItem.dnd** — drag-and-drop behavior on sidebar items. Each row owns its drag source, and an expanded branch can accept drops across its container.
 - **UserMenuAction** — ordinary actions in the account menu across shell layouts
 - **Panel renderer registry** — custom content renderers for the side panel
 - **Citation handler** — handles `[n]` citation clicks in markdown

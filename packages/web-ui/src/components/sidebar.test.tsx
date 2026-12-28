@@ -173,6 +173,39 @@ describe("Sidebar active state", () => {
     });
   };
 
+  it("keeps the nested row as the drag source inside a draggable branch", async () => {
+    const type = "application/x-test-entity";
+    const dnd = (id: string) => ({
+      type,
+      getData: () => id,
+      canDrag: () => true,
+      canDrop: () => true,
+      onDrop: vi.fn(),
+    });
+    await renderWithItems([
+      {
+        to: "/parent",
+        label: "Parent",
+        icon: FolderOpen,
+        dnd: dnd("parent"),
+        children: [{ to: "/child", label: "Child", icon: FolderOpen, dnd: dnd("child") }],
+      },
+    ]);
+    await act(async () => twisty(container, "Parent")!.click());
+
+    const child = navRow(container, "Child")!;
+    const setData = vi.fn();
+    const start = new Event("dragstart", { bubbles: true });
+    Object.defineProperty(start, "dataTransfer", { value: { setData } });
+    await act(async () => {
+      child.dispatchEvent(start);
+      child.dispatchEvent(new Event("dragend", { bubbles: true }));
+    });
+
+    expect(setData.mock.calls).toEqual([[type, "child"]]);
+    expect(navRow(container, "Parent")?.draggable).toBe(true);
+  });
+
   it("keeps the user's scroll position and disclosure focus while another branch loads", async () => {
     vi.useFakeTimers();
     try {
