@@ -282,7 +282,7 @@ class AutomationTests(unittest.TestCase):
             patch.object(
                 automation,
                 "decision",
-                side_effect=lambda r, n: dict(decision, number=n),
+                side_effect=lambda r, n: dict(decision, number=n, reason="routine"),
             ),
             patch.object(automation, "gh", return_value=response) as enqueue,
         ):
