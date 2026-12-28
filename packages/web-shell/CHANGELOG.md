@@ -1,5 +1,16 @@
 # @iloveagents/foundry-web-shell
 
+## 0.61.4
+
+### Patch Changes
+
+- 55459d6: Use React Router 7.18.8 in the starter and development workspace while preserving support for React Router 7 peers. Update DOMPurify to 3.5.2 for HTML sanitization.
+- Updated dependencies [55459d6]
+- Updated dependencies [e48f985]
+  - @lykomi/web-ui@0.61.4
+  - @lykomi/agent@0.61.4
+  - @lykomi/web-primitives@0.61.4
+
 ## 0.61.3
 
 ### Patch Changes
