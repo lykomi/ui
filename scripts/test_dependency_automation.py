@@ -273,7 +273,7 @@ class AutomationTests(unittest.TestCase):
         with patch.object(automation, "pages", return_value=[rule]):
             self.assertFalse(automation.strict_protection("lykomi/lykomi"))
 
-    def test_ui_queue_is_head_bound_one_per_run_and_never_direct(self):
+    def test_ui_handoff_is_head_bound_and_never_enqueues_with_actions_token(self):
         prs = [{"number": n, "user": {"id": automation.DEPENDABOT}} for n in [1, 2]]
         decision = {"eligible": True, "head": HEAD, "node_id": "PR_1"}
         response = {"data": {"enqueuePullRequest": {"mergeQueueEntry": {"id": "Q"}}}}
@@ -288,12 +288,10 @@ class AutomationTests(unittest.TestCase):
         ):
             automation.run("lykomi/ui", False)
             enqueue.assert_not_called()
-            result = automation.run("lykomi/ui", True)
-        self.assertEqual((result["queued"], result["merged"]), (1, 0))
-        self.assertEqual(enqueue.call_count, 1)
-        self.assertIn("expectedHeadOid:$head", enqueue.call_args.args[3])
-        self.assertIn("head=" + HEAD, enqueue.call_args.args)
-        self.assertIn("id=PR_1", enqueue.call_args.args)
+            handoff = automation.run("lykomi/ui", True)
+            enqueue.assert_not_called()
+            self.assertEqual(handoff["decisions"][0]["queue_candidate"], HEAD)
+            self.assertEqual(handoff["merged"], 0)
 
     def test_ui_requires_strict_checks_and_allgreen_queue(self):
         rules = [

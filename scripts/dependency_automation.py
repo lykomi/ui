@@ -380,7 +380,7 @@ def decision(repo, number):
 def run(repo, apply=False):
     if repo not in REPOSITORIES:
         raise ValueError("unsupported repository")
-    reports, merged, queued, requested = [], 0, 0, 0
+    reports, merged, requested = [], 0, 0
     for pr in pages(f"repos/{repo}/pulls?state=open&per_page=100"):
         if pr["user"]["id"] != DEPENDABOT:
             continue
@@ -410,30 +410,17 @@ def run(repo, apply=False):
                     )
                     requested += 1
                     report["review_requested"] = True
-        if apply and report["eligible"] and merged + queued < 1:
+        if apply and report["eligible"] and merged < 1:
             # Repeat all state checks immediately before a SHA-conditional merge.
             fresh = decision(repo, pr["number"])
             if fresh["eligible"] and fresh["head"] == report["head"]:
                 if repo == "lykomi/ui":
-                    query = """mutation($id:ID!,$head:GitObjectID!){
-                      enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$head}){
-                        mergeQueueEntry{id}
-                      }
-                    }"""
-                    response = gh(
-                        "api",
-                        "graphql",
-                        "-f",
-                        "query=" + query,
-                        "-f",
-                        "id=" + fresh["node_id"],
-                        "-f",
-                        "head=" + fresh["head"],
+                    # GITHUB_TOKEN cannot reliably trigger the required merge_group
+                    # runs. Leave the exact revision for the maintenance owner.
+                    report["queue_candidate"] = fresh["head"]
+                    report["reason"] = (
+                        "reviewed, waiting for maintenance owner to enqueue"
                     )
-                    report["queue_entry"] = response["data"]["enqueuePullRequest"][
-                        "mergeQueueEntry"
-                    ]["id"]
-                    queued += 1
                 else:
                     response = gh(
                         "api",
@@ -454,7 +441,6 @@ def run(repo, apply=False):
         "apply": apply,
         "decisions": reports,
         "merged": merged,
-        "queued": queued,
         "reviews_requested": requested,
     }
     print(json.dumps(output, indent=2))
@@ -464,7 +450,7 @@ def run(repo, apply=False):
             for report in reports:
                 stream.write(
                     f"- #{report['number']}: {report['reason']}; "
-                    f"queued={'queue_entry' in report}, merged={report.get('merged', False)}\n"
+                    f"awaiting_app={'queue_candidate' in report}, merged={report.get('merged', False)}\n"
                 )
     return output
 
