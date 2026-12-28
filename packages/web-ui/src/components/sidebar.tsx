@@ -30,7 +30,7 @@ import {
   RAIL_WIDTH,
   SIDEBAR_WIDTH,
   SIDEBAR_MIN_WIDTH,
-  SIDEBAR_MAX_WIDTH,
+  useSidebarWidthLimit,
 } from "../lib/sidebar-store.ts";
 import { useToolPanelStore } from "../lib/tool-panel-store.ts";
 import { useNewConversation } from "../lib/use-new-conversation.ts";
@@ -1292,6 +1292,7 @@ function CollapsibleNavItem({
       <div
         data-active-nav-row={selected ? "true" : undefined}
         data-nav-depth={0}
+        {...(isDisabled ? {} : draggableProps)}
         className={cn(
           "group relative flex items-center w-full rounded-xl border border-transparent transition-colors",
           isDisabled
@@ -1393,11 +1394,7 @@ function CollapsibleNavItem({
     );
 
     return (
-      <div
-        aria-busy={item.childrenLoading || undefined}
-        {...(isDisabled ? {} : dropTargetProps)}
-        {...(isDisabled ? {} : draggableProps)}
-      >
+      <div aria-busy={item.childrenLoading || undefined} {...(isDisabled ? {} : dropTargetProps)}>
         {inner(isActive, isAncestorActive)}
         {isExpanded && (
           <>
@@ -1523,16 +1520,15 @@ function CollapsibleNavItem({
   );
 }
 
-function SidebarResizeHandle() {
+function SidebarResizeHandle({ width, limit }: { width: number; limit: number }) {
   const setWidth = useSidebarStore((s) => s.setWidth);
-  const width = useSidebarStore((s) => s.width);
   const dragState = useRef<{ startX: number; startWidth: number; pointerId: number } | null>(null);
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
       if (!dragState.current) return;
       const nextWidth = dragState.current.startWidth + (event.clientX - dragState.current.startX);
-      setWidth(nextWidth);
+      setWidth(Math.min(nextWidth, limit));
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -1550,7 +1546,7 @@ function SidebarResizeHandle() {
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [setWidth]);
+  }, [setWidth, limit]);
 
   return (
     <div
@@ -1575,7 +1571,7 @@ function SidebarResizeHandle() {
         }
         if (event.key === "ArrowRight") {
           event.preventDefault();
-          setWidth(width + (event.shiftKey ? 40 : 16));
+          setWidth(Math.min(width + (event.shiftKey ? 40 : 16), limit));
         }
         if (event.key === "Home") {
           event.preventDefault();
@@ -1583,14 +1579,14 @@ function SidebarResizeHandle() {
         }
         if (event.key === "End") {
           event.preventDefault();
-          setWidth(SIDEBAR_MAX_WIDTH);
+          setWidth(limit);
         }
       }}
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize navigation sidebar"
       aria-valuemin={SIDEBAR_MIN_WIDTH}
-      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      aria-valuemax={limit}
       aria-valuenow={Math.round(width)}
       tabIndex={0}
     >
@@ -2431,7 +2427,9 @@ function DesktopSidebar({
   collapsedFooter?: ReactNode;
 }) {
   const isOpen = useSidebarStore((s) => s.isOpen);
-  const width = useSidebarStore((s) => s.width);
+  const preferredWidth = useSidebarStore((s) => s.width);
+  const limit = useSidebarWidthLimit();
+  const width = Math.min(preferredWidth, limit);
 
   return (
     <aside
@@ -2450,7 +2448,7 @@ function DesktopSidebar({
     >
       <SidebarContent collapsed={!isOpen} {...view} />
       {isOpen ? footer : collapsedFooter}
-      {isOpen && <SidebarResizeHandle />}
+      {isOpen && <SidebarResizeHandle width={width} limit={limit} />}
     </aside>
   );
 }

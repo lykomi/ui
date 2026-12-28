@@ -7,6 +7,18 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # Keep the renderer and its types on one reviewed version line.
+      # The first matching group wins. Security updates use separate rules.
+      three-stack:
+        applies-to: version-updates
+        patterns: ["three", "@types/three"]
+        update-types: [minor, patch]
+      # Isolate minor changes to 0.x packages. Their patches can still
+      # participate in the ordinary group below.
+      pre-one-minors:
+        applies-to: version-updates
+        patterns: ["tsdown", "class-variance-authority", "@iloveagents/foundry-voice-live-react"]
+        update-types: [minor]
       minor-and-patch:
         update-types: [minor, patch]
         exclude-patterns: ["@ag-ui/*", "@assistant-ui/*", "@azure/msal*", "@lykomi/*"]
@@ -48,4 +60,10 @@ updates:
             "python-jose",
             "pyopenssl",
           ]
+      # Align the same remaining package across the starter and its presets.
+      # Routine groups above keep precedence. Security alerts stay separate.
+      same-template-dependency:
+        applies-to: version-updates
+        group-by: dependency-name
+        patterns: ["*"]
     open-pull-requests-limit: 15

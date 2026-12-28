@@ -1,6 +1,6 @@
 {
   "name": "@lykomi/web-ui",
-  "version": "0.61.2",
+  "version": "0.61.3",
   "license": "MIT",
   "description": "React agent UI core for LYKOMI UI — chat, composer, AG-UI adapter for assistant-ui, tool cards, panels, sidebar, theme runtime, and UI stores.",
   "keywords": [
@@ -93,7 +93,7 @@
     "@tanstack/react-virtual": "^3.14.13",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.2",
     "mermaid": "^11.17.2",
     "modern-screenshot": "^4.7.0",
     "react-markdown": "^10.0.0",
@@ -106,17 +106,17 @@
     "@ag-ui/client": "^1.0.5",
     "@ag-ui/core": "^1.0.5",
     "@assistant-ui/react": "^0.15.1",
-    "@azure/msal-browser": "^5.0.0",
-    "@azure/msal-react": "^5.0.0",
+    "@azure/msal-browser": "^5.32.0",
+    "@azure/msal-react": "^5.9.1",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.3",
     "jsdom": "^28.1.0",
     "lucide-react": ">=0.400.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.0.0",
+    "react-router": "^7.18.8",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.4",
+    "vitest": "^4.1.12",
     "zustand": "^5.0.0",
     "zod": "^4.6.6"
   }

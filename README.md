@@ -23,12 +23,12 @@ LYKOMI UI is an independent open-source project, not a Microsoft product.
 
 ## Why LYKOMI UI
 
-- **AG-UI wiring hardened in production.** LYKOMI UI ships its own assistant-ui ↔ AG-UI layer: the `AGUIRunner` protocol engine plus an assistant-ui shim, with the stream-integrity handling long-running agents actually need — silent-close detection (a stream that dies mid-answer must not render as a clean, truncated completion), server heartbeats, a stalled-stream watchdog, and run errors surfaced in the message instead of an empty bubble. An official `@assistant-ui/react-ag-ui` provider now exists; at 0.0.x it drops AG-UI `CUSTOM`/`RAW` events and has no watchdog, so this stack keeps its own layer for now.
+- **AG-UI wiring hardened in production.** LYKOMI UI ships its own assistant-ui ↔ AG-UI layer: the `AGUIRunner` protocol engine plus an assistant-ui shim, with the stream-integrity handling long-running agents actually need — silent-close detection (a stream that dies mid-answer must not render as a clean, truncated completion), server heartbeats, a stalled-stream watchdog, and run errors surfaced in the message instead of an empty bubble. See the [runner](packages/agent/src/client/agui-runner.ts) and its [tests](packages/agent/src/__tests__/agui-runner.test.ts).
 - **Chat as a control surface, not a widget.** Tool calls stream into real UI — tool cards, panels, context pins, client-side tools that modify shared app state.
 - **Composable by design.** Features plug in as `ChatModule`s (pages, tool UIs, theme layers, providers, chat persistence) — the shell stays generic.
 - **Auth included.** MSAL/Entra sign-in wired through the transport layer (`@lykomi/agent/msal`), overridable for local dev or non-MSAL deployments.
 - **Cross-runtime core.** The transport has zero React and zero DOM — reserved for future native / Outlook / Teams shells.
-- **Agent-ready repo.** AGENTS.md everywhere, doc-grounding MCPs, and a Claude Code plugin for apps built on it (below).
+- **Agent-ready repo.** [repository instructions](AGENTS.md), doc-grounding MCPs, and a Claude Code plugin for apps built on it (below).
 
 ## Quick Start
 

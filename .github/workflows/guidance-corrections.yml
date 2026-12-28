@@ -12,8 +12,135 @@ on:
 permissions: {}
 
 jobs:
+  select-handbooks:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_run'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - &audit_checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Daily deterministic checks stay active. Full inference runs weekly.
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date -u +%u)" != 1 ]]; then
+            echo 'shards=[]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -IB scripts/guidance_semantic.py plan
+
+      - name: Build a repository-local search index for this revision
+        if: steps.plan.outputs.shards != '[]'
+        run: python3 -B scripts/guidance_index.py --save-index "$RUNNER_TEMP/search.json" --benchmark
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.shards != '[]'
+        with:
+          name: local-index-v1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/search.json
+          retention-days: 7
+          if-no-files-found: error
+
+  audit-handbooks:
+    needs: select-handbooks
+    if: needs.select-handbooks.result == 'success' && needs.select-handbooks.outputs.shards != '[]'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.select-handbooks.outputs.shards || '[]') }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      BEFORE: ${{ github.event.before }}
+      MODEL: ghcr.io/ggml-org/llama.cpp:server@sha256:39d531ef01cf30b251ab62fcab590bd8476e8a47f03f371ac6b0830859759365
+      CLIENT: python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+    steps:
+      - name: Fetch pinned public dependencies before checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -q --fail --silent --show-error --location --retry 3 --max-time 420 --proto '=https' \
+            -o model.gguf https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf
+          echo "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a  model.gguf" | sha256sum --check
+          docker pull "$MODEL"
+          docker pull "$CLIENT"
+      - name: Fetch pinned search dependencies before checkout
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir e5
+          for name in tokenizer.json model_qint8_avx512_vnni.onnx; do
+            curl -q --proto '=https' -fsSL --retry 3 --max-time 240 --max-filesize 120000000 \
+              -o "e5/$name" "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/$name"
+          done
+          cat >requirements.txt <<'LOCK'
+          flatbuffers==26.12.11 --hash=sha256:d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3
+          numpy==2.4.6 --hash=sha256:5f9fb9157b4ce2971008323afe46053787b526ef624fea915b261468a8421a0f
+          onnxruntime==1.32.0 --hash=sha256:e36c187006e7a7c8b8d6d57f1a209dd63f52430dca6c282b177718ad6b841054
+          packaging==26.4 --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+          protobuf==7.37.1 --hash=sha256:c494ba8431716cae99d878cf5c7bacb778e4037b0da3c9b060e93e799705801b
+          tokenizers==0.23.3 --hash=sha256:ec82e80e65a862275b97c3d90b7a523df8d9519ee48aeb4e9625b2cc909274e0
+          LOCK
+          docker run --pull never --rm -v "$PWD/requirements.txt:/requirements.txt:ro" \
+            -v "$PWD/e5:/deps" "$CLIENT" python -m pip install --no-deps --only-binary=:all: \
+            --require-hashes --no-cache-dir --disable-pip-version-check -r /requirements.txt -t /deps/lib
+      - *audit_checkout
+      - name: Embed sections on one isolated runner
+        if: matrix.shard == 0
+        run: |
+          set -euo pipefail
+          python3 -B -c 'import json,sys;sys.path.insert(0,"scripts");import guidance_index as g, guidance_dense as d;json.dump(d.corpus(g.LocalIndex(g.graph(g.current()))),sys.stdout)' |
+            docker run -i --rm --pull never --network none --read-only --cap-drop ALL \
+              --user 10001:10001 --security-opt no-new-privileges --pids-limit 128 --memory 2g \
+              --log-driver none -e OPENBLAS_NUM_THREADS=1 -e TOKENIZERS_PARALLELISM=false \
+              -e PYTHONPATH=/deps/lib -v "$RUNNER_TEMP/e5:/deps:ro" \
+              -v "$PWD/scripts/guidance_dense.py:/encoder.py:ro" "$CLIENT" \
+              python -B /encoder.py build /deps >"$RUNNER_TEMP/dense.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.shard == 0
+        with:
+          name: local-e5-v1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dense.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Compare unmarked prose with source excerpts on isolated loopback
+        run: |
+          python3 -IB scripts/guidance_semantic.py input
+          limits=(--read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256
+                  --log-driver none --user 10001:10001 --pull never --ulimit core=0)
+          docker run -d --name handbook-model --network none "${limits[@]}" --memory 4g \
+            -v "$RUNNER_TEMP/model.gguf:/model.gguf:ro" "$MODEL" \
+            -m /model.gguf --host 127.0.0.1 --port 8080 -c 8192 -t 2 -np 1 --alias qwen3 \
+            --cache-ram 0 --reasoning off --jinja --temp 0 --seed 17 --no-webui
+          docker run --rm -i --network container:handbook-model "${limits[@]}" --memory 256m \
+            -v "$PWD/scripts/guidance_semantic.py:/audit/worker.py:ro" "$CLIENT" \
+            python -IB /audit/worker.py worker <"$RUNNER_TEMP/prose-input.json" >"$RUNNER_TEMP/prose-output.json"
+          python3 -IB scripts/guidance_semantic.py finish
+      - name: Stop isolated inference
+        if: always()
+        run: docker stop handbook-model >/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: handbook-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/report-${{ matrix.shard }}.json
+          retention-days: 7
+          if-no-files-found: error
+
   reconcile:
+    needs: [select-handbooks, audit-handbooks]
     if: >-
+      !cancelled() &&
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'pull_request' &&
@@ -22,7 +149,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 8
     concurrency:
-      group: guidance-corrections-${{ github.event.workflow_run.head_sha || github.sha }}
+      # Serialize main publication across revisions. PR repairs keep their own group.
+      group: guidance-corrections-${{ github.event.workflow_run.head_sha || 'main' }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -32,13 +160,33 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
       - name: Verify the generator before enabling publication
         run: |
           python3 -m venv "$RUNNER_TEMP/guidance"
           "$RUNNER_TEMP/guidance/bin/pip" install --only-binary=:all: PyYAML==6.0.3
           "$RUNNER_TEMP/guidance/bin/python" -B scripts/verify_guidance_sync.py
+      - name: Collect only same-run audit coordinates
+        if: needs.audit-handbooks.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: handbook-*
+          path: ${{ runner.temp }}/handbook-reports
       - name: Open a documentation draft if needed
+        id: publish
         env:
+          BEFORE: ${{ github.event.before }}
+          SEMANTIC_REPORTS: ${{ needs.audit-handbooks.result == 'success' && format('{0}/handbook-reports', runner.temp) || '' }}
           GH_TOKEN: ${{ github.token }}
         run: '"$RUNNER_TEMP/guidance/bin/python" -B scripts/guidance_pr.py'
+      - name: Publish numeric handbook totals
+        if: steps.publish.outputs.receipt != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.publish.outputs.receipt }}
+          path: |
+            ${{ runner.temp }}/counts.txt
+            ${{ runner.temp }}/review-queue.json
+          retention-days: 21
+          if-no-files-found: error

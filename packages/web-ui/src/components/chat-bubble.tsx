@@ -34,7 +34,7 @@ import { MessageError } from "./message-error.tsx";
 import { useAppStore } from "../lib/app-store.ts";
 import { useChatBubbleStore } from "../lib/chat-bubble-store.ts";
 import { useNewConversation } from "../lib/use-new-conversation.ts";
-import { RAIL_WIDTH, useSidebarStore } from "../lib/sidebar-store.ts";
+import { RAIL_WIDTH, useSidebarStore, useSidebarWidthLimit } from "../lib/sidebar-store.ts";
 
 const CHAT_BUBBLE_INSET = 8;
 
@@ -99,7 +99,8 @@ export function ChatBubble() {
   const expandChat = useChatBubbleStore((s) => s.expand);
   const startNewThread = useNewConversation({ navigateToChat: false, preserveNavigation: true });
   const isSidebarOpen = useSidebarStore((s) => s.isOpen);
-  const sidebarWidth = useSidebarStore((s) => s.width);
+  const sidebarPreferredWidth = useSidebarStore((s) => s.width);
+  const sidebarWidth = Math.min(sidebarPreferredWidth, useSidebarWidthLimit());
   const pageLabel = useAppStore((s) => s.navContext.label);
   const currentPage = useAppStore((s) => s.currentPage);
   const threadActive = useAppStore((s) => s.threadActive);

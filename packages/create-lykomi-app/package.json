@@ -1,6 +1,6 @@
 {
   "name": "create-lykomi-app",
-  "version": "0.13.48",
+  "version": "0.13.49",
   "license": "MIT",
   "description": "Scaffold a new LYKOMI app — AG-UI protocol + Microsoft Agent Framework + Azure Foundry, ready to run.",
   "keywords": [
@@ -49,6 +49,6 @@
     "@types/node": "^24.10.1",
     "tsdown": "^0.21.10",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.4"
+    "vitest": "^4.1.12"
   }
 }

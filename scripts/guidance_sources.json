@@ -1,4 +1,63 @@
 {
+  "handbook_sources": {
+    "docs/README.md": [
+      ".github/workflows/guidance-corrections.yml",
+      ".github/workflows/guidance-impact.yml",
+      "scripts/guidance_pr.py",
+      "scripts/guidance_semantic.py",
+      "scripts/guidance_index.py",
+      "scripts/guidance_vectors.py",
+      "scripts/guidance_dense.py",
+      "scripts/guidance_impact.py"
+    ],
+    "docs/CI_QUEUE.md": [".github/main-queue.json"],
+    "docs/VOICE.md": [
+      "packages/web-voice/src/adapter/session-config.ts",
+      "packages/web-voice/src/adapter/voice-bridge.ts",
+      "pnpm-workspace.yaml",
+      "packages/web-voice/package.json",
+      "packages/web-voice/src/adapter/types.ts",
+      "packages/web-voice/src/adapter/half-duplex.ts",
+      "packages/web-voice/src/react/voice-module.tsx"
+    ],
+    "docs/FORM_UX.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs",
+      "packages/web-ui/src/components/process/process-guide.tsx",
+      "packages/web-ui/src/components/process/process-steps.tsx",
+      "packages/web-ui/src/components/operation-progress.tsx",
+      "packages/web-ui/src/components/ask-ai-button.tsx",
+      "packages/web-ui/src/components/data-table/data-table.tsx"
+    ],
+    "docs/PROCESS_GUIDE.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs"
+    ],
+    "docs/FORM_UX_VERIFICATION.md": [
+      "packages/web-ui/src/components/form-dialog.tsx",
+      "scripts/check-process-layout.mjs",
+      "scripts/sync-form-ux.mjs",
+      "examples/form-ux/main.tsx"
+    ],
+    "README.md": ["package.json", "scripts/check-packages.mjs"],
+    "CONTRIBUTING.md": [
+      ".github/workflows/release-npm.yml",
+      "package.json",
+      ".changeset/config.json",
+      "packages/create-lykomi-app/template/src/main.tsx",
+      "packages/agent/package.json",
+      "packages/create-lykomi-app/package.json",
+      "packages/web-3d/package.json",
+      "packages/web-graph/package.json",
+      "packages/web-primitives/package.json",
+      "packages/web-shell/package.json",
+      "packages/web-ui/package.json",
+      "packages/web-voice/package.json"
+    ]
+  },
+  "review_only": ["docs/PROCESS_GUIDE.md", "docs/FORM_UX.md"],
   "admin": {
     "guide": "SECURITY.md",
     "sources": [".github/workflows/ci.yml"],
@@ -15,7 +74,8 @@
     "policy": [".github/workflows/release-npm.yml"],
     "related": [],
     "required": ["push"],
-    "example": "CONTRIBUTING.md"
+    "example": "CONTRIBUTING.md",
+    "manuals": ["docs/CI_QUEUE.md"]
   },
   "dev": {
     "guide": "CONTRIBUTING.md",
@@ -24,7 +84,13 @@
     "policy": ["scripts/sync-starter-skills.mjs"],
     "related": ["docs/README.md"],
     "required": ["sync:starter-skills", "check:starter-skills"],
-    "example": "CONTRIBUTING.md"
+    "example": "CONTRIBUTING.md",
+    "manuals": [
+      "docs/PROCESS_GUIDE.md",
+      "docs/VOICE.md",
+      "docs/FORM_UX.md",
+      "docs/FORM_UX_VERIFICATION.md"
+    ]
   },
   "copies": {
     "plugins/lykomi-ui/skills/": [
@@ -81,5 +147,34 @@
       "<!-- fact:release-pnpm -->",
       "<!-- /fact:release-pnpm -->"
     ]
+  ],
+  "handbook_topics": {
+    "SECURITY.md": ["access"],
+    "CONTRIBUTING.md": ["setup", "deploy"],
+    "docs/FORM_UX_VERIFICATION.md": ["verify"],
+    "docs/README.md": ["agent"]
+  },
+  "retrieval_cases": [
+    ["admin", "vulnerability reporting", "SECURITY.md"],
+    ["deploy", "merge_group", "docs/CI_QUEUE.md"],
+    ["dev", "Mikrofon voice", "docs/VOICE.md"],
+    ["dev", "Wizards and process guidance", "docs/FORM_UX.md"],
+    ["admin", "Security policy", "SECURITY.md"],
+    ["admin", "Bot code review", "docs/BOT_CODE_REVIEW.md"],
+    ["deploy", "Changesets npm package release", "CONTRIBUTING.md"],
+    ["deploy", "merge queue", "docs/CI_QUEUE.md"],
+    ["dev", "Verify form UX", "docs/FORM_UX_VERIFICATION.md"],
+    ["dev", "voice audio adapter", "docs/VOICE.md"]
+  ],
+  "generated_sections": {
+    "docs/PROCESS_GUIDE.md": ["docs/FORM_UX.md", "## Wizards and process guidance"]
+  },
+  "operating_contract": [
+    ".github/workflows/release-npm.yml",
+    {
+      "permissions.id-token": "write",
+      "on.push.branches": ["main"],
+      "concurrency.cancel-in-progress": "false"
+    }
   ]
 }

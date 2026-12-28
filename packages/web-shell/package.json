@@ -1,6 +1,6 @@
 {
   "name": "@lykomi/web-shell",
-  "version": "0.61.2",
+  "version": "0.61.3",
   "license": "MIT",
   "description": "Browser bootstrap and layout shell for LYKOMI UI — bootstrapShell({ modules, pages, theme, authProvider }) mounts the SPA around web-ui. Module-agnostic.",
   "keywords": [
@@ -63,10 +63,10 @@
     "lucide-react": ">=0.400.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.0.0",
+    "react-router": "^7.18.8",
     "typescript": "~5.9.3",
-    "vite": "^7.2.2",
-    "vitest": "^4.1.4",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12",
     "zustand": "^5.0.0"
   }
 }

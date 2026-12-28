@@ -1,6 +1,6 @@
 {
   "name": "@lykomi/web-primitives",
-  "version": "0.61.2",
+  "version": "0.61.3",
   "license": "MIT",
   "description": "Leaf React UI primitives for LYKOMI UI — Button, Checkbox, Input, Textarea, Field, FieldSet, cn().",
   "keywords": [
@@ -60,6 +60,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.4"
+    "vitest": "^4.1.12"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@lykomi/agent",
-  "version": "0.61.2",
+  "version": "0.61.3",
   "license": "MIT",
   "description": "Cross-runtime AG-UI transport for LYKOMI UI — AGUIRunner protocol engine, vanilla zustand stores, optional MSAL auth subpath, service-fetch factory. Zero React, zero DOM.",
   "keywords": [
@@ -60,10 +60,10 @@
   "devDependencies": {
     "@ag-ui/client": "^1.0.5",
     "@ag-ui/core": "^1.0.5",
-    "@azure/msal-browser": "^5.0.0",
+    "@azure/msal-browser": "^5.32.0",
     "jsdom": "^28.1.0",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.4",
+    "vitest": "^4.1.12",
     "zustand": "^5.0.0",
     "zod": "^4.6.6"
   }

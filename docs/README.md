@@ -1,12 +1,14 @@
 # LYKOMI UI contributor guide
 
+[Admin](../SECURITY.md) · [Deploy](../CONTRIBUTING.md) · [Dev](FORM_UX.md)
+
 Choose a task before loading a package. For the instruction chain and references,
 run `python3 scripts/guidance.py --paths packages/web-ui/src/index.ts --json`.
 Use `--changed origin/main` for tracked edits. Check unmapped files separately.
 
 | Task     | Affected files                                                                                                                                                                                                       | Read in order                                                                                                                                  |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`    | `README.md` `packages/*` `examples/*`                                                                                                                                                                                | [Contribution workflow](../CONTRIBUTING.md) · [Package boundaries](../AGENTS.md) · [Test commands](../package.json)                            |
+| `dev`    | `README.md` `packages/*` `docs/VOICE.md` `examples/*`                                                                                                                                                                | [Contribution workflow](../CONTRIBUTING.md) · [Package boundaries](../AGENTS.md) · [Test commands](../package.json)                            |
 | `forms`  | `docs/FORM_UX.md` `packages/web-primitives/*`                                                                                                                                                                        | [Form contract](FORM_UX.md) · [Verification](FORM_UX_VERIFICATION.md) · [Browser skill](../plugins/lykomi-ui/skills/lykomi-verify-ui/SKILL.md) |
 | `agent`  | `scripts/*guidance*` `.github/workflows/guidance-*` `docs/README.md` `docs/OPERATING_REFERENCE.md` `.agents/skills/*` `.claude/skills/*` `AGENTS.md` `CLAUDE.md` `plugins/*` `packages/create-lykomi-app/template/*` | [API verification](../plugins/lykomi-ui/skills/lykomi-verify-agent-apis/SKILL.md) · [Starter generation](../scripts/sync-starter-skills.mjs)   |
 | `admin`  | `.github/workflows/ci.yml` `SECURITY.md`                                                                                                                                                                             | [Security reporting](../SECURITY.md) · [Review rules](BOT_CODE_REVIEW.md) · [CI](../.github/workflows/ci.yml)                                  |
@@ -83,5 +85,97 @@ Run `python3 scripts/verify_guidance_sync.py` and
 Missing or duplicate markers, unexpected text and ambiguous choices stop
 publication. Review unbound explanations, exceptions and approval decisions
 in the owning procedure.
+
+### Audit unmarked handbook text
+
+Open **Guidance corrections** on main. Pushes select changed text and
+evidence. The weekly and manual audits cover the inventory. Each passage
+uses up to three excerpts on isolated runners. No external model receives
+the text. Unclear means insufficient evidence. Review means a possible
+conflict. Check the original source before accepting a draft. A model
+verdict never authorizes an operation.
+
+## Handbook evidence
+
+```mermaid
+flowchart LR
+    A[Form UX source] --> B[Generate references]
+    B --> C[Check starter and agent copies]
+    C --> D[Build and test packages]
+    D --> E[Review package release]
+    E --> F[Verify published package in consumer]
+```
+
+Search by task or work backwards from an implementation file. The index
+returns JSON with paths, heading lines, roles and source relationships.
+
+```bash
+python3 scripts/guidance_index.py "deployment" --limit 3
+python3 scripts/guidance_index.py --source .github/workflows/guidance-corrections.yml
+```
+
+### Find evidence and review a finding
+
+The local index combines exact commands, headings and bilingual concepts
+with sparse embeddings learned from term co-occurrence in this checkout.
+A similarity score helps select evidence. It does not prove a claim.
+Use `--role admin`, `--role deploy` or `--role dev` to narrow the results.
+Check the cited implementation before acting.
+
+- Compare expected owner ranks with `python3 scripts/guidance_index.py --benchmark`.
+- Save a new index with `--save-index PATH`. Reuse it with `--index PATH`
+  only from a trusted checkout or its successful main run. A changed corpus
+  requires a rebuild. Keep index files private and outside Git.
+- In **Guidance corrections**, download `review-queue.json` from the numeric
+  receipt. Grouped entries retain every occurrence, task, line and reference.
+  Review conflicts first. For unclear claims, bind the owning source in
+  `scripts/guidance_sources.json` or qualify the claim. Check live state
+  separately. A draft also needs an isolated check of its cited excerpt,
+  independent human or agent review and green CI.
+
+Start with the P0 groups in the repository's review queue. They flag possible
+conflicts about access, destructive operations or releases. P1 covers other
+conflicts and uncertain high-impact instructions. Inspect P2 for remaining
+evidence gaps. These are routing hints, never authorization or confirmed defects.
+The evidence field distinguishes missing sources, unmatched identifiers,
+external references and prose. Check the owning implementation before editing.
+Review `shared_sections` for repeated sections of 400 characters or more
+across manuals. Keep a single owner when the procedures have the same scope.
+
+With a Shell version listing `search` in `lykomi agent --help`, use
+`lykomi agent search "deployment" --role deploy --json` from the repository
+root. It searches declared guides offline using local context vectors.
+For a source filter or newly discovered guide, use the Python command above.
+The operating contract in `scripts/guidance_sources.json` pins critical
+configuration values. Review the procedure before accepting a changed pin.
+
+For multilingual neural retrieval, the first audit shard creates `dense.json`
+with pinned multilingual E5 small weights on a CPU without network access.
+Download the matching `local-e5-v1` artifact for a trusted main revision.
+Use a separate Python environment with `numpy`, `onnxruntime` and `tokenizers`.
+Fetch the model once into a new private directory. No text is sent to the
+model host. Keep both indexes private, including derived vectors.
+
+```bash
+python3 scripts/guidance_dense.py fetch "$HOME/.local/share/handbook-e5"
+python3 scripts/guidance_index.py "Wer darf veröffentlichen?" --limit 3 \
+  --model-dir "$HOME/.local/share/handbook-e5" --vectors /path/to/dense.json
+```
+
+Omit `--vectors` to rebuild from the checkout. Use `--save-vectors PATH` to
+persist that build. The standard search and source checker work without E5.
+
+Direct links in [the source map](../scripts/guidance_sources.json) select
+the whole manual when a bound file changes. Role sources provide context.
+The index ranks headings by words and related English and German terms.
+Search results are navigation hints. Validate the applicable version,
+target and permissions in the linked implementation.
+
+The index also discovers tracked Markdown directly under `docs/`,
+`packages/eomi-cli/docs/` and `apps/spaces/docs/` where present.
+Plans, migrations, instructions and generated operating references stay
+separate. Discovered pages are review-only. Register the owning role and
+`handbook_sources` before making a page eligible for corrections.
+Form UX and the generated process guide remain review-only. Regenerate all copies together.
 
 The Runtime skills job checks the supported minimum agent dependencies on a single CPU. Quality and Neo4j preset retain full runners for browser and service checks. If a smaller runner fails, inspect the job log and restore the previous runner when necessary. All three checks still run on PRs and main.

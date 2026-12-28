@@ -254,6 +254,7 @@ export async function smokeShowcase(page, url, workDir) {
   });
   await page.setViewportSize({ width: 1440, height: 960 });
   await example("Processes").click();
+  await main.getByRole("button", { name: "Continue", exact: true }).waitFor();
   assert.equal(
     await main.evaluate((element) => {
       let parent = element.parentElement;
