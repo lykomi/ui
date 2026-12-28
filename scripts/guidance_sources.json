@@ -178,7 +178,8 @@
       "jobs.prepare-versioned.permissions": {"contents": "read"},
       "jobs.versioned.permissions": {
         "contents": "read",
-        "id-token": "write"
+        "id-token": "write",
+        "attestations": "write"
       },
       "on.push.branches": ["main"],
       "concurrency.cancel-in-progress": "false",

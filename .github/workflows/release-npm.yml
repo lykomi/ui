@@ -114,30 +114,25 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify the version assignment commit
         working-directory: .
         run: |
           [[ "$VERSIONED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test -n "$VERSIONED_PACKAGES"
-          git log --first-parent --format=%H "$GITHUB_SHA" | grep -Fx "$VERSIONED_SHA"
-
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.versioned_sha }}
-          fetch-depth: 2
-          path: versioned-source
-          persist-credentials: false
+          source=$(git log --first-parent --format=%H "$GITHUB_SHA" | grep -Fx "$VERSIONED_SHA")
+          git worktree add --detach versioned-source "$source"
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
           package_json_file: versioned-source/package.json
+          cache: false
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: versioned-source/pnpm-lock.yaml
+          package-manager-cache: false
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -174,22 +169,42 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      attestations: write
+    env:
+      VERSIONED_SHA: ${{ inputs.versioned_sha }}
+      VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: versioned-npm
           path: ${{ runner.temp }}/versioned-npm
 
+      - name: Verify the downloaded tarballs and record their source
+        env:
+          VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
+        run: |
+          node scripts/publish-versioned-packages.mjs verify
+          jq -n --arg repository "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg commit "$VERSIONED_SHA" \
+            '{source: {repository: $repository, commit: $commit}}' > "$RUNNER_TEMP/versioned-source.json"
+
+      - name: Attest the tarballs against their build source
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ runner.temp }}/versioned-npm/*.tgz
+          predicate-type: https://github.com/lykomi/ui/blob/main/CONTRIBUTING.md#releases
+          predicate-path: ${{ runner.temp }}/versioned-source.json
+
       - name: Publish verified tarballs
         env:
-          VERSIONED_SHA: ${{ inputs.versioned_sha }}
-          VERSIONED_PACKAGES: ${{ inputs.versioned_packages }}
           VERSIONED_ARTIFACTS: ${{ runner.temp }}/versioned-npm
         run: node scripts/publish-versioned-packages.mjs publish

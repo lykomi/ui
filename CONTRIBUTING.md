@@ -39,6 +39,8 @@ can dispatch **Release npm** on `main` in `versioned` mode. Set
 list. The build job runs the full release checks and packs those versions
 from the approved source. The publish job verifies the tarballs, checks that
 the workflow is still at the tip of main, and publishes dependencies first.
+The GitHub artifact attestation links each tarball digest to the build
+source in its `source.repository` and `source.commit` fields.
 Pending changesets go through the next normal Version PR. The `changesets`
 dispatch mode takes no version approval inputs and runs the same process as
 a push to main.

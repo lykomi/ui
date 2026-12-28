@@ -111,17 +111,25 @@ async function isPublished(ref) {
 }
 
 function requiredVersions(pkg, ref) {
-  const manifests = [pkg];
+  const dependencies = [
+    ...Object.entries(pkg.dependencies ?? {}),
+    ...Object.entries(pkg.optionalDependencies ?? {}),
+    ...Object.entries(pkg.peerDependencies ?? {}),
+  ];
   if (pkg.name === "create-lykomi-app") {
-    manifests.push(manifest(join(output, filename(ref)), "package/template/package.json"));
+    const tarball = join(output, filename(ref));
+    const template = manifest(tarball, "package/template/package.json");
+    dependencies.push(
+      ...Object.entries(template.dependencies ?? {}),
+      ...Object.entries(template.devDependencies ?? {}),
+    );
+    const presets = command("tar", ["-tf", tarball])
+      .split("\n")
+      .filter((entry) => /^package\/presets\/[^/]+\/manifest\.json$/.test(entry));
+    for (const entry of presets) {
+      dependencies.push(...Object.entries(manifest(tarball, entry).extraDependencies ?? {}));
+    }
   }
-  const dependencies = manifests.flatMap(
-    ({ dependencies, optionalDependencies, peerDependencies }) => [
-      ...Object.entries(dependencies ?? {}),
-      ...Object.entries(optionalDependencies ?? {}),
-      ...Object.entries(peerDependencies ?? {}),
-    ],
-  );
   return dependencies.flatMap(([name, range]) => {
     if (!name.startsWith("@lykomi/")) return [];
     const key = `${name}@${range.replace(/^[~^]/, "")}`;
@@ -142,17 +150,25 @@ function verifyMain() {
   }
 }
 
-async function publish() {
+function verifyArtifacts() {
   verifyMain();
   if (readFileSync(join(output, "source.txt"), "utf8") !== sha) {
     throw new Error("The tarballs were not packed from the approved version assignment commit.");
   }
-  const released = await Promise.all(approved.map(isPublished));
-  const available = new Set(approved.filter((_, index) => released[index]));
-  const pending = approved.map((ref) => ({
+  const expected = [...approved.map(filename), "source.txt"].sort();
+  if (JSON.stringify(readdirSync(output).sort()) !== JSON.stringify(expected)) {
+    throw new Error("The downloaded artifact does not contain exactly the approved tarballs.");
+  }
+  return approved.map((ref) => ({
     ref,
     dependencies: requiredVersions(verifiedManifest(ref), ref),
   }));
+}
+
+async function publish() {
+  const pending = verifyArtifacts();
+  const released = await Promise.all(approved.map(isPublished));
+  const available = new Set(approved.filter((_, index) => released[index]));
   const prerequisites = new Set(pending.flatMap(({ dependencies }) => dependencies));
   await Promise.all(
     [...prerequisites]
@@ -196,5 +212,6 @@ async function publish() {
 }
 
 if (process.argv[2] === "pack") pack();
+else if (process.argv[2] === "verify") verifyArtifacts();
 else if (process.argv[2] === "publish") await publish();
-else throw new Error("Specify pack or publish.");
+else throw new Error("Specify pack, verify, or publish.");
