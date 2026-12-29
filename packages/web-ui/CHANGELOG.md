@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.6
+
+### Patch Changes
+
+- 4c9d508: Give chat messages a full-width composer input above the attachment, model, thinking, and send controls. Keep the inline layout available on the centered full-screen start screen.
+  - @lykomi/agent@0.61.6
+  - @lykomi/web-primitives@0.61.6
+
 ## 0.61.5
 
 ### Patch Changes
