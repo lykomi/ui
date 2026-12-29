@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -S -c \"import json;print(json.dumps({'hookSpecificOutput':{'hookEventName':'SessionStart','additionalContext':'LYKOMI session. Read AGENTS.md and docs/README.md#session-checklist in the owning checkout. Before editing, coordinate via Ledger and run python3 scripts/guidance_session.py context --paths PATH with the owning repository audit. On resume run impact. Check matching P0 and P1 evidence, update manuals, instructions and skills together, then verify and finalize the actual PR body. Missing evidence needs manual review. Never send private content to Ledger.'}}))\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

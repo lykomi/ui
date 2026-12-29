@@ -126,7 +126,9 @@ def matches(queue, paths, spans=None):
             if not hits:
                 continue
             direct = spans is not None and any(
-                lo <= n <= hi for p, n in hits for lo, hi in spans.get(p, ())
+                n <= hi and lo <= (item.get("end_line", n) if p == manual else n)
+                for p, n in hits
+                for lo, hi in spans.get(p, ())
             )
             key = hashlib.sha256(
                 json.dumps([group["id"], manual, line]).encode()
@@ -138,12 +140,79 @@ def matches(queue, paths, spans=None):
                     manual=manual,
                     line=line,
                     reason=item["evidence"],
+                    end_line=item.get("end_line", line),
+                    action=item.get("action", "verify"),
+                    roles=item.get("roles", []),
+                    risks=item.get("risks", []),
+                    read_only=item.get("read_only", False),
                     hits=hits,
                     direct=direct,
                 )
             )
     return sorted(
         rows, key=lambda x: (not x["direct"], x["priority"], x["manual"], x["line"])
+    )
+
+
+def backlog(root, queue, origin=None):
+    """Check all P0/P1 occurrences without evaluating examples or exporting prose."""
+    if queue is None:
+        raise ValueError("Provide --queue or --github for a full review")
+    root = root.resolve(strict=True)
+    tracked = set(git(root, "ls-files", "-z").split("\0"))
+    counts = {"P0": 0, "P1": 0}
+    files = {}
+    rows = []
+    for group in queue["groups"]:
+        for item in group["occurrences"]:
+            level = item["priority"]
+            if level not in counts:
+                continue
+            path = item["manual"]
+            if path not in files:
+                dest = root / path
+                files[path] = None
+                if (
+                    path in tracked
+                    and path.endswith(".md")
+                    and ".." not in Path(path).parts
+                    and dest.resolve() == dest
+                    and dest.is_file()
+                    and dest.stat().st_size <= MAX_BYTES
+                ):
+                    files[path] = dest.read_bytes().decode("utf-8")
+            body = files[path]
+            start, length = item.get("start"), item.get("length")
+            state = "missing" if body is None else "legacy"
+            if body is not None and type(start) is int and type(length) is int:
+                raw = body[start : start + length]
+                same = (
+                    start >= 0
+                    and length > 0
+                    and len(raw) == length
+                    and hashlib.sha256(raw.strip().encode()).hexdigest() == group["id"]
+                    and body.count("\n", 0, start) + 1 == item["line"]
+                )
+                state = "current" if same else "changed"
+            single = dict(queue, groups=[dict(group, occurrences=[item])])
+            row = matches(single, {path})[0]
+            row.update(
+                text_state=state,
+                sources=item["sources"],
+                additional_locations=item.get("additional_locations", []),
+                related_locations=item.get("related_locations", []),
+            )
+            counts[level] += 1
+            rows.append(row)
+    if queue["schema"] != 1 or not re.fullmatch("[0-9a-f]{40}", queue["revision"]):
+        raise ValueError("Invalid review queue")
+    rows.sort(key=lambda r: (r["priority"], r["manual"], r["line"]))
+    return dict(
+        schema="lykomi.guidance.backlog.v1",
+        revision=queue["revision"],
+        receipt=origin or {},
+        counts=counts,
+        findings=rows,
     )
 
 
@@ -464,7 +533,8 @@ def report(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "phase", choices=["context", "impact", "verify", "finalize", "ci", "fetch"]
+        "phase",
+        choices=["backlog", "context", "impact", "verify", "finalize", "ci", "fetch"],
     )
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--paths", nargs="+")
@@ -494,6 +564,11 @@ def main():
             queue, origin = github(args.github)
         elif args.queue:
             queue = load(args.queue)
+        if args.phase == "backlog":
+            if queue is None:
+                parser.error("Provide --queue or --github for a full review")
+            print(json.dumps(backlog(root, queue, origin), indent=2))
+            return
         if args.phase in ("verify", "finalize"):
             if not args.body_file or args.paths:
                 parser.error("Use --body-file and the full change for verification")

@@ -738,6 +738,11 @@ def review_queue(items, rows, get=read, *, inventory_items=()):
                 unmatched_identifiers=len(missing),
                 manual=path,
                 line=line(path, item["start"]),
+                end_line=line(
+                    path, item["start"] + max(0, len(item["text"].rstrip()) - 1)
+                ),
+                start=item["start"],
+                length=len(item["text"]),
                 roles=item["roles"],
                 sources=refs,
                 action=(
