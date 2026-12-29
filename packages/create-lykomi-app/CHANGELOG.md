@@ -1,5 +1,16 @@
 # create-lykomi-app
 
+## 0.13.52
+
+### Patch Changes
+
+- Release the starter with the updated Foundry package pins:
+
+  - @lykomi/agent: 0.61.5 → 0.61.6
+  - @lykomi/web-primitives: 0.61.5 → 0.61.6
+  - @lykomi/web-shell: 0.61.5 → 0.61.6
+  - @lykomi/web-ui: 0.61.5 → 0.61.6
+
 ## 0.13.51
 
 ### Patch Changes
