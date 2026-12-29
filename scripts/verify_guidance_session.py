@@ -54,6 +54,87 @@ class SessionChecks(unittest.TestCase):
             self.assertIn("SessionStart", commands[0])
             self.assertIn("finalize", commands[0])
 
+    def test_offline_handbook_commands(self):
+        """Check the documented commands without reading real receipts or contacting GitHub."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            scripts = root / "scripts"
+            scripts.mkdir()
+            reader = scripts / "guidance_session.py"
+            reader.write_bytes(Path(session.__file__).read_bytes())
+            queue = root / "review-queue.json"
+            queue.write_text(json.dumps(self.queue))
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+
+            def run(*args, expected=0):
+                result = subprocess.run(
+                    [sys.executable, "-IB", str(reader), *args],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                return result
+
+            self.assertIn(
+                "Provide --queue or --github", run("backlog", expected=2).stderr
+            )
+            audit = json.loads(run("backlog", "--queue", str(queue)).stdout)
+            self.assertEqual(audit["counts"], {"P0": 1, "P1": 1})
+            self.assertEqual(
+                [x["text_state"] for x in audit["findings"]], ["missing"] * 2
+            )
+            self.assertEqual(audit["receipt"], {})
+            config = {
+                role: dict(guide="guide.md", policy=[], sources=[])
+                for role in session.ROLES
+            }
+            config["handbook_sources"] = {}
+            (scripts / "guidance_sources.json").write_text(json.dumps(config))
+            for options, loaded in (([], False), (["--queue", str(queue)], True)):
+                plan = json.loads(
+                    run("context", "--paths", "guide.md", *options).stdout
+                )
+                self.assertIs(plan["summary"]["queue_loaded"], loaded)
+                self.assertEqual(plan["summary"]["matched"], 2 if loaded else 0)
+
+            guide = root / "guide.md"
+            guide.write_text("before\n")
+            subprocess.run(["git", "add", "guide.md", "scripts"], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-qm",
+                    "fixture",
+                ],
+                cwd=root,
+                check=True,
+            )
+            guide.write_text("after\n")
+            body = root / "pr.md"
+            body.write_text(self.note)
+            args = ["--base", "HEAD", "--body-file", str(body)]
+            for phase in ("verify", "finalize"):
+                failed = json.loads(run(phase, *args, expected=1).stdout)
+                self.assertTrue(
+                    any("Guidance fallback:" in e for e in failed["errors"])
+                )
+            body.write_text(
+                self.note
+                + "\nGuidance fallback: Compared the revised instructions with the local implementation."
+            )
+            ready = json.loads(run("finalize", *args).stdout)
+            self.assertEqual(ready["state"], "ready-for-review")
+            self.assertFalse(ready["summary"]["queue_loaded"])
+
     def test_scoped_queue(self):
         self.assertFalse(session.matches(self.queue, {"else.py"}))
         hits = session.matches(self.queue, {"source.py"}, {"source.py": [(1, 1)]})

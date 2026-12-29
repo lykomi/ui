@@ -62,12 +62,31 @@ mode. It does not read the prompt, execute checkout scripts, open a network
 connection or modify files. Existing setup hooks run separately. In clients
 without project hooks or Python 3, follow the checklist below manually.
 
-For a whole-repository pass, use `python3 scripts/guidance_session.py backlog
---queue PATH` with the full audit JSON, or replace `--queue PATH` with the
-same `--github OWNER/REPO` as below. Start with P0. Compare each cited manual
-and source before changing a rule. The report checks text identity locally.
-An unchanged claim can still be wrong. Reconcile stale locations against the
-newest audit. Keep unresolved items open for independent review.
+### Select evidence before editing
+
+Use the full audit for this repository. Choose one command. The first uses
+GitHub CLI with Actions read access. The second runs offline with a trusted
+copy of the same audit's unmodified queue.
+
+```bash
+python3 scripts/guidance_session.py backlog --github lykomi/ui
+python3 scripts/guidance_session.py backlog --queue ../review-queue.json
+```
+
+Check the revision and start with P0. Counts cover P0 and P1 occurrences,
+including repeated claims. For each finding compare the cited source and
+the current implementation. Use the role checks in this guide and interpret
+`text_state` before relying on a location.
+
+- `current` — The text matches. Test the claim and a failure case against current behavior.
+- `changed` — The text or location differs. Locate the claim again before editing.
+- `legacy` — The audit lacks range data. Compare the original revision manually.
+- `missing` — Check the tracked path, file size and any rename before assuming removal.
+
+Keep unresolved findings open. A matching paragraph cannot establish that
+a command still works or that a write is authorized.
+
+### Validate the change
 
 Start in this repository. Use planned paths before editing, then check the
 entire working tree including new files. Put the PR body outside the checkout.
@@ -102,14 +121,20 @@ python3 scripts/guidance_session.py finalize --body-file ../pr.md --github lykom
    before handing off and rerun after changes. Finalize checks the PR text and
    the local diff. It never submits, approves, merges or deploys.
 
-The GitHub CLI reads only this repository's recent successful full main
-audit. For offline work substitute `--queue PATH` with its local
-`review-queue.json` or omit both flags. Without a verified receipt, inspect
-the affected guides manually and document that check on a `Guidance fallback:`
-line of at least 30 characters. An unavailable queue never proves zero findings.
-PR checks read receipts with the base revision's reader and validate the body
-again on edits. A rollout PR adding the reader for the first time has no reader
-on its base and uses the manual fallback.
+The GitHub reader requires a successful full main audit started within
+the last eight days. If lookup fails, retry the four change commands with
+`--queue ../review-queue.json` instead of `--github OWNER/REPO` when you have a
+trusted copy. Local JSON does not authenticate its own origin.
+
+Without a trusted queue, omit both options **only for the four change
+commands**. The backlog command requires one source. Check the affected
+guides manually and add a `Guidance fallback:` line with at least 30 characters
+of evidence. An unavailable queue never proves zero findings. PR checks use
+the base revision's reader and validate the body again on edits.
+
+Run `python3 -IB scripts/verify_guidance_session.py` to exercise the offline
+workflow with synthetic data. A successful finalize means ready for review.
+It grants no operational permissions.
 
 ## Review the impact of a change
 
