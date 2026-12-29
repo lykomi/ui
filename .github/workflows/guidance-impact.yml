@@ -44,6 +44,8 @@ jobs:
           fi
           "$RUNNER_TEMP/guidance/bin/python" scripts/verify_guidance_sync.py
           "$RUNNER_TEMP/guidance/bin/python" scripts/verify_guidance_semantic.py
+          "$RUNNER_TEMP/guidance/bin/python" -B scripts/verify_guidance_claims.py
+          "$RUNNER_TEMP/guidance/bin/python" -B scripts/guidance_claims.py
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_sync.py --base "$BASE"
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_impact.py --base "$BASE"
           python3 -IB scripts/verify_guidance_session.py
