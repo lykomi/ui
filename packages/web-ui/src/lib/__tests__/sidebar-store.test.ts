@@ -104,7 +104,7 @@ describe("sidebar-store", () => {
     });
 
     it("clamps width to the supported range", () => {
-      store().setWidth(999);
+      store().setWidth(9999);
       expect(store().width).toBe(SIDEBAR_MAX_WIDTH);
 
       store().setWidth(100);
@@ -129,7 +129,7 @@ describe("sidebar-store", () => {
     });
 
     it("clamps stored width to the supported range", async () => {
-      const { useSidebarStore: largeStore } = await importFreshSidebarStore("999");
+      const { useSidebarStore: largeStore } = await importFreshSidebarStore("9999");
       expect(largeStore.getState().width).toBe(SIDEBAR_MAX_WIDTH);
 
       const { useSidebarStore: smallStore } = await importFreshSidebarStore("100");

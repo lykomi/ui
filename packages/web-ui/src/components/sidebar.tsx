@@ -48,6 +48,7 @@ import {
   hasAnyDropTarget,
   hasExternalFilesData,
 } from "../lib/nav-dnd.ts";
+import { SidebarItemLabel, useSidebarItemLabelTooltip } from "./sidebar-item-label.tsx";
 import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 import { Button } from "@lykomi/web-primitives";
 import {
@@ -865,7 +866,7 @@ function NavLeafItem({
               isActive && !isDisabled ? ACTIVE_NAV_ICON_CLASS : "text-sidebar-icon",
             )}
           />
-          <span className="truncate">{item.label}</span>
+          <SidebarItemLabel label={item.label} />
           {item.badge && (
             <span
               className={cn(
@@ -937,9 +938,10 @@ function NavLeafItem({
           isActive && !isDisabled ? ACTIVE_NAV_ICON_CLASS : "text-sidebar-icon",
         )}
       />
-      <span className={cn("truncate", isActive && !isDisabled && ACTIVE_NAV_TEXT_CLASS)}>
-        {item.label}
-      </span>
+      <SidebarItemLabel
+        label={item.label}
+        className={isActive && !isDisabled ? ACTIVE_NAV_TEXT_CLASS : undefined}
+      />
       {item.badge && (
         <span
           className={cn(
@@ -1169,7 +1171,7 @@ function NestedFolderItem({ item, depth }: { item: NavItem; depth: number }) {
                   : "text-sidebar-icon",
             )}
           />
-          <span className="truncate">{item.label}</span>
+          <SidebarItemLabel label={item.label} />
           {item.badge && (
             <span
               className={cn(
@@ -1365,7 +1367,7 @@ function CollapsibleNavItem({
                   : "text-sidebar-icon",
             )}
           />
-          <span className="truncate">{item.label}</span>
+          <SidebarItemLabel label={item.label} />
           {item.badge && (
             <span
               className={cn(
@@ -1435,7 +1437,7 @@ function CollapsibleNavItem({
           depth={0}
         />
         <item.icon className="size-4 shrink-0 text-sidebar-foreground/45" />
-        <span className="truncate">{item.label}</span>
+        <SidebarItemLabel label={item.label} />
       </div>
     );
   }
@@ -1493,7 +1495,7 @@ function CollapsibleNavItem({
               isActive ? ACTIVE_NAV_ICON_CLASS : "text-sidebar-icon",
             )}
           />
-          <span className="truncate">{item.label}</span>
+          <SidebarItemLabel label={item.label} />
           {item.badge && (
             <span
               className={cn(
@@ -2107,6 +2109,7 @@ function SidebarContent({
   const currentPage = location.pathname + location.search;
   const navContext = useAppStore((s) => s.navContext);
   const { navRef, preservePosition } = useScrollActiveNavRow(currentPage, navConfig, collapsed);
+  const labelTooltip = useSidebarItemLabelTooltip();
 
   const preventNativeFileDrop = useCallback((e: React.DragEvent) => {
     if (!e.dataTransfer.types.includes("Files")) return;
@@ -2292,6 +2295,7 @@ function SidebarContent({
         onWheelCapture={preservePosition}
         onKeyDownCapture={preservePosition}
         className="flex-1 overflow-y-auto px-1 pb-16"
+        {...labelTooltip}
         onDragOverCapture={preventNativeFileDrop}
         onDropCapture={preventNativeFileDrop}
       >
