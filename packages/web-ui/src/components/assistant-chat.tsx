@@ -375,7 +375,7 @@ export interface ChatContentProps {
   centerComposer?: boolean;
   composerIntro?: ReactNode;
   composerFooter?: ReactNode;
-  /** Compact two-row composer with an auto-growing input. */
+  /** Use the compact shape in narrow chat panes. */
   compactComposer?: boolean;
   /** Optional empty conversation presentation; leaves the composer and runtime unchanged. */
   emptyState?: ReactNode;
@@ -421,6 +421,7 @@ export function ChatContent(props: ChatContentProps = {}) {
     placeholder = DEFAULT_COMPOSER_PLACEHOLDER,
   } = { ...defaults, ...props };
   const ThreadSurface = useChatThreadSurface();
+  const inlineHomeComposer = centerComposer && noMessages && !ThreadSurface && !compactComposer;
   const hideComposer = useChatSlotsStore((s) => !!s.threadSurface && s.threadSurfaceHidesComposer);
   const isExpanded = useChatBubbleStore((s) => s.isExpanded);
   const collapseChat = useChatBubbleStore((s) => s.collapse);
@@ -607,28 +608,18 @@ export function ChatContent(props: ChatContentProps = {}) {
             >
               <ComposerSubmitBridge />
               <ComposerPrimitive.Attachments components={composerAttachmentComponents} />
-              {/* One row when there is room, two when there is not — and the
-                  wrap does it, not a breakpoint.
-
-                  A single row is right until the text is long: wrapped text
-                  in a narrow composer becomes a tall block with the controls
-                  floating mid-height beside it. So the input keeps `w-full`
-                  while narrow, which forces it onto its own line and leaves
-                  the `+` and the trailing controls sharing the line below —
-                  exactly the two-row layout, without asking anyone's width.
-                  Past the container's `md`, it goes nowrap and everything
-                  sits on one line. `order-*` is what lets the `+` lead the
-                  single row but head the control row when stacked. */}
               <div
                 className={cn(
-                  "flex items-center gap-2",
-                  compactComposer ? "flex-wrap" : "flex-wrap @md:flex-nowrap",
+                  "items-center gap-2",
+                  inlineHomeComposer
+                    ? "flex flex-wrap @md:flex-nowrap"
+                    : "grid grid-cols-[auto_minmax(0,1fr)]",
                 )}
               >
                 <div
                   className={cn(
-                    "flex shrink-0 items-center gap-1",
-                    compactComposer ? "order-2" : "order-2 @md:order-1",
+                    "order-2 flex shrink-0 items-center gap-1",
+                    inlineHomeComposer && "@md:order-1",
                   )}
                 >
                   <ComposerAddMenu compact />
@@ -639,10 +630,8 @@ export function ChatContent(props: ChatContentProps = {}) {
                   placeholder={placeholder}
                   rows={1}
                   className={cn(
-                    "bg-transparent",
-                    compactComposer
-                      ? "order-1 w-full"
-                      : "order-1 w-full @md:order-2 @md:w-auto @md:flex-1",
+                    "order-1 w-full bg-transparent",
+                    inlineHomeComposer ? "@md:order-2 @md:w-auto @md:flex-1" : "col-span-2",
                     "py-2 text-base sm:text-sm leading-relaxed",
                     "text-foreground outline-none",
                     "placeholder:text-muted-foreground",
@@ -652,8 +641,8 @@ export function ChatContent(props: ChatContentProps = {}) {
 
                 <div
                   className={cn(
-                    "order-3 ml-auto flex shrink-0 items-center gap-2",
-                    !compactComposer && "@md:ml-0",
+                    "order-3 flex min-w-0 items-center justify-end gap-2",
+                    inlineHomeComposer && "ml-auto shrink-0 @md:ml-0",
                   )}
                 >
                   <ComposerActionButton />

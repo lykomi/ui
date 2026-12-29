@@ -247,6 +247,24 @@ function createShowcaseEvents(requestBody) {
   ];
 }
 
+async function checkComposerLayout(page, inline) {
+  await page.waitForFunction((expectInline) => {
+    return [...document.querySelectorAll("[data-chat-composer-surface]")].some((surface) => {
+      const input = surface.querySelector('textarea[aria-label="Chat message"]');
+      const effort = surface.querySelector("[data-reasoning-effort-trigger]");
+      const send = surface.querySelector('button[aria-label="Send message"]');
+      if (!input || !effort || !send) return false;
+      const text = input.getBoundingClientRect();
+      const thinking = effort.getBoundingClientRect();
+      const action = send.getBoundingClientRect();
+      if (!text.width || !thinking.width || !action.width) return false;
+      const controlRow = Math.abs(thinking.y + thinking.height / 2 - action.y - action.height / 2);
+      if (controlRow > 2) return false;
+      return expectInline ? thinking.x >= text.right : thinking.top >= text.bottom;
+    });
+  }, inline);
+}
+
 async function runBrowserStarterSmoke() {
   const { chromium } = await import("playwright");
   const port = await getFreePort();
@@ -375,6 +393,7 @@ async function runBrowserStarterSmoke() {
     await page
       .getByRole("heading", { name: "What would you like to get done?" })
       .waitFor({ timeout: 10_000 });
+    await checkComposerLayout(page, true);
     const desktopNav = page.locator('[data-sidebar-surface="desktop"]');
     if (await desktopNav.getByRole("button", { name: "Expand sidebar" }).count()) {
       await desktopNav.getByRole("button", { name: "Expand sidebar" }).click();
@@ -479,6 +498,7 @@ async function runBrowserStarterSmoke() {
     // A one-click Home suggestion keeps the conversation visible.
     await quickStart.click();
     await page.getByText("Hello from the", { exact: false }).first().waitFor({ timeout: 10_000 });
+    await checkComposerLayout(page, false);
 
     if (!screenshotPath) {
       const diagram = page.frameLocator('iframe[title="Mermaid diagram"]');
