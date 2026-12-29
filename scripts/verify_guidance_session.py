@@ -92,6 +92,7 @@ class SessionChecks(unittest.TestCase):
                 "-qm",
                 "fixture",
             )
+            self.queue["revision"] = session.git(root, "rev-parse", "HEAD").strip()
             (root / "source.py").write_text("changed\ntwo\n")
             git("add", "source.py")
             cfg["handbook_sources"] = {}
@@ -114,6 +115,30 @@ class SessionChecks(unittest.TestCase):
             )
             self.assertTrue(session.evaluate(p, self.reason + statement * 2))
             self.assertNotIn("source.py", p["ledger_note"])
+            self.queue["blobs"] = session.blobs(root, "HEAD", {"source.py"})
+            (root / "source.py").write_text("inserted\none\ntwo\n")
+            git("add", "source.py")
+            git(
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "shift",
+            )
+            (root / "source.py").write_text("changed\none\ntwo\n")
+            self.queue["revision"] = "c" * 40
+            for _ in range(2):
+                moved = session.session(
+                    root, "HEAD", queue=self.queue, body=self.reason
+                )
+                self.assertEqual(moved["unverified_paths"], ["source.py"])
+                self.assertEqual(moved["summary"]["direct"], 0)
+                self.assertTrue(any("Guidance fallback" in e for e in moved["errors"]))
+                self.queue.pop("blobs", None)
 
     def test_receipt_identity(self):
         repo = "owner/repo"

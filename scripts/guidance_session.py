@@ -167,12 +167,10 @@ def evaluate(plan, body):
                 "Guidance review: describe the behavior, instructions, skills and scenario checked"
             )
     if (
-        review
-        and not plan["summary"]["queue_loaded"]
-        and not re.search(r"^Guidance fallback: \S.{29,}$", body, re.M)
-    ):
+        (review and not plan["summary"]["queue_loaded"]) or plan.get("unverified_paths")
+    ) and not re.search(r"^Guidance fallback: \S.{29,}$", body, re.M):
         errors.append(
-            "Guidance fallback: explain the manual check when no queue is available"
+            "Guidance fallback: explain the manual check for missing or shifted audit evidence"
         )
     for source, owners in plan["owners"].items():
         if not set(owners).intersection(plan["changed"]) and not reason:
@@ -193,8 +191,21 @@ def evaluate(plan, body):
 
 def git(root, *args):
     return subprocess.check_output(
-        ["git", "-c", "core.fsmonitor=false", *args], cwd=root
+        ["git", "-c", "core.fsmonitor=false", *args], cwd=root, stderr=subprocess.PIPE
     ).decode()
+
+
+def blobs(root, revision, paths):
+    """Only keep object IDs for the paths cited by a receipt."""
+    if not paths:
+        return {}
+    raw = git(root, "ls-tree", "-r", "-z", revision)
+    result = {}
+    for entry in raw.split("\0"):
+        info, _, path = entry.partition("\t")
+        if path in paths:
+            result[path] = info.split()[-1]
+    return result
 
 
 def changes(root, base):
@@ -327,12 +338,24 @@ def session(root, base="origin/main", paths=None, queue=None, origin=None, body=
         roles=roles,
         receipt=dict(origin or {}),
         findings=[],
+        unverified_paths=[],
     )
     if queue is not None:
         rows = matches(queue, paths)
         spans = {}
         if start:
-            for path in sorted({p for x in rows for p, _ in x["hits"]}):
+            cited = {p for x in rows for p, _ in x["hits"]}
+            current = blobs(root, start, cited)
+            prior = queue.get("blobs")
+            if prior is None:
+                try:
+                    prior = blobs(root, queue["revision"], cited)
+                except subprocess.CalledProcessError:
+                    prior = {}
+            for path in sorted(cited):
+                if path not in current or current[path] != prior.get(path):
+                    plan["unverified_paths"].append(path)
+                    continue
                 diff = git(
                     root,
                     "--literal-pathspecs",
@@ -423,6 +446,10 @@ def report(result):
     if result["errors"]:
         lines.append(
             "Session incomplete. See the JSON errors and the session guidance in docs/README.md."
+        )
+    if result["unverified_paths"]:
+        lines.append(
+            "Audit coordinates changed or unavailable. Check unverified_paths manually and add Guidance fallback."
         )
     if not fields["queue_loaded"]:
         lines.append("No verified full receipt loaded. Do not infer a clean backlog.")

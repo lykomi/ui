@@ -81,7 +81,9 @@ python3 scripts/guidance_session.py finalize --body-file ../pr.md --github lykom
    `Finding ID: open reason and next step`. Replace ID with the reported ID
    and provide at least 20 characters of evidence. A fix needs the manual diff.
    These statements support independent review. Only a new audit can reassess a
-   finding. Older line numbers may have moved. Check the cited revision.
+   finding. Compare the cited revision for every `unverified_paths` entry.
+   When file identities differ or history is missing, these hits stay contextual.
+   Explain the manual comparison on a `Guidance fallback:` line.
 4. Use the same role checks and evals as the impact report. Resolve errors
    before handing off and rerun after changes. Finalize checks the PR text and
    the local diff. It never submits, approves, merges or deploys.
