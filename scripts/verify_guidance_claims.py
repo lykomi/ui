@@ -81,6 +81,10 @@ class Checks(unittest.TestCase):
             self.assertEqual(simulate("", trigger), [])
         on = "{workflow_dispatch: {inputs: {mode: {required: true, type: choice, options: [check]}}}}"
         self.assertEqual(simulate("-f mode=check", on), [])
+        self.assertEqual(simulate("--field=mode=check", on), [])
+        optional = on.replace("required: true", "default: check")
+        for example in ("--field=mode=apply", "-Fmode=wrong", "-f"):
+            self.assertEqual(simulate(example, optional), ["literal-fields"])
         for args in (
             "",
             "-f mode=apply",

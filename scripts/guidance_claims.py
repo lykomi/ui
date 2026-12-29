@@ -83,9 +83,18 @@ def assertions(config, get):
             supplied = set()
             valid = True
             for index, arg in enumerate(args):
-                if arg not in {"-f", "-F", "--field", "--raw-field"}:
+                if arg in {"-f", "-F", "--field", "--raw-field"}:
+                    if index + 1 >= len(args):
+                        valid = False
+                        break
+                    pair = args[index + 1]
+                elif arg.startswith(("--field=", "--raw-field=")):
+                    pair = arg.split("=", 1)[1]
+                elif arg.startswith(("-f", "-F")):
+                    pair = arg[2:]
+                else:
                     continue
-                key, sep, value = args[index + 1].partition("=")
+                key, sep, value = pair.partition("=")
                 if key not in inputs or not sep or key in supplied:
                     valid = False
                     break
