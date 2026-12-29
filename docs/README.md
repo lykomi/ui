@@ -180,6 +180,26 @@ verdict never authorizes an operation.
 
 ## Handbook evidence
 
+### Check one statement
+
+Run `python3 scripts/guidance_claims.py --json` with PyYAML installed.
+Find the manual and line under `sections`, then follow its fact IDs into
+`facts`. Each result covers only its named field at that revision. Review
+surrounding conditions, exceptions and permissions separately. An empty
+fact list leaves the entire section open. For literal workflow examples the checker compares the trigger, names
+of separate field arguments, mandatory inputs and literal choices. It
+does not expand variables, inspect file contents or authorize deployment.
+
+When changing a procedure, add a source binding or a bounded assertion in
+`scripts/guidance_claims.py` and a failing example in
+`scripts/verify_guidance_claims.py`. Never execute shell examples extracted
+from prose. Run both scripts and the affected product tests before review.
+Guidance impact checks the working tree. On main, Guidance corrections
+also publishes `claims.json` in the repository-local `claims-v1-` artifact
+for 14 days. Recompute older results from the exact clean commit. Only
+numeric counts and a run link belong in the central dashboard.
+
+
 ```mermaid
 flowchart LR
     A[Form UX source] --> B[Generate references]

@@ -530,7 +530,7 @@ def report(result):
     return "\n".join(lines)
 
 
-def main():
+def parse_session(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "phase",
@@ -542,9 +542,14 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--github", metavar="OWNER/REPO")
     source.add_argument("--queue", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if (args.phase == "context") != bool(args.paths):
         parser.error("Provide --paths only for context")
+    return parser, args
+
+
+def main():
+    parser, args = parse_session()
     if args.phase == "fetch":
         return fetch_ci()
     root = Path(__file__).resolve().parents[1]
