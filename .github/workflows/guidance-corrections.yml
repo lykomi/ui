@@ -20,12 +20,22 @@ jobs:
       contents: read
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      cases: ${{ steps.outcomes.outputs.cases }}
     steps:
       - &audit_checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Exercise documented behavior without deployment credentials
+        id: outcomes
+        run: python3 -IB scripts/guidance_outcomes.py --publish
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: outcomes-v1-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 14
+          if-no-files-found: error
       - id: plan
         env:
           BEFORE: ${{ github.event.before }}
@@ -192,6 +202,8 @@ jobs:
           if-no-files-found: error
       - name: Record executable facts on main
         id: claims
+        env:
+          CASE_RECEIPT: ${{ needs.select-handbooks.outputs.cases }}
         if: github.event_name != 'workflow_run'
         run: '"$RUNNER_TEMP/guidance/bin/python" -B scripts/guidance_claims.py --publish'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

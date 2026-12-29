@@ -49,6 +49,8 @@ jobs:
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_sync.py --base "$BASE"
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_impact.py --base "$BASE"
           python3 -IB scripts/verify_guidance_session.py
+          python3 -IB scripts/verify_guidance_outcomes.py
+          python3 -IB scripts/guidance_outcomes.py
           python3 -IB scripts/guidance_session.py ci --base "$BASE"
           python3 scripts/guidance.py --check
           node scripts/sync-starter-skills.mjs --check

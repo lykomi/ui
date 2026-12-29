@@ -180,6 +180,23 @@ verdict never authorizes an operation.
 
 ## Handbook evidence
 
+### Verify a documented outcome
+
+Run `python3 -IB scripts/guidance_outcomes.py` from the repository root.
+Each entry in `scripts/guidance_outcomes.json` binds a unique handbook
+excerpt to a specific offline test. The test name defines what was exercised.
+A passing case covers only that behavior. Preserve review of the remaining
+claims in the paragraph. The runner rejects missing or ambiguous text,
+duplicate tests, skipped cases and expected failures.
+
+When changing behavior, check the owning implementation, update its test
+and compare the revised passage with the actual outcome before updating
+the binding. Never copy a changed excerpt just to restore green CI.
+Guidance impact runs these tests on changes. Guidance corrections repeats
+them on main with read-only permissions and retains `outcomes.json` for
+14 days. Match the revision and attempt before using any result.
+Fixtures replace external services. No deployment is needed.
+
 ### Check one statement
 
 Run `python3 scripts/guidance_claims.py --json` with PyYAML installed.

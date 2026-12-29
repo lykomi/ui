@@ -194,11 +194,16 @@ def main():
             raise ValueError("Unexpected revision")
         attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
         target = Path(os.environ["RUNNER_TEMP"]) / "claims.json"
+        marker = f"claims-v1-{total}-{covered}-{checks}-{len(failed)}-{attempt}"
+        case = re.fullmatch(
+            r"([1-9][0-9]{0,5})-([1-9][0-9]{0,5})", os.environ.get("CASE_RECEIPT", "")
+        )
+        # A failed-job retry can reuse a previous selection. Never attribute
+        # that attempt's tests to a new run attempt.
+        if case and int(case[1]) == attempt:
+            marker = f"claims-v2-{total}-{covered}-{checks}-{len(failed)}-{case[2]}-{attempt}"
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            print(
-                f"marker=claims-v1-{total}-{covered}-{checks}-{len(failed)}-{attempt}",
-                file=out,
-            )
+            print("marker=" + marker, file=out)
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print(
                 f"### Executable facts\n\n{checks} checked, {len(failed)} failed. Partial evidence in {covered}/{total} sections. See claims.json. All prose still needs review.",
