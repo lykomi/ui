@@ -334,7 +334,14 @@ Paged bounded tables reserve a stable viewport when standard pagination has mult
 
 Use a single native horizontal scrollport per table. Bounded tables place their arrows below the row viewport; page-owned tables keep compact arrows in the sticky header stack. Do not duplicate the horizontal scrollbar with a synchronized second track.
 
-### Workspace navigation loading
+### Sidebar sizing and names
+
+The desktop sidebar can be widened by dragging its divider or using the
+separator's arrow keys. Fit it to the viewport while keeping room for the
+workspace and preserving the user's preferred width across window sizes. Show
+the full name in a tooltip when a hovered navigation label is clipped. Check
+only the label being hovered, including when its row actions change its width.
+
 
 Use the shared navigation skeleton for the first sidebar load and compact rail.
 An individual branch can resolve to no visible children: show a small loading ring

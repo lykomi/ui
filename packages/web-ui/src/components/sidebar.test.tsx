@@ -180,16 +180,37 @@ describe("Sidebar active state", () => {
     await act(async () => {
       resize.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
-    expect(sidebar.style.width).toBe("760px");
-    expect(resize.getAttribute("aria-valuenow")).toBe("760");
+    expect(sidebar.style.width).toBe("1000px");
+    expect(resize.getAttribute("aria-valuenow")).toBe("1000");
 
     await act(async () => {
       window.innerWidth = 900;
       window.dispatchEvent(new Event("resize"));
     });
-    expect(sidebar.style.width).toBe("540px");
-    expect(resize.getAttribute("aria-valuemax")).toBe("540");
-    expect(useSidebarStore.getState().width).toBe(760);
+    expect(sidebar.style.width).toBe("620px");
+    expect(resize.getAttribute("aria-valuemax")).toBe("620");
+    expect(useSidebarStore.getState().width).toBe(1000);
+  });
+
+  it("shows the complete name only when a hovered navigation label is clipped", async () => {
+    const name = "A long project document with a specific revision number.pdf";
+    await renderWithItems([
+      { to: "/short", label: "Short name", icon: FolderOpen },
+      { to: "/long", label: name, icon: FolderOpen },
+    ]);
+    const short = navRow(container, "Short name")!.querySelector<HTMLElement>(
+      "[data-sidebar-item-label]",
+    )!;
+    const long = navRow(container, name)!.querySelector<HTMLElement>("[data-sidebar-item-label]")!;
+    Object.defineProperties(short, { clientWidth: { value: 100 }, scrollWidth: { value: 100 } });
+    Object.defineProperties(long, { clientWidth: { value: 100 }, scrollWidth: { value: 300 } });
+
+    act(() => short.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
+    expect(short.hasAttribute("title")).toBe(false);
+    act(() => long.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
+    expect(long.title).toBe(name);
+    act(() => long.dispatchEvent(new MouseEvent("pointerout", { bubbles: true })));
+    expect(long.hasAttribute("title")).toBe(false);
   });
 
   it("keeps the nested row as the drag source inside a draggable branch", async () => {
