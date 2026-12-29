@@ -82,8 +82,9 @@ def words(body):
     return {w for w in WORDS.findall(body.lower()) if len(w) > 2 and w not in STOP}
 
 
+@functools.lru_cache(maxsize=8192)
 def names(text):
-    return set(
+    return frozenset(
         re.findall(
             r"--[a-z][a-z0-9-]+|[a-z]+_[a-z0-9_]+|[\w.-]+\.(?:py|yml|sh|mjs)",
             text.lower(),
@@ -140,6 +141,12 @@ def choose_evidence(hits, identifiers):
 def tasks(config, get=read):
     from guidance_vectors import Embeddings, features
 
+    # Several handbooks use the same policy files. Cache only immutable
+    # inputs for this inventory pass. Each group still fits its own weights.
+    @functools.lru_cache(maxsize=4096)
+    def analyze(raw):
+        return words(raw), features(raw)
+
     manuals, sources = inventory(config)
     direct = config.get("handbook_sources", {})
     if not direct.keys() <= manuals.keys():
@@ -153,10 +160,12 @@ def tasks(config, get=read):
             if len(groups) >= 4:
                 groups.pop(next(iter(groups)))
             pool = []
+            bags = []
             freq = collections.Counter()
             for src in sorted(set(extra).union(*(sources[r] for r in roles))):
                 for start, raw in chunks(get(src), 520):
-                    terms = words(raw)
+                    terms, bag = analyze(raw)
+                    bags.append(bag)
                     freq.update(terms)
                     pool.append(
                         (src, start, raw, terms, names(raw) | {Path(src).name.lower()})
@@ -169,7 +178,7 @@ def tasks(config, get=read):
                 pool,
                 weights,
                 signatures,
-                Embeddings([features(raw) for _, _, raw, *_ in pool]),
+                Embeddings(bags),
             )
         pool, weights, signatures, model = groups[group]
         body = get(path)
@@ -330,6 +339,9 @@ def judge(item):
     result = classify(text, refs)
     if result != "conflict":
         return [result]
+    # Keep the conflict even when the publisher cannot accept a proposal.
+    if item.get("review_only") or item.get("protected_only"):
+        return ["review"]
     try:
         answer = ask(
             """Identify a specific contradiction in this documentation. Return old as a short exact incorrect phrase from the manual and new as the correct phrase copied verbatim from the source. Preserve all unchanged words. Example: if retention is wrong return old "seven", new "fourteen".""",
@@ -434,6 +446,27 @@ def literal(body, start, length):
     ):
         return None
     return phrase
+
+
+def worker_input(items, get=read):
+    """Prune only impossible edits. Keep the original manifest and all verdicts."""
+    bodies = {}
+    for item in items:
+        path = item["path"]
+        if path not in bodies:
+            bodies[path] = get(path)
+        # A valid literal begins with an ASCII alphanumeric and cannot span
+        # lines. The protection decision is constant within a line. Consult
+        # the complete manual, including paragraphs and fences across chunks.
+        locked = item.get("review_only", False)
+        if not locked:
+            for match in re.finditer(r"[^\n]*?[A-Za-z0-9][^\n]*", item["text"]):
+                pos = item["start"] + match.start()
+                if not protected(bodies[path], pos, pos):
+                    break
+            else:
+                locked = True
+        yield dict(item, protected_only=locked)
 
 
 def resolve(item, row, get=read):
@@ -628,12 +661,30 @@ def triage(item, status):
     )
 
 
-def review_queue(items, rows, get=read):
+def review_queue(items, rows, get=read, *, inventory_items=()):
     """Preserve every occurrence. Group only identical claims with the same verdict."""
     if len(items) != len(rows):
         raise ValueError("Missing review rows")
     groups = {}
     bodies = {}
+
+    related = sorted(
+        {
+            src
+            for entry in inventory_items
+            for src in entry.get("source_revisions", {})
+            if not src.endswith(".md")
+        }
+    )
+
+    @functools.cache
+    def anchors(path):
+        # Only index already declared evidence. Never follow manual links.
+        hits = {}
+        for number, text in enumerate(get(path).split("\n"), 1):
+            for token in names(text):
+                hits.setdefault(token, number)
+        return hits
 
     def line(path, position):
         if path not in bodies:
@@ -654,9 +705,37 @@ def review_queue(items, rows, get=read):
         routing = triage(item, status)
         group["priority"] = min(group.get("priority", "P2"), routing["priority"])
         refs = [[src, line(src, start)] for src, start, _ in item["refs"]]
+        # Locate additional identifiers outside the model excerpts without
+        # sending more text to inference or treating a match as proof.
+        missing = names(item["text"]) - names(
+            "\n".join(raw for _, _, raw in item["refs"])
+        )
+        extra = []
+        sources = set(item.get("source_revisions", {})) | {r[0] for r in item["refs"]}
+        for source in sorted(sources - {path}):
+            if not missing:
+                break
+            index = anchors(source)
+            found = missing.intersection(index)
+            extra.extend((source, n) for n in sorted({index[t] for t in found}))
+            missing -= found
+        # Keep matches from other manuals separate from owning evidence.
+        suggestions = []
+        for source in related:
+            if not missing:
+                break
+            if source == path or source in sources:
+                continue
+            index = anchors(source)
+            found = missing.intersection(index)
+            suggestions.extend((source, n) for n in sorted({index[t] for t in found}))
+            missing -= found
         group["occurrences"].append(
             dict(
                 **routing,
+                additional_locations=extra,
+                related_locations=suggestions,
+                unmatched_identifiers=len(missing),
                 manual=path,
                 line=line(path, item["start"]),
                 roles=item["roles"],
@@ -747,7 +826,9 @@ if __name__ == "__main__":
         index = int(os.environ["SHARD"])
         selected = shard(plan(), index)
         if stage == "input":
-            (directory / "prose-input.json").write_text(json.dumps(selected))
+            (directory / "prose-input.json").write_text(
+                json.dumps(list(worker_input(selected)))
+            )
         else:
             finish(selected, index, directory)
     else:

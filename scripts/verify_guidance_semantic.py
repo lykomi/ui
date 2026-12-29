@@ -25,6 +25,64 @@ class HandbookTests(unittest.TestCase):
         self.row = ["edit", 0, 40, 5, 40, 8]
         self.get = {"README.md": self.body, "policy": self.source}.__getitem__
 
+    def test_protected_conflicts_keep_the_verdict_without_rewriting(self):
+        for body, start, read_only in [
+            ("Never delete this.\n" + self.body, 19, False),
+            ("```sh\n" + self.body, 6, False),
+            (self.body, 0, True),
+            ("# Heading\n\n- item", 0, False),
+        ]:
+            item = dict(
+                self.item, start=start, text=body[start:], review_only=read_only
+            )
+            payload = next(audit.worker_input([item], lambda _: body))
+            self.assertNotIn("protected_only", item)
+            with (
+                patch.object(audit, "classify", return_value="conflict") as check,
+                patch.object(audit, "ask", side_effect=AssertionError),
+            ):
+                self.assertEqual(audit.judge(payload), ["review"])
+                check.assert_called_once()
+        mixed = "# Heading\n\n" + self.body
+        item = dict(self.item, text=mixed)
+        self.assertFalse(
+            next(audit.worker_input([item], lambda _: mixed))["protected_only"]
+        )
+        self.assertFalse(
+            next(audit.worker_input([self.item], self.get))["protected_only"]
+        )
+
+    def test_extra_locations_never_promote_uncertain_claims(self):
+        item = dict(
+            self.item,
+            text="Deploy --check --absent",
+            source_revisions={"config": "digest"},
+        )
+        files = {
+            "README.md": item["text"],
+            "policy": self.source,
+            "config": "first\n--check\n--check",
+        }
+        (group,) = audit.review_queue([item], [["unknown"]], files.__getitem__)
+        (hit,) = group["occurrences"]
+        self.assertEqual(hit["additional_locations"], [("config", 2)])
+        self.assertEqual(hit["unmatched_identifiers"], 1)
+        self.assertEqual(group["status"], "unknown")
+        self.assertEqual(hit["evidence"], "missing-identifier")
+        self.assertNotIn("--absent", json.dumps(group))
+        files["other.py"] = "--absent"
+        others = [
+            dict(source_revisions={"other.py": "digest", "excluded.md": "digest"})
+        ]
+        (group,) = audit.review_queue(
+            [item], [["unknown"]], files.__getitem__, inventory_items=others
+        )
+        (hit,) = group["occurrences"]
+        self.assertEqual(hit["related_locations"], [("other.py", 1)])
+        self.assertEqual(hit["additional_locations"], [("config", 2)])
+        self.assertEqual(hit["unmatched_identifiers"], 0)
+        self.assertEqual(group["status"], "unknown")
+
     def test_inventory_and_tails(self):
         config = json.loads(audit.read(audit.CONFIG))
         manuals = audit.canonical(config)

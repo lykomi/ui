@@ -247,7 +247,7 @@ def receipt(directory):
         values.extend([totals["unknown"], totals["review"]])
     from guidance_semantic import review_queue, shared_sections
 
-    groups = review_queue(items, rows)
+    groups = review_queue(items, rows, inventory_items=full)
     summary.extend(
         [
             "",
@@ -263,6 +263,11 @@ def receipt(directory):
     summary.append(
         "Review order · "
         + " · ".join(f"{key} {count}" for key, count in priorities.items())
+    )
+    locations = [x for group in groups for x in group["occurrences"]]
+    summary.append(
+        f"Further identifier matches · {sum(bool(x['additional_locations']) for x in locations)} within sources · "
+        f"{sum(bool(x['related_locations']) for x in locations)} in other source sets. Verify scope before use."
     )
     (Path(os.environ["RUNNER_TEMP"]) / "review-queue.json").write_text(
         json.dumps(

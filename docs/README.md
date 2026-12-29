@@ -139,6 +139,13 @@ conflicts and uncertain high-impact instructions. Inspect P2 for remaining
 evidence gaps. These are routing hints, never authorization or confirmed defects.
 The evidence field distinguishes missing sources, unmatched identifiers,
 external references and prose. Check the owning implementation before editing.
+Open `additional_locations` for identifiers found beyond the cited excerpts.
+Treat `related_locations` as leads from other handbooks’ implementation files.
+Both lists point to first matches, which can refer to a different operation.
+`unmatched_identifiers` counts remaining names. A match never clears a finding.
+All conflicts stay visible. The offline worker skips drafting when a handbook
+is read-only or the entire section is protected against automatic edits.
+
 Review `shared_sections` for repeated sections of 400 characters or more
 across manuals. Keep a single owner when the procedures have the same scope.
 
