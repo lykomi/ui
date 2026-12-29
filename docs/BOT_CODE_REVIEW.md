@@ -223,3 +223,10 @@ to merge-ready, rounds per PR, duplicate requests and accepted findings per
 round against ten comparable earlier PRs. Track escaped regressions too:
 fewer comments alone do not prove better review. Revisit noisy rules using
 these results; never loosen the irreversible-harm checks just to meet a target.
+
+### Routine dependency updates
+
+The dependency helper rejects a ruleset with only the platform checks.
+For UI it requires the UI checks and an ALLGREEN merge queue.
+The helper leaves queue admission to the maintenance owner and returns
+the reviewed head for handoff. It never enqueues with the Actions token.

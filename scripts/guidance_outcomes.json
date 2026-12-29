@@ -1,0 +1,27 @@
+[
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "- a **submitted code review** by Codex's id, with a `Codex Review` Markdown heading (for example `### 💡 Codex Review`) and `commit_id` matching your head; exclude pending, dismissed and security-only reviews, **or** - a **clean code-review issue comment** by Codex's id, beginning with `Codex Review: Didn't find any major issues`, whose `Reviewed commit:` marker names the head (the bot can abbreviate the SHA).",
+    "test": "test_dependency_automation.AutomationTests.test_review_requires_numeric_identity_signature_and_final_head"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "Check both verdict surfaces and existing requests before triggering `@codex review`.",
+    "test": "test_dependency_automation.AutomationTests.test_review_requests_deduplicate_only_current_head_and_trusted_marker"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "For UI it requires the UI checks and an ALLGREEN merge queue.",
+    "test": "test_dependency_automation.AutomationTests.test_ui_requires_strict_checks_and_allgreen_queue"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "The dependency helper rejects a ruleset with only the platform checks.",
+    "test": "test_dependency_automation.AutomationTests.test_strict_protection_requires_all_expected_trusted_checks"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "The helper leaves queue admission to the maintenance owner and returns the reviewed head for handoff. It never enqueues with the Actions token.",
+    "test": "test_dependency_automation.AutomationTests.test_ui_handoff_is_head_bound_and_never_enqueues_with_actions_token"
+  }
+]
