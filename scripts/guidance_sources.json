@@ -3,6 +3,8 @@
     "docs/README.md": [
       ".github/workflows/guidance-corrections.yml",
       ".github/workflows/guidance-impact.yml",
+      "scripts/guidance_session.py",
+      "scripts/guidance_sync.py",
       "scripts/guidance_pr.py",
       "scripts/guidance_semantic.py",
       "scripts/guidance_index.py",

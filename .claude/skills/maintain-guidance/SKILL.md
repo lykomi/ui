@@ -1,9 +1,13 @@
 ---
 name: maintain-guidance
-description: Reconcile admin, deployment and development guidance with implementation changes before handoff. Use for documentation drift or failed guidance checks.
+description: Use when planning or implementing behavior changes, checking documentation drift or addressing prior guidance findings.
 ---
 
-# Review a behavior change
+# Own the change through review
+
+Start with the session checklist in docs/README.md. Load context for planned paths, then run impact on the actual diff. Coordinate overlapping guidance through the active Ledger plan where available. Share only neutral scope and counts.
+Check each direct finding against the implementation. Fix related drift in this PR. Keep uncertain or independent findings open with evidence and a next step. Never mark a claim resolved from a matching name alone.
+Update the owning manual, diagrams, applicable instructions and canonical skills together. Keep unchanged rules in one place. Verify examples and a negative scenario. Run finalize on the actual PR body before handoff.
 
 Run `python3 scripts/guidance.py --changed origin/main --json`. Classify unmapped paths and read the applicable instructions. Compare the affected procedures below with the changed sources.
 Find affected sections with `python3 scripts/guidance_index.py --source PATH`. For a task query, filter by role with e.g. `--role deploy`. Verify each proposed correction in the owning implementation. Similarity alone cannot establish correctness.
