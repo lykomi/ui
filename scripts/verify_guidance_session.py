@@ -1,0 +1,199 @@
+"""Portable session regressions. Use synthetic PR bodies and receipts only."""
+
+import datetime as dt
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guidance_session as session
+
+
+class SessionChecks(unittest.TestCase):
+    def setUp(self):
+        self.queue = {
+            "schema": 1,
+            "revision": "a" * 40,
+            "groups": [
+                dict(
+                    id="b" * 64,
+                    occurrences=[
+                        dict(
+                            priority=p,
+                            manual="guide.md",
+                            line=i,
+                            sources=[["source.py", i]],
+                            evidence="possible-contradiction",
+                        )
+                        for i, p in enumerate(["P0", "P1", "P2"], 1)
+                    ],
+                )
+            ],
+        }
+        self.note = "Guidance review: Checked the changed role with a denied request and updated the skill."
+        self.reason = "Guidance unchanged: The refactor preserves all documented public behavior and permissions."
+
+    def test_scoped_queue(self):
+        self.assertFalse(session.matches(self.queue, {"else.py"}))
+        hits = session.matches(self.queue, {"source.py"}, {"source.py": [(1, 1)]})
+        self.assertEqual(
+            [(i["priority"], i["direct"]) for i in hits], [("P0", True), ("P1", False)]
+        )
+        self.assertNotEqual(hits[0]["id"], hits[1]["id"])
+
+    def test_review_and_fallback(self):
+        p = dict(
+            owners={"code": ["doc"]},
+            changed=["code"],
+            summary={"queue_loaded": False},
+            findings=[],
+        )
+        self.assertTrue(session.evaluate(p, self.reason))
+        p["summary"]["queue_loaded"] = True
+        self.assertTrue(session.evaluate(p, "<!-- " + self.reason + " -->"))
+        self.assertTrue(session.evaluate(p, self.note))
+        self.assertFalse(session.evaluate(p, self.reason))
+        p["changed"].append("doc")
+        self.assertFalse(session.evaluate(p, self.note))
+
+    def test_actual_diff_and_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+
+            def git(*args):
+                subprocess.run(
+                    ["git", "-C", str(root), *args], check=True, capture_output=True
+                )
+
+            git("init", "-q")
+            (root / "scripts").mkdir()
+            cfg = {"handbook_sources": {"guide.md": ["source.py"]}}
+            for r in session.ROLES:
+                cfg[r] = dict(guide="guide.md", sources=[], policy=[])
+            path = root / "scripts/guidance_sources.json"
+            path.write_text(json.dumps(cfg))
+            (root / "source.py").write_text("one\ntwo\n")
+            (root / "guide.md").write_text("first\nsecond\n")
+            (root / "AGENTS.md").write_text("local")
+            git("add", ".")
+            git(
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "fixture",
+            )
+            self.queue["revision"] = session.git(root, "rev-parse", "HEAD").strip()
+            (root / "source.py").write_text("changed\ntwo\n")
+            git("add", "source.py")
+            cfg["handbook_sources"] = {}
+            path.write_text(json.dumps(cfg))
+            (root / "new.py").write_text("new")
+            p = session.session(root, "HEAD", queue=self.queue, body=self.note)
+            self.assertIn("new.py", p["changed"])
+            self.assertEqual(p["summary"]["direct"], 1)
+            self.assertEqual(p["owners"], {"source.py": ["guide.md"]})
+            key = p["findings"][0]["id"]
+            self.assertTrue(p["errors"])
+            statement = (
+                f"\nFinding {key}: fixed The new behavior is documented and tested."
+            )
+            self.assertTrue(session.evaluate(p, self.reason + statement))
+            self.assertFalse(
+                session.evaluate(
+                    p, self.reason + statement.replace("fixed", "verified")
+                )
+            )
+            self.assertTrue(session.evaluate(p, self.reason + statement * 2))
+            self.assertNotIn("source.py", p["ledger_note"])
+            self.queue["blobs"] = session.blobs(root, "HEAD", {"source.py"})
+            (root / "source.py").write_text("inserted\none\ntwo\n")
+            git("add", "source.py")
+            git(
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "shift",
+            )
+            (root / "source.py").write_text("changed\none\ntwo\n")
+            self.queue["revision"] = "c" * 40
+            for _ in range(2):
+                moved = session.session(
+                    root, "HEAD", queue=self.queue, body=self.reason
+                )
+                self.assertEqual(moved["unverified_paths"], ["source.py"])
+                self.assertEqual(moved["summary"]["direct"], 0)
+                self.assertTrue(any("Guidance fallback" in e for e in moved["errors"]))
+                self.queue.pop("blobs", None)
+
+    def test_receipt_identity(self):
+        repo = "owner/repo"
+        stamp = dt.datetime.now(dt.timezone.utc).isoformat()
+        run = dict(
+            head_branch="main",
+            head_sha="a" * 40,
+            id=3,
+            event="push",
+            status="completed",
+            conclusion="success",
+            run_attempt=1,
+            created_at=stamp,
+            head_repository={"full_name": repo},
+            path=".github/workflows/guidance-corrections.yml",
+        )
+        artifact = dict(
+            expired=False,
+            name="manual-v1-1-3-3-0-0-3-0-0-0-0-0-0-3-0-0-0-1",
+            id=4,
+            workflow_run=run.copy(),
+            created_at=stamp,
+            size_in_bytes=999,
+        )
+        target = io.BytesIO()
+        with zipfile.ZipFile(target, "w") as archive:
+            archive.writestr("review-queue.json", json.dumps(self.queue))
+
+        def api(route):
+            if route.startswith("artifacts?"):
+                return {"artifacts": [artifact]}
+            if route == "runs/3":
+                return run
+            self.assertEqual(route, "artifacts/4/zip")
+            return target.getvalue()
+
+        self.assertEqual(session.receipt(repo, api)[0], self.queue)
+        for key, bad in [
+            ("event", "pull_request"),
+            ("head_sha", "c" * 40),
+            ("run_attempt", 2),
+            ("status", "queued"),
+            ("conclusion", "failure"),
+            ("head_repository", {"full_name": "another/repo"}),
+            ("path", "other.yml"),
+        ]:
+            value = run[key]
+            run[key] = bad
+            with self.assertRaises(ValueError):
+                session.receipt(repo, api)
+            run[key] = value
+        artifact["name"] = artifact["name"].replace("-3-3-", "-3-4-")
+        with self.assertRaises(ValueError):
+            session.receipt(repo, api)
+
+
+if __name__ == "__main__":
+    unittest.main()

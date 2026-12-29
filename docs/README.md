@@ -53,6 +53,50 @@ A removed or renamed skill requires manual review of its old copies. Keep policy
 
 Guidance corrections runs on main pushes and daily. A failed same-repository PR check can also produce a draft against its source branch. Only the trusted main generator runs. Inspect the draft, run the usual checks and obtain independent review. The workflow never approves or merges. For forks, a changed generator, missing evidence or a deliberately closed draft, regenerate locally. Never include credentials in a report.
 
+## Session checklist
+
+Start in this repository. Use planned paths before editing, then check the
+entire working tree including new files. Put the PR body outside the checkout.
+Use the same commands after resuming work or integrating main.
+
+```bash
+python3 scripts/guidance_session.py context --paths scripts/guidance_session.py --github lykomi/ui
+python3 scripts/guidance_session.py impact --github lykomi/ui
+python3 scripts/guidance_session.py verify --body-file ../pr.md --github lykomi/ui
+python3 scripts/guidance_session.py finalize --body-file ../pr.md --github lykomi/ui
+```
+
+1. Read the applicable instructions, role procedures and skills. Check the
+   implementation, affected diagrams, CLI examples and at least one failure case.
+   Consult the Ledger before editing and drafting when available. Put neutral
+   scope and the remaining count in your current plan. Keep private details here.
+2. Update the owner in the same PR. Edit canonical skills before syncing mirrors.
+   For guidance edits or mapped sources, include a line beginning `Guidance review:`
+   describing the behavior, instruction and skill impact and scenario tested.
+   If a mapped procedure stays valid, use `Guidance unchanged:` and explain why.
+   Give at least 30 characters and five distinct words. Review all affected
+   owners even when one updated guide satisfies the mechanical check.
+3. Inspect related P0 and P1 entries. For each direct line match include
+   `Finding ID: fixed evidence`, `Finding ID: verified evidence` or
+   `Finding ID: open reason and next step`. Replace ID with the reported ID
+   and provide at least 20 characters of evidence. A fix needs the manual diff.
+   These statements support independent review. Only a new audit can reassess a
+   finding. Compare the cited revision for every `unverified_paths` entry.
+   When file identities differ or history is missing, these hits stay contextual.
+   Explain the manual comparison on a `Guidance fallback:` line.
+4. Use the same role checks and evals as the impact report. Resolve errors
+   before handing off and rerun after changes. Finalize checks the PR text and
+   the local diff. It never submits, approves, merges or deploys.
+
+The GitHub CLI reads only this repository's recent successful full main
+audit. For offline work substitute `--queue PATH` with its local
+`review-queue.json` or omit both flags. Without a verified receipt, inspect
+the affected guides manually and document that check on a `Guidance fallback:`
+line of at least 30 characters. An unavailable queue never proves zero findings.
+PR checks read receipts with the base revision's reader and validate the body
+again on edits. A rollout PR adding the reader for the first time has no reader
+on its base and uses the manual fallback.
+
 ## Review the impact of a change
 
 Every push, pull request and merge queue entry runs **Guidance impact**.

@@ -248,6 +248,20 @@ def receipt(directory):
     from guidance_semantic import review_queue, shared_sections
 
     groups = review_queue(items, rows, inventory_items=full)
+    from guidance_session import blobs
+
+    cited = {
+        path
+        for group in groups
+        for item in group["occurrences"]
+        for path, _ in [
+            (item["manual"], item["line"]),
+            *item["sources"],
+            *item.get("additional_locations", []),
+        ]
+    }
+    # Keep file identities in the repository-local receipt for shallow PR checks.
+    identities = blobs(ROOT, "HEAD", cited)
     summary.extend(
         [
             "",
@@ -274,6 +288,7 @@ def receipt(directory):
             dict(
                 schema=1,
                 revision=os.environ.get("GITHUB_SHA"),
+                blobs=identities,
                 groups=groups,
                 priorities=priorities,
                 shared_sections=shared_sections(full),

@@ -12,6 +12,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   guidance-impact:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-slim
     timeout-minutes: 8
     steps:
@@ -19,6 +22,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read verified handbook metadata with the trusted base reader
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = "$BASE"
+          if git cat-file -e "$BASE:scripts/guidance_session.py" 2>/dev/null; then
+            git show "$BASE:scripts/guidance_session.py" > "$RUNNER_TEMP/session-reader.py"
+            python3 -IB "$RUNNER_TEMP/session-reader.py" fetch
+          fi
       - run: python3 -m venv "$RUNNER_TEMP/guidance" && "$RUNNER_TEMP/guidance/bin/pip" install PyYAML==6.0.3
       - name: Check documentation, instructions and skills
         env:
@@ -31,5 +46,7 @@ jobs:
           "$RUNNER_TEMP/guidance/bin/python" scripts/verify_guidance_semantic.py
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_sync.py --base "$BASE"
           "$RUNNER_TEMP/guidance/bin/python" scripts/guidance_impact.py --base "$BASE"
+          python3 -IB scripts/verify_guidance_session.py
+          python3 -IB scripts/guidance_session.py ci --base "$BASE"
           python3 scripts/guidance.py --check
           node scripts/sync-starter-skills.mjs --check
