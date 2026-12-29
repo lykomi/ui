@@ -433,6 +433,11 @@ Contextual help appends its own message and leaves the user’s unsent text, quo
 attachments and run configuration untouched. Ordinary text-only submissions
 (including voice) retain their existing composer semantics.
 
+Thread and pane composers give the message input the full first row. Keep the
+attachment control on the left of the second row, with the thinking level,
+model and send controls on the right. The centered full-screen chat start may
+show the input and controls together when its composer has enough width.
+
 ## Wizards and process guidance
 
 Use `ProcessSteps` for a connected status rail and `ProcessGuide` for that rail

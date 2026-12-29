@@ -327,7 +327,7 @@ export function ChatBubble() {
                 </ThreadPrimitive.If>
               </div>
 
-              {/* Composer — same pattern as full chat: attachment + input + send */}
+              {/* Composer with the message above its controls. */}
               <div className="shrink-0 border-t border-border" hidden={hideComposer}>
                 <ChatComposerBannerSlot />
                 <div className="px-3 py-3">
@@ -346,58 +346,53 @@ export function ChatBubble() {
                       "transition-all duration-200",
                     )}
                   >
-                    <div className="flex items-center gap-2">
+                    <ComposerInput
+                      autoFocus
+                      placeholder={DEFAULT_COMPOSER_PLACEHOLDER}
+                      rows={1}
+                      className={cn(
+                        "w-full bg-transparent",
+                        "py-1 text-sm",
+                        "text-foreground outline-none",
+                        "placeholder:text-muted-foreground",
+                        "resize-none max-h-20",
+                      )}
+                    />
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex shrink-0 items-center gap-0.5">
-                        {/* The bubble is the chat you use WHILE reading a
-                        document, so it needs the pin at least as much as
-                        the expanded composer does — it just lives in the
-                        menu now rather than owning a permanent icon. */}
                         <ComposerAddMenu compact />
                       </div>
-                      <ComposerInput
-                        autoFocus
-                        placeholder={DEFAULT_COMPOSER_PLACEHOLDER}
-                        rows={1}
-                        className={cn(
-                          "flex-1 bg-transparent",
-                          "py-1 text-sm",
-                          "text-foreground outline-none",
-                          "placeholder:text-muted-foreground",
-                          "resize-none max-h-20",
-                        )}
-                      />
-                      {/* Right-hand slot, mirroring the expanded composer:
-                      settings sit beside Send, not among the attachment
-                      icons. Hidden while running, like the expanded one. */}
-                      <ThreadPrimitive.If running={false}>
-                        <ReasoningEffortPicker />
-                      </ThreadPrimitive.If>
-                      <ChatComposerActionsSlot />
-                      <ThreadPrimitive.If running>
-                        <ComposerPrimitive.Cancel asChild>
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="rounded-full size-[var(--composer-action-size,1.75rem)] shrink-0"
-                            aria-label="Stop"
-                          >
-                            <Square className="size-3" />
-                          </Button>
-                        </ComposerPrimitive.Cancel>
-                      </ThreadPrimitive.If>
-                      {!actionsOwnSend && (
+                      <div className="flex min-w-0 items-center justify-end gap-2">
                         <ThreadPrimitive.If running={false}>
-                          <ComposerPrimitive.Send asChild>
+                          <ReasoningEffortPicker />
+                        </ThreadPrimitive.If>
+                        <ChatComposerActionsSlot />
+                        <ThreadPrimitive.If running>
+                          <ComposerPrimitive.Cancel asChild>
                             <Button
+                              variant="secondary"
                               size="icon"
                               className="rounded-full size-[var(--composer-action-size,1.75rem)] shrink-0"
-                              aria-label="Send"
+                              aria-label="Stop"
                             >
-                              <ArrowUp className="size-4" />
+                              <Square className="size-3" />
                             </Button>
-                          </ComposerPrimitive.Send>
+                          </ComposerPrimitive.Cancel>
                         </ThreadPrimitive.If>
-                      )}
+                        {!actionsOwnSend && (
+                          <ThreadPrimitive.If running={false}>
+                            <ComposerPrimitive.Send asChild>
+                              <Button
+                                size="icon"
+                                className="rounded-full size-[var(--composer-action-size,1.75rem)] shrink-0"
+                                aria-label="Send"
+                              >
+                                <ArrowUp className="size-4" />
+                              </Button>
+                            </ComposerPrimitive.Send>
+                          </ThreadPrimitive.If>
+                        )}
+                      </div>
                     </div>
                   </ComposerPrimitive.Root>
                 </div>
