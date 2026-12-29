@@ -8,7 +8,11 @@
       "scripts/guidance_index.py",
       "scripts/guidance_vectors.py",
       "scripts/guidance_dense.py",
-      "scripts/guidance_impact.py"
+      "scripts/guidance_impact.py",
+      "package.json",
+      "scripts/check-packages.mjs",
+      ".github/workflows/release-npm.yml",
+      "scripts/publish-versioned-packages.mjs"
     ],
     "docs/CI_QUEUE.md": [".github/main-queue.json"],
     "docs/VOICE.md": [
