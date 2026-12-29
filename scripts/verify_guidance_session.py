@@ -38,6 +38,22 @@ class SessionChecks(unittest.TestCase):
         self.note = "Guidance review: Checked the changed role with a denied request and updated the skill."
         self.reason = "Guidance unchanged: The refactor preserves all documented public behavior and permissions."
 
+    def test_startup_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in (".codex/hooks.json", ".claude/settings.json"):
+            handlers = session.load(root / name)["hooks"]["SessionStart"]
+            commands = [
+                h["command"]
+                for entry in handlers
+                if not entry.get("matcher")
+                for h in entry["hooks"]
+                if "LYKOMI session." in h.get("command", "")
+            ]
+            self.assertEqual(len(commands), 1)
+            self.assertTrue(commands[0].startswith('python3 -I -S -c "'))
+            self.assertIn("SessionStart", commands[0])
+            self.assertIn("finalize", commands[0])
+
     def test_scoped_queue(self):
         self.assertFalse(session.matches(self.queue, {"else.py"}))
         hits = session.matches(self.queue, {"source.py"}, {"source.py": [(1, 1)]})
@@ -92,6 +108,27 @@ class SessionChecks(unittest.TestCase):
                 "-qm",
                 "fixture",
             )
+            first = self.queue["groups"][0]["occurrences"][0]
+            first.update(start=0, length=12, end_line=2)
+            self.queue["groups"][0]["id"] = session.hashlib.sha256(
+                b"first\nsecond"
+            ).hexdigest()
+            audit = session.backlog(root, self.queue)
+            self.assertEqual(audit["counts"], {"P0": 1, "P1": 1})
+            self.assertEqual(
+                [i["text_state"] for i in audit["findings"]], ["current", "legacy"]
+            )
+            self.assertTrue(
+                session.matches(self.queue, {"guide.md"}, {"guide.md": [(2, 2)]})[0][
+                    "direct"
+                ]
+            )
+            (root / "guide.md").write_text("wrong\nsecond\n")
+            self.assertEqual(
+                session.backlog(root, self.queue)["findings"][0]["text_state"],
+                "changed",
+            )
+            (root / "guide.md").write_text("first\nsecond\n")
             self.queue["revision"] = session.git(root, "rev-parse", "HEAD").strip()
             (root / "source.py").write_text("changed\ntwo\n")
             git("add", "source.py")

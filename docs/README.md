@@ -10,7 +10,7 @@ Use `--changed origin/main` for tracked edits. Check unmapped files separately.
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dev`    | `README.md` `packages/*` `docs/VOICE.md` `examples/*`                                                                                                                                                                | [Contribution workflow](../CONTRIBUTING.md) · [Package boundaries](../AGENTS.md) · [Test commands](../package.json)                            |
 | `forms`  | `docs/FORM_UX.md` `packages/web-primitives/*`                                                                                                                                                                        | [Form contract](FORM_UX.md) · [Verification](FORM_UX_VERIFICATION.md) · [Browser skill](../plugins/lykomi-ui/skills/lykomi-verify-ui/SKILL.md) |
-| `agent`  | `scripts/*guidance*` `.github/workflows/guidance-*` `docs/README.md` `docs/OPERATING_REFERENCE.md` `.agents/skills/*` `.claude/skills/*` `AGENTS.md` `CLAUDE.md` `plugins/*` `packages/create-lykomi-app/template/*` | [API verification](../plugins/lykomi-ui/skills/lykomi-verify-agent-apis/SKILL.md) · [Starter generation](../scripts/sync-starter-skills.mjs)   |
+| `agent`  | `scripts/*guidance*` `.codex/hooks.json` `.claude/settings.json` `.github/workflows/guidance-*` `docs/README.md` `docs/OPERATING_REFERENCE.md` `.agents/skills/*` `.claude/skills/*` `AGENTS.md` `CLAUDE.md` `plugins/*` `packages/create-lykomi-app/template/*` | [API verification](../plugins/lykomi-ui/skills/lykomi-verify-agent-apis/SKILL.md) · [Starter generation](../scripts/sync-starter-skills.mjs)   |
 | `admin`  | `.github/workflows/ci.yml` `SECURITY.md`                                                                                                                                                                             | [Security reporting](../SECURITY.md) · [Review rules](BOT_CODE_REVIEW.md) · [CI](../.github/workflows/ci.yml)                                  |
 | `deploy` | `.changeset/*` `.github/workflows/release-npm.yml` `scripts/publish-versioned-packages.mjs`                                                                                                                          | [Versioning](../CONTRIBUTING.md) · [Package checks](../scripts/check-packages.mjs) · [Publication](../.github/workflows/release-npm.yml)       |
 
@@ -54,6 +54,20 @@ A removed or renamed skill requires manual review of its old copies. Keep policy
 Guidance corrections runs on main pushes and daily. A failed same-repository PR check can also produce a draft against its source branch. Only the trusted main generator runs. Inspect the draft, run the usual checks and obtain independent review. The workflow never approves or merges. For forks, a changed generator, missing evidence or a deliberately closed draft, regenerate locally. Never include credentials in a report.
 
 ## Session checklist
+
+[Codex](../.codex/hooks.json) and [Claude Code](../.claude/settings.json)
+add the same short checklist on session start and resume in trusted projects.
+Review the hook before trusting it. This reminder uses Python 3 in isolated
+mode. It does not read the prompt, execute checkout scripts, open a network
+connection or modify files. Existing setup hooks run separately. In clients
+without project hooks or Python 3, follow the checklist below manually.
+
+For a whole-repository pass, use `python3 scripts/guidance_session.py backlog
+--queue PATH` with the full audit JSON, or replace `--queue PATH` with the
+same `--github OWNER/REPO` as below. Start with P0. Compare each cited manual
+and source before changing a rule. The report checks text identity locally.
+An unchanged claim can still be wrong. Reconcile stale locations against the
+newest audit. Keep unresolved items open for independent review.
 
 Start in this repository. Use planned paths before editing, then check the
 entire working tree including new files. Put the PR body outside the checkout.
