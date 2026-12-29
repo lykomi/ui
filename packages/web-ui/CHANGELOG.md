@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.61.5
+
+### Patch Changes
+
+- 2519e2a: Let the navigation sidebar expand further on desktop and show the full text when hovering over a clipped item label.
+  - @lykomi/agent@0.61.5
+  - @lykomi/web-primitives@0.61.5
+
 ## 0.61.4
 
 ### Patch Changes
