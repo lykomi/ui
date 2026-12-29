@@ -103,7 +103,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Test runtime skill activation against the supported minimum
         env:
           PYTHONPATH: packages/create-lykomi-app/template/agent
@@ -163,7 +163,7 @@ jobs:
       - name: Record exact dependency cache hit
         run: echo "pnpm cache hit = ${{ steps.packages.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
 
