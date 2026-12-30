@@ -29,7 +29,7 @@ def discover(config, names):
         ):
             continue
         if re.search(
-            r"(?i)(?:^|[-_])(?:plan|roadmap|changelog|migration|archive)(?:[-_.]|$)",
+            r"(?i)(?:^|[-_])(?:plan|roadmap|changelog|migration|archive)s?(?:[-_.]|$)",
             p.name,
         ):
             continue
