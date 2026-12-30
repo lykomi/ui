@@ -43,5 +43,10 @@
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "A signed commit with no update type qualifies for routine handling only when its bump text matches the single permitted minor or patch update.",
     "test": "test_dependency_automation.AutomationTests.test_security_update_classification_uses_only_exact_signed_single_bump"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "Routine handling requires a signed bot commit with complete supported metadata and eligible versions.",
+    "test": "test_dependency_automation.AutomationTests.test_only_complete_signed_bot_minor_patch_records_are_routine"
   }
 ]
