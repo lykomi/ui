@@ -1,5 +1,10 @@
 [
   {
+    "manual": "docs/README.md",
+    "excerpt": "A move can change the state even when the words stay the same.",
+    "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_move_with_identical_words_marks_audit_coordinates_changed"
+  },
+  {
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "- a **submitted code review** by Codex's id, with a `Codex Review` Markdown heading (for example `### 💡 Codex Review`) and `commit_id` matching your head; exclude pending, dismissed and security-only reviews, **or** - a **clean code-review issue comment** by Codex's id, beginning with `Codex Review: Didn't find any major issues`, whose `Reviewed commit:` marker names the head (the bot can abbreviate the SHA).",
     "test": "test_dependency_automation.AutomationTests.test_review_requires_numeric_identity_signature_and_final_head"
