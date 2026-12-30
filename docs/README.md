@@ -218,8 +218,10 @@ Guidance impact checks the working tree. On main, Guidance corrections
 also publishes the repository-local `claims.json` for 14 days. Compare its
 `revision` and `attempt` with the source run. A `claims-v2-…` artifact includes
 `behavior_cases` for that attempt. A `claims-v1-…` artifact records the facts.
-For older artifacts, verify the revision and the attempt in the artifact name
-or recompute the checks from the exact clean commit. Only
+For older reports, compare the `revision` in `claims.json` with the run's head
+SHA. The last number in the artifact name is the attempt. For v2, the preceding
+number is the behavior case count. Recompute the checks from the exact clean
+commit when the original evidence has expired. Only
 numeric counts and a run link belong in the central dashboard.
 Run `python3 -B scripts/verify_guidance_claims.py` with PyYAML installed to
 check both receipt paths locally.
