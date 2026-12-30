@@ -215,9 +215,13 @@ When changing a procedure, add a source binding or a bounded assertion in
 `scripts/verify_guidance_claims.py`. Never execute shell examples extracted
 from prose. Run both scripts and the affected product tests before review.
 Guidance impact checks the working tree. On main, Guidance corrections
-also publishes `claims.json` in the repository-local `claims-v1-` artifact
-for 14 days. Recompute older results from the exact clean commit. Only
+also publishes the repository-local `claims.json` for 14 days. Look for an
+artifact named `claims-v2-…` when the behavior cases have a receipt for that
+run attempt. A `claims-v1-…` artifact records facts without an attempt-matched
+behavior count. Recompute older results from the exact clean commit. Only
 numeric counts and a run link belong in the central dashboard.
+Run `python3 -B scripts/verify_guidance_claims.py` with PyYAML installed to
+check both receipt paths locally.
 
 
 ```mermaid
