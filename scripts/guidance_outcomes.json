@@ -53,5 +53,15 @@
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "The UI helper refuses a candidate already in the merge queue, a conflicting candidate or a mismatched head from the queue lookup.",
     "test": "test_dependency_automation.AutomationTests.test_decision_rejects_stale_base_checks_findings_and_unexpected_files"
+  },
+  {
+    "manual": "docs/README.md",
+    "excerpt": "An edit on a cited source line creates a direct finding. A change elsewhere in the source file leaves that finding as context.",
+    "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_direct_needs_matching_source_line"
+  },
+  {
+    "manual": "docs/README.md",
+    "excerpt": "A direct finding requires exactly one disposition with evidence. A fixed disposition also requires a change to the owning manual.",
+    "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_direct_requires_evidence_and_fixed_requires_manual"
   }
 ]
