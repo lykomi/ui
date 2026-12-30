@@ -278,6 +278,8 @@ class HandbookTests(unittest.TestCase):
             "docs/plans/previous.md",
             "docs/work-plan.md",
             "docs/PLANS.md",
+            "docs/example.plans.md",
+            "docs/example.migrations.md",
             "docs/MIGRATIONS.md",
             "docs/ARCHIVES.md",
             "docs/dev-roadmaps.md",
