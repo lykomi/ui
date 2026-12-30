@@ -307,8 +307,9 @@ target and permissions in the linked implementation.
 
 The index also discovers tracked Markdown directly under `docs/`,
 `packages/eomi-cli/docs/` and `apps/spaces/docs/` where present.
-Plans, migrations, instructions and generated operating references stay
-separate. Discovered pages are review-only. Register the owning role and
+The discovery filter excludes filenames with plan, roadmap, changelog,
+migration or archive as a singular or plural word. Instructions and generated
+operating references stay separate. Discovered pages are review-only. Register the owning role and
 `handbook_sources` before making a page eligible for corrections.
 Form UX and the generated process guide remain review-only. Regenerate all copies together.
 

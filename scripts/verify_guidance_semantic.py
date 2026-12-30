@@ -277,6 +277,13 @@ class HandbookTests(unittest.TestCase):
             new,
             "docs/plans/previous.md",
             "docs/work-plan.md",
+            "docs/PLANS.md",
+            "docs/example.plans.md",
+            "docs/example.migrations.md",
+            "docs/MIGRATIONS.md",
+            "docs/ARCHIVES.md",
+            "docs/dev-roadmaps.md",
+            "docs/product-changelogs.md",
             "docs/SKILL.md",
             "environments/qm/README.md",
         ]
