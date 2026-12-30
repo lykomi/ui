@@ -103,10 +103,11 @@ class Checks(unittest.TestCase):
     def test_behavior_count_requires_the_same_run_attempt(self):
         revision = git("rev-parse", "HEAD").decode().strip()
         checker = Path(__file__).with_name("guidance_claims.py")
-        for receipt, prefix, tail in (
-            ("2-3", "claims-v2-", "-0-3-2"),
-            ("1-3", "claims-v1-", "-0-2"),
-            ("", "claims-v1-", "-0-2"),
+        for receipt, prefix, tail, expected_cases in (
+            ("2-3", "claims-v2-", "-0-3-2", 3),
+            ("1-3", "claims-v1-", "-0-2", None),
+            ("2-0", "claims-v1-", "-0-2", None),
+            ("", "claims-v1-", "-0-2", None),
         ):
             with self.subTest(receipt=receipt), tempfile.TemporaryDirectory() as work:
                 output = Path(work) / "output"
@@ -128,10 +129,13 @@ class Checks(unittest.TestCase):
                 marker = output.read_text().strip().removeprefix("marker=")
                 self.assertTrue(marker.startswith(prefix), marker)
                 self.assertTrue(marker.endswith(tail), marker)
-                self.assertEqual(
-                    json.loads((Path(work) / "claims.json").read_text())["revision"],
-                    revision,
-                )
+                report = json.loads((Path(work) / "claims.json").read_text())
+                self.assertEqual(report["revision"], revision)
+                self.assertEqual(report["attempt"], 2)
+                if expected_cases is None:
+                    self.assertNotIn("behavior_cases", report)
+                else:
+                    self.assertEqual(report["behavior_cases"], expected_cases)
 
     def test_missing_examples(self):
         with self.assertRaisesRegex(ValueError, "Missing session"):

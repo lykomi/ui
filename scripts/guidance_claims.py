@@ -193,6 +193,7 @@ def main():
         if data["revision"] != os.environ["GITHUB_SHA"]:
             raise ValueError("Unexpected revision")
         attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
+        data["attempt"] = attempt
         target = Path(os.environ["RUNNER_TEMP"]) / "claims.json"
         marker = f"claims-v1-{total}-{covered}-{checks}-{len(failed)}-{attempt}"
         case = re.fullmatch(
@@ -201,7 +202,8 @@ def main():
         # A failed-job retry can reuse a previous selection. Never attribute
         # that attempt's tests to a new run attempt.
         if case and int(case[1]) == attempt:
-            marker = f"claims-v2-{total}-{covered}-{checks}-{len(failed)}-{case[2]}-{attempt}"
+            data["behavior_cases"] = int(case[2])
+            marker = f"claims-v2-{total}-{covered}-{checks}-{len(failed)}-{data['behavior_cases']}-{attempt}"
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print("marker=" + marker, file=out)
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
