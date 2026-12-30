@@ -48,5 +48,10 @@
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "Routine handling requires a signed bot commit with complete supported metadata and eligible versions.",
     "test": "test_dependency_automation.AutomationTests.test_only_complete_signed_bot_minor_patch_records_are_routine"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "The UI helper refuses a candidate already in the merge queue, a conflicting candidate or a mismatched head from the queue lookup.",
+    "test": "test_dependency_automation.AutomationTests.test_decision_rejects_stale_base_checks_findings_and_unexpected_files"
   }
 ]
