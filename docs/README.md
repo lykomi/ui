@@ -79,7 +79,9 @@ the current implementation. Use the role checks in this guide and interpret
 `text_state` before relying on a location.
 
 - `current` — The text matches. Test the claim and a failure case against current behavior.
-- `changed` — The text or location differs. Locate the claim again before editing.
+- `changed` — The text, its stored range or its starting line differs. A move
+  can change the state even when the words stay the same. Locate the claim
+  again before editing.
 - `legacy` — The audit lacks range data. Compare the original revision manually.
 - `missing` — Check the tracked path, file size and any rename before assuming removal.
 
@@ -129,11 +131,12 @@ the last eight days. If lookup fails, retry the four change commands with
 `--queue ../review-queue.json` instead of `--github OWNER/REPO` when you have a
 trusted copy. Local JSON does not authenticate its own origin.
 
-Without a trusted queue, omit both options **only for the four change
-commands**. The backlog command requires one source. Check the affected
-guides manually and add a `Guidance fallback:` line with at least 30 characters
-of evidence. An unavailable queue never proves zero findings. PR checks use
-the base revision's reader and validate the body again on edits.
+Without a trusted queue, omit both options only for `context`, `impact`,
+`verify` and `finalize`. The backlog command requires one source. Check the
+affected guides manually and add a `Guidance fallback:` line with at least 30
+characters of evidence before verifying the PR body. An unavailable queue
+never proves zero findings. PR checks use the base revision's reader and
+validate the body again on edits.
 
 Run `python3 -IB scripts/verify_guidance_session.py` to exercise the offline
 workflow with synthetic data. A successful finalize means ready for review.
