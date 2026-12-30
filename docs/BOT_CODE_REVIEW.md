@@ -226,6 +226,8 @@ these results; never loosen the irreversible-harm checks just to meet a target.
 
 ### Routine dependency updates
 
+Routine handling requires a signed bot commit with complete supported metadata and eligible versions.
+
 A major update in a group excludes the entire group from routine handling.
 The parser rejects missing metadata blocks, repeated fields and list-valued names.
 A dry run sends no review request. A changed head also stops the request.
