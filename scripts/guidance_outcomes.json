@@ -23,5 +23,20 @@
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "The helper leaves queue admission to the maintenance owner and returns the reviewed head for handoff. It never enqueues with the Actions token.",
     "test": "test_dependency_automation.AutomationTests.test_ui_handoff_is_head_bound_and_never_enqueues_with_actions_token"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "A major update in a group excludes the entire group from routine handling.",
+    "test": "test_dependency_automation.AutomationTests.test_mixed_group_cannot_hide_a_major"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "The parser rejects missing metadata blocks, repeated fields and list-valued names.",
+    "test": "test_dependency_automation.AutomationTests.test_missing_duplicate_and_complex_metadata_fail_closed"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "A dry run sends no review request. A changed head also stops the request.",
+    "test": "test_dependency_automation.AutomationTests.test_review_request_is_one_per_run_dry_run_free_and_head_bound"
   }
 ]
