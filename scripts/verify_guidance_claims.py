@@ -1,4 +1,4 @@
-"""Mutation tests for the claim checker, using only in-memory inputs."""
+"""Offline claim mutations and local publisher receipt checks."""
 
 import json
 import os
