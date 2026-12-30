@@ -226,6 +226,10 @@ these results; never loosen the irreversible-harm checks just to meet a target.
 
 ### Routine dependency updates
 
+A major update in a group excludes the entire group from routine handling.
+The parser rejects missing metadata blocks, repeated fields and list-valued names.
+A dry run sends no review request. A changed head also stops the request.
+
 The dependency helper rejects a ruleset with only the platform checks.
 For UI it requires the UI checks and an ALLGREEN merge queue.
 The helper leaves queue admission to the maintenance owner and returns
