@@ -117,6 +117,9 @@ python3 scripts/guidance_session.py finalize --body-file ../pr.md --github lykom
    finding. Compare the cited revision for every `unverified_paths` entry.
    When file identities differ or history is missing, these hits stay contextual.
    Explain the manual comparison on a `Guidance fallback:` line.
+
+An edit on a cited source line creates a direct finding. A change elsewhere in the source file leaves that finding as context.
+A direct finding requires exactly one disposition with evidence. A fixed disposition also requires a change to the owning manual.
 4. Use the same role checks and evals as the impact report. Resolve errors
    before handing off and rerun after changes. Finalize checks the PR text and
    the local diff. It never submits, approves, merges or deploys.
