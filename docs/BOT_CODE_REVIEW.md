@@ -81,6 +81,8 @@ agent sits on a finished review indefinitely, or asks for it again.
    code and actual callers. Fix likely defects; decline unsupported claims
    with evidence. Preserve scrutiny for irreversible data loss, ownership
    violations and widened credential scope, even on uncommon triggers.
+   For dependency automation, an unresolved thread on a later page still
+   blocks handoff. An incomplete thread listing cannot confirm clearance.
 4. **Prepare and validate one fix batch in draft.** If the PR is ready, return
    it to draft before pushing fixes. Prefer the smallest correct fix. For a
    behavioral defect, add a regression that fails before the fix and checks

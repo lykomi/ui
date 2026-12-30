@@ -1,5 +1,10 @@
 [
   {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "For dependency automation, an unresolved thread on a later page still blocks handoff.",
+    "test": "test_dependency_automation.AutomationTests.test_unresolved_thread_on_a_later_page_blocks_handoff"
+  },
+  {
     "manual": "docs/README.md",
     "excerpt": "A move can change the state even when the words stay the same.",
     "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_move_with_identical_words_marks_audit_coordinates_changed"
