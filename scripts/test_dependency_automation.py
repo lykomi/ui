@@ -255,6 +255,28 @@ class AutomationTests(unittest.TestCase):
                         post.call_args.args[-1],
                     )
 
+    def test_unresolved_thread_on_a_later_page_blocks_handoff(self):
+        def page(resolved, next_cursor=None):
+            threads = {
+                "nodes": [{"isResolved": resolved}],
+                "pageInfo": {"hasNextPage": next_cursor is not None, "endCursor": next_cursor},
+            }
+            return {"data": {"repository": {"pullRequest": {"reviewThreads": threads}}}}
+
+        for resolved in (True, False):
+            with (
+                self.subTest(resolved=resolved),
+                patch.object(automation, "gh", side_effect=[page(True, "next"), page(resolved)]) as api,
+            ):
+                self.assertIs(automation.unresolved_threads("lykomi/ui", 7), not resolved)
+                self.assertIn("cursor=next", api.call_args.args)
+
+        with (
+            patch.object(automation, "gh", return_value=page(True, "")),
+            self.assertRaisesRegex(ValueError, "incomplete review pagination"),
+        ):
+            automation.unresolved_threads("lykomi/ui", 7)
+
     def test_strict_protection_requires_all_expected_trusted_checks(self):
         rule = {
             "type": "required_status_checks",
