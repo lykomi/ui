@@ -1,7 +1,14 @@
-"""Mutation tests for the claim checker, using only in-memory inputs."""
+"""Offline claim mutations and local publisher receipt checks."""
 
-from guidance_claims import current, read, report
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
+
+from guidance_claims import current, git, read, report
 
 
 class Checks(unittest.TestCase):
@@ -92,6 +99,39 @@ class Checks(unittest.TestCase):
             "-f mode=check -f mode=check",
         ):
             self.assertEqual(simulate(args, on), ["literal-fields"])
+
+    def test_behavior_count_requires_the_same_run_attempt(self):
+        revision = git("rev-parse", "HEAD").decode().strip()
+        checker = Path(__file__).with_name("guidance_claims.py")
+        for receipt, prefix, tail in (
+            ("2-3", "claims-v2-", "-0-3-2"),
+            ("1-3", "claims-v1-", "-0-2"),
+            ("", "claims-v1-", "-0-2"),
+        ):
+            with self.subTest(receipt=receipt), tempfile.TemporaryDirectory() as work:
+                output = Path(work) / "output"
+                subprocess.run(
+                    [sys.executable, "-IB", str(checker), "--publish"],
+                    env={
+                        **os.environ,
+                        "GITHUB_SHA": revision,
+                        "GITHUB_RUN_ATTEMPT": "2",
+                        "CASE_RECEIPT": receipt,
+                        "RUNNER_TEMP": work,
+                        "GITHUB_OUTPUT": str(output),
+                        "GITHUB_STEP_SUMMARY": str(Path(work) / "summary"),
+                    },
+                    check=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+                marker = output.read_text().strip().removeprefix("marker=")
+                self.assertTrue(marker.startswith(prefix), marker)
+                self.assertTrue(marker.endswith(tail), marker)
+                self.assertEqual(
+                    json.loads((Path(work) / "claims.json").read_text())["revision"],
+                    revision,
+                )
 
     def test_missing_examples(self):
         with self.assertRaisesRegex(ValueError, "Missing session"):
