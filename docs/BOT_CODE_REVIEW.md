@@ -237,3 +237,5 @@ The dependency helper rejects a ruleset with only the platform checks.
 For UI it requires the UI checks and an ALLGREEN merge queue.
 The helper leaves queue admission to the maintenance owner and returns
 the reviewed head for handoff. It never enqueues with the Actions token.
+
+The UI helper refuses a candidate already in the merge queue, a conflicting candidate or a mismatched head from the queue lookup.
