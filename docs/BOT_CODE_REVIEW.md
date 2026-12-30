@@ -229,6 +229,7 @@ these results; never loosen the irreversible-harm checks just to meet a target.
 A major update in a group excludes the entire group from routine handling.
 The parser rejects missing metadata blocks, repeated fields and list-valued names.
 A dry run sends no review request. A changed head also stops the request.
+A signed commit with no update type qualifies for routine handling only when its bump text matches the single permitted minor or patch update.
 
 The dependency helper rejects a ruleset with only the platform checks.
 For UI it requires the UI checks and an ALLGREEN merge queue.

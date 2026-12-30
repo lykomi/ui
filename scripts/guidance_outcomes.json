@@ -38,5 +38,10 @@
     "manual": "docs/BOT_CODE_REVIEW.md",
     "excerpt": "A dry run sends no review request. A changed head also stops the request.",
     "test": "test_dependency_automation.AutomationTests.test_review_request_is_one_per_run_dry_run_free_and_head_bound"
+  },
+  {
+    "manual": "docs/BOT_CODE_REVIEW.md",
+    "excerpt": "A signed commit with no update type qualifies for routine handling only when its bump text matches the single permitted minor or patch update.",
+    "test": "test_dependency_automation.AutomationTests.test_security_update_classification_uses_only_exact_signed_single_bump"
   }
 ]
