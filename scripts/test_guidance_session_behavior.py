@@ -1,6 +1,9 @@
 """Use synthetic audit records and PR bodies to exercise actual guidance rules."""
 
 import hashlib
+import json
+import shlex
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,6 +12,32 @@ import guidance_session
 
 
 class GuidanceSessionBehavior(unittest.TestCase):
+    def test_both_startup_reminders_ignore_prompt_and_checkout_imports(self):
+        root = Path(__file__).resolve().parents[1]
+        results = []
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "json.py").write_text("raise RuntimeError('checkout import')\n")
+            for path in (".codex/hooks.json", ".claude/settings.json"):
+                entries = json.loads((root / path).read_text())["hooks"]["SessionStart"]
+                (command,) = [hook["command"] for entry in entries for hook in entry["hooks"]
+                              if "LYKOMI session." in hook.get("command", "")]
+                python, *args = shlex.split(command)
+                self.assertEqual(python, "python3")
+                self.assertEqual(args[:3], ["-I", "-S", "-c"])
+                output = subprocess.run(
+                    [sys.executable, *args], cwd=folder, check=True, capture_output=True,
+                    text=True, timeout=5, input='{"prompt":"unseen-fixture-prompt"}',
+                    env={"HOME": work, "PATH": "/usr/bin:/bin", "PYTHONPATH": work},
+                )
+                context = json.loads(output.stdout)["hookSpecificOutput"]
+                self.assertEqual(context["hookEventName"], "SessionStart")
+                self.assertIn("verify and finalize", context["additionalContext"])
+                self.assertNotIn("unseen-fixture-prompt", output.stdout + output.stderr)
+                results.append(context)
+            self.assertEqual(results[0], results[1])
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["json.py"])
+
     def test_move_with_identical_words_marks_audit_coordinates_changed(self):
         paragraph = 'The synthetic instruction is unchanged.'
         receipt = {
