@@ -73,5 +73,10 @@
     "manual": "docs/README.md",
     "excerpt": "A direct finding requires exactly one disposition with evidence. A fixed disposition also requires a change to the owning manual.",
     "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_direct_requires_evidence_and_fixed_requires_manual"
+  },
+  {
+    "manual": "docs/README.md",
+    "excerpt": "Both startup reminders produce the same checklist with isolated Python, independent of the prompt and checkout imports.",
+    "test": "test_guidance_session_behavior.GuidanceSessionBehavior.test_both_startup_reminders_ignore_prompt_and_checkout_imports"
   }
 ]

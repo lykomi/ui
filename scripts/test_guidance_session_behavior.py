@@ -1,6 +1,9 @@
 """Use synthetic audit records and PR bodies to exercise actual guidance rules."""
 
 import hashlib
+import json
+import shlex
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,34 +12,81 @@ import guidance_session
 
 
 class GuidanceSessionBehavior(unittest.TestCase):
+    def test_both_startup_reminders_ignore_prompt_and_checkout_imports(self):
+        root = Path(__file__).resolve().parents[1]
+        results = []
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "json.py").write_text("raise RuntimeError('checkout import')\n")
+            for path in (".codex/hooks.json", ".claude/settings.json"):
+                entries = json.loads((root / path).read_text())["hooks"]["SessionStart"]
+                (command,) = [
+                    hook["command"]
+                    for entry in entries
+                    for hook in entry["hooks"]
+                    if "LYKOMI session." in hook.get("command", "")
+                ]
+                python, *args = shlex.split(command)
+                self.assertEqual(python, "python3")
+                self.assertEqual(args[:3], ["-I", "-S", "-c"])
+                for prompt in (
+                    "short-canary",
+                    "different and longer fictional prompt canary",
+                ):
+                    output = subprocess.run(
+                        [sys.executable, *args],
+                        cwd=folder,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        input=json.dumps({"prompt": prompt}),
+                        env={"HOME": work, "PATH": "/usr/bin:/bin", "PYTHONPATH": work},
+                    )
+                    context = json.loads(output.stdout)["hookSpecificOutput"]
+                    self.assertEqual(context["hookEventName"], "SessionStart")
+                    self.assertIn("verify and finalize", context["additionalContext"])
+                    self.assertNotIn(prompt, output.stdout + output.stderr)
+                    results.append(context)
+            self.assertEqual(results, [results[0]] * 4)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["json.py"])
+
     def test_move_with_identical_words_marks_audit_coordinates_changed(self):
-        paragraph = 'The synthetic instruction is unchanged.'
+        paragraph = "The synthetic instruction is unchanged."
         receipt = {
-            'schema': 1,
-            'revision': 'a' * 40,
-            'groups': [{
-                'id': hashlib.sha256(paragraph.encode()).hexdigest(),
-                'occurrences': [{
-                    'priority': 'P0', 'manual': 'guide.md', 'line': 1,
-                    'start': 0, 'length': len(paragraph), 'sources': [],
-                    'evidence': 'possible-contradiction',
-                }],
-            }],
+            "schema": 1,
+            "revision": "a" * 40,
+            "groups": [
+                {
+                    "id": hashlib.sha256(paragraph.encode()).hexdigest(),
+                    "occurrences": [
+                        {
+                            "priority": "P0",
+                            "manual": "guide.md",
+                            "line": 1,
+                            "start": 0,
+                            "length": len(paragraph),
+                            "sources": [],
+                            "evidence": "possible-contradiction",
+                        }
+                    ],
+                }
+            ],
         }
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory).resolve()
-            manual = root / 'guide.md'
-            manual.write_text(paragraph + '\n')
-            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
-            subprocess.run(['git', 'add', manual.name], cwd=root, check=True)
+            manual = root / "guide.md"
+            manual.write_text(paragraph + "\n")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", manual.name], cwd=root, check=True)
 
-            (original,) = guidance_session.backlog(root, receipt)['findings']
-            self.assertEqual(original['text_state'], 'current')
+            (original,) = guidance_session.backlog(root, receipt)["findings"]
+            self.assertEqual(original["text_state"], "current")
 
-            manual.write_text('\n' + paragraph + '\n')
-            (moved,) = guidance_session.backlog(root, receipt)['findings']
-            self.assertEqual(moved['text_state'], 'changed')
-            self.assertEqual(moved['id'], original['id'])
+            manual.write_text("\n" + paragraph + "\n")
+            (moved,) = guidance_session.backlog(root, receipt)["findings"]
+            self.assertEqual(moved["text_state"], "changed")
+            self.assertEqual(moved["id"], original["id"])
 
     def test_direct_needs_matching_source_line(self):
         occurrence = dict(

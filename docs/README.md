@@ -57,8 +57,8 @@ Guidance corrections runs on main pushes and daily. A failed same-repository PR 
 
 [Codex](../.codex/hooks.json) and [Claude Code](../.claude/settings.json)
 add the same short checklist on session start and resume in trusted projects.
-Review the hook before trusting it. This reminder uses Python 3 in isolated
-mode. It does not read the prompt, execute checkout scripts, open a network
+Review the hook before trusting it. Both startup reminders produce the same
+checklist with isolated Python, independent of the prompt and checkout imports. It does not read the prompt, execute checkout scripts, open a network
 connection or modify files. Existing setup hooks run separately. In clients
 without project hooks or Python 3, follow the checklist below manually.
 
