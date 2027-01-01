@@ -16,6 +16,7 @@ import { FocusDialog } from "../focus-dialog.tsx";
 /** A stable portal host preserves filters, selection and drafts across focus transitions. */
 export interface DataTableFrameContextValue {
   focused: boolean;
+  dismissible?: boolean;
   setFocused: (focused: boolean) => void;
 }
 const DataTableFrameContext = createContext<DataTableFrameContextValue | null>(null);
@@ -51,13 +52,14 @@ export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
     const value = useMemo(
       () => ({
         focused,
+        dismissible,
         setFocused: (next: boolean) => {
           if (next && !focused) returnFocus.current = document.activeElement as HTMLElement | null;
           setFocused(next);
           onFocusChange?.(next);
         },
       }),
-      [focused, onFocusChange],
+      [focused, dismissible, onFocusChange],
     );
     const attach = (element: HTMLDivElement | null) => {
       if (element && host && host.parentElement !== element) {

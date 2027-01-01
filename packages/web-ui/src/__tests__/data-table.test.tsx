@@ -858,20 +858,29 @@ describe("useDataTable + DataTable", () => {
 
     act(() => {
       root!.render(
-        <DataTableFrame defaultFocused dismissible={false}>
+        <DataTableFrame dismissible={false}>
+          <Harness onTable={() => {}} />
           <Finish />
         </DataTableFrame>,
       );
     });
 
     const dialog = () => document.body.querySelector('[role="dialog"]');
+    const open = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="Focus on the list"]',
+    )!;
+    act(() => open.click());
     expect(dialog()).not.toBeNull();
     expect(dialog()!.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(dialog()!.querySelector('button[aria-label="Leave focus mode"]')).toBeNull();
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(dialog()).not.toBeNull();
-    act(() => dialog()!.querySelector<HTMLButtonElement>("button")!.click());
+    const done = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent === "Done",
+    )!;
+    act(() => done.click());
     expect(dialog()).toBeNull();
   });
 
