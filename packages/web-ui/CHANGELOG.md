@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.62.1
+
+### Patch Changes
+
+- 5467d09: Sidebar sections read as headings above their rows. The label is smaller and quieter, starts at the rows' disclosure column so they stand indented beneath it, and the gap before a section is wider. A section's own rows no longer show leaf dots, and its loading status stands beside the label. A row's action menu no longer starts with a separator.
+  - @lykomi/agent@0.62.1
+  - @lykomi/web-primitives@0.62.1
+
 ## 0.62.0
 
 ### Minor Changes
