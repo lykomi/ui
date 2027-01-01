@@ -6,7 +6,7 @@ import { AlertTriangle, FolderOpen, MessageSquare } from "lucide-react";
 import { useNavStore } from "../lib/nav-store.ts";
 import { useAppStore } from "../lib/app-store.ts";
 import { SIDEBAR_WIDTH, useSidebarStore } from "../lib/sidebar-store.ts";
-import type { NavGroup } from "../lib/nav-config.ts";
+import type { NavGroup, NavItem } from "../lib/nav-config.ts";
 import { TooltipProvider } from "../ui/tooltip.tsx";
 
 vi.mock("../lib/use-new-conversation.ts", () => ({
@@ -1152,6 +1152,141 @@ describe("Sidebar active state", () => {
     expect(twisty(container, "Documents")).toBeTruthy();
     expect(twistyCell(container, "Notes")?.querySelector("[data-nav-leaf-dot]")).toBeTruthy();
     expect(columnOf(twistyCell(container, "Notes"))).toBe("3");
+  });
+
+  const sectionItems = (onExpandedChange = vi.fn()): NavItem[] => [
+    {
+      to: "/spaces/demo/files",
+      label: "Files",
+      icon: FolderOpen,
+      section: true,
+      onExpandedChange,
+      actions: [{ label: "Rename", icon: FolderOpen, handler: vi.fn() }],
+      children: [
+        {
+          to: "/spaces/demo/files/first",
+          label: "First folder",
+          icon: FolderOpen,
+          children: [{ to: "/spaces/demo/files/first/a", label: "A file", icon: FolderOpen }],
+        },
+        { to: "/spaces/demo/files/second", label: "Second folder", icon: FolderOpen },
+      ],
+    },
+    { to: "/spaces/demo/bin", label: "Recycle bin", icon: FolderOpen },
+  ];
+
+  it.each([
+    ["a group's own items", false],
+    ["the children of a focused item", true],
+  ])("draws a section container as an open heading among %s", async (_, focused) => {
+    const { Sidebar } = await import("./sidebar.tsx");
+    const onExpandedChange = vi.fn();
+    const items = sectionItems(onExpandedChange);
+    useNavStore.getState().setConfig([
+      focused
+        ? {
+            label: "Workspaces",
+            to: "/overview",
+            focusOn: "/spaces/demo",
+            items: [{ to: "/spaces/demo", label: "Demo", icon: FolderOpen, children: items }],
+          }
+        : { label: "Content", hideLabel: true, tree: true, items },
+    ]);
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/spaces/demo"]}>
+          <TooltipProvider>
+            <Sidebar />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+    });
+
+    const section = desktopSidebar(container).querySelector<HTMLElement>("[data-nav-section]")!;
+    expect(section.getAttribute("role")).toBe("group");
+    expect(section.getAttribute("aria-label")).toBe("Files");
+    const heading = navRow(container, "Files")!;
+    const body = heading.querySelector<HTMLElement>("button:not([data-nav-twisty])")!;
+    expect(body.className).toMatch(/\buppercase\b/);
+    // Open without a control to close it, and the owner was asked for the rows.
+    expect(twisty(container, "Files")).toBeUndefined();
+    expect(onExpandedChange).toHaveBeenCalledWith(true);
+    // The rows stand at the section's own depth and behave as they do elsewhere.
+    for (const label of ["Files", "First folder", "Second folder", "Recycle bin"]) {
+      expect(navRow(container, label)?.dataset.navDepth).toBe("0");
+    }
+    expect(twisty(container, "First folder")).toBeTruthy();
+    expect(navRow(container, "A file")).toBeUndefined();
+    // What follows the section is not one of its rows.
+    expect(section.contains(navRow(container, "Second folder")!)).toBe(true);
+    expect(section.contains(navRow(container, "Recycle bin")!)).toBe(false);
+    // Still a destination with its own actions.
+    expect(heading.querySelector('[aria-label="More actions"]')).toBeTruthy();
+    await act(async () => body.click());
+    expect(navRow(container, "Files")?.dataset.activeNavRow).toBe("true");
+  });
+
+  it("draws a section inside a branch, and a list that hides its records as an ordinary row", async () => {
+    const { Sidebar } = await import("./sidebar.tsx");
+    const [files] = sectionItems();
+    useNavStore.getState().setConfig([
+      {
+        label: "Content",
+        hideLabel: true,
+        tree: true,
+        items: [
+          { to: "/spaces/demo", label: "Demo", icon: FolderOpen, children: [files] },
+          { ...files, to: "/spaces/demo/records", label: "Records", childrenHidden: true },
+        ],
+      },
+    ]);
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/spaces/demo"]}>
+          <TooltipProvider>
+            <Sidebar />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+    });
+
+    expect(navRow(container, "First folder")?.dataset.navDepth).toBe("1");
+    const sections = [
+      ...desktopSidebar(container).querySelectorAll<HTMLElement>("[data-nav-section]"),
+    ];
+    expect(sections.map((section) => section.getAttribute("aria-label"))).toEqual(["Files"]);
+    expect(navRow(container, "Records")).toBeTruthy();
+  });
+
+  it("marks a loading section in its gutter instead of drawing pretend rows", async () => {
+    const { Sidebar } = await import("./sidebar.tsx");
+    const [files] = sectionItems();
+    useNavStore.getState().setConfig([
+      {
+        label: "Content",
+        hideLabel: true,
+        tree: true,
+        items: [{ ...files, children: undefined, childrenUnloaded: true, childrenLoading: true }],
+      },
+    ]);
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/spaces/demo"]}>
+          <TooltipProvider>
+            <Sidebar />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+    });
+
+    const section = desktopSidebar(container).querySelector<HTMLElement>("[data-nav-section]")!;
+    expect(section.getAttribute("aria-busy")).toBe("true");
+    expect(section.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+      "Loading items in Files",
+    );
   });
 
   it("draws a group as usual when focusOn names no item, or there is no header to lead back from", async () => {

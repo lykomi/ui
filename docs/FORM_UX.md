@@ -342,6 +342,14 @@ workspace and preserving the user's preferred width across window sizes. Show
 the full name in a tooltip when a hovered navigation label is clipped. Check
 only the label being hovered, including when its row actions change its width.
 
+Set `NavItem.section` on a container whose only job is to group what it holds.
+The sidebar then draws it as a labelled, always-open section: the group headers'
+typography, children at the container's own depth, a gap before whatever row
+follows. It remains a destination with its actions, status and drop target, so
+use it for real containers, not for decorative labels. Keep sections few and
+their names plain. A list that hides its records (`childrenHidden`) stays an
+ordinary row. A section has no disclosure button. Its existing gutter carries the
+named busy status while its children load.
 
 Use the shared navigation skeleton for the first sidebar load and compact rail.
 An individual branch can resolve to no visible children: show a small loading ring
