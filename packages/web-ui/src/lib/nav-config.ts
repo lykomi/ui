@@ -83,6 +83,18 @@ export interface NavItem {
    * row in the sidebar (for example, records opened from a list). */
   childrenHidden?: boolean;
   /**
+   * Draw this container as a labelled section instead of a branch: a quiet
+   * heading in the group headers' typography, always open, with its children
+   * beneath it at the depth the container itself has.
+   *
+   * It stays a real destination. The heading navigates to `to`, carries the
+   * row's actions, status and drop target, and loads its children through the
+   * same `onExpandedChange` signal as any other branch. Ignored together with
+   * `childrenHidden`: a list that keeps its records out of the sidebar has
+   * nothing to head.
+   */
+  section?: boolean;
+  /**
    * The row's children have not been fetched yet, so `children` being empty
    * says nothing about whether it has any.
    *

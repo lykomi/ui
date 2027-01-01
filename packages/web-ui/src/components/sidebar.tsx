@@ -988,6 +988,13 @@ function SubNavItems({
   return (
     <div>
       {items.map((child) => {
+        if (isNavSection(child)) {
+          return (
+            <NavSectionItem key={child.to + child.label} item={child} depth={depth}>
+              <SubNavItems items={child.children ?? []} parentPath={child.to} depth={depth} />
+            </NavSectionItem>
+          );
+        }
         const hasNestedChildren = hasNavBranch(child) || Boolean(child.onExpandedChange);
 
         // Folders with children render as collapsible nested items
@@ -1067,6 +1074,140 @@ function isSelectedNavItem(currentPage: string, item: NavItem): boolean {
   return (
     (matchesNavLocation(currentPage, item.to) && !hasMoreSpecificNavMatch(currentPage, item.to)) ||
     Boolean(item.childrenHidden && isInSubtree(currentPage, item))
+  );
+}
+
+/**
+ * A container drawn as a section label — see ``NavItem.section``. The caller
+ * passes the rows, so they keep the metrics of the list the section stands in.
+ *
+ * The margin also applies to whatever row follows: without it an ordinary row
+ * after the last section would read as one of that section's rows.
+ */
+function NavSectionItem({
+  item,
+  depth,
+  children,
+}: {
+  item: NavItem;
+  depth: number;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = location.pathname + location.search;
+  const setNavContext = useAppStore((s) => s.setNavContext);
+  const navContext = useAppStore((s) => s.navContext);
+  const isDisabled = item.disabled === true;
+  const isActive = isSelectedNavItem(currentPath, item);
+  const hasActions = Boolean(!isDisabled && item.actions && item.actions.length > 0);
+  const bodyPl = getNavDepthOffsets(depth).body;
+  // Always open, and reported as open, so the owner loads the rows.
+  useTreeExpanded(
+    item.to,
+    isInSubtree(currentPath, item),
+    isDisabled ? undefined : item.onExpandedChange,
+    false,
+    true,
+  );
+  const { draggableProps, dropTargetProps, isDragOver, isFileDragOver } = useNavItemDnd(item.dnd);
+
+  return (
+    <div
+      role="group"
+      aria-label={item.label}
+      aria-busy={item.childrenLoading || undefined}
+      data-nav-section
+      className="mt-3 [&+*]:mt-3"
+      {...(isDisabled ? {} : dropTargetProps)}
+    >
+      <div
+        data-active-nav-row={isActive ? "true" : undefined}
+        data-nav-depth={depth}
+        style={{ "--nav-depth": depth } as React.CSSProperties}
+        {...(isDisabled ? {} : draggableProps)}
+        className={cn(
+          "group relative flex items-center w-full rounded-xl border border-transparent transition-colors",
+          isDisabled
+            ? "opacity-40"
+            : isActive
+              ? ACTIVE_NAV_ROW_CLASS
+              : "hover:bg-sidebar-accent/70",
+          isDragOver &&
+            !isFileDragOver &&
+            !isDisabled &&
+            "ring-2 ring-inset ring-sidebar-ring/50 bg-sidebar-selected",
+          isFileDragOver &&
+            !isDisabled &&
+            "outline-dashed outline-2 -outline-offset-2 outline-primary bg-primary/10",
+          item.dimmed && !isDisabled && "opacity-50",
+        )}
+      >
+        <NavTwisty
+          hasChildren={false}
+          childrenLoading={item.childrenLoading}
+          inTree={false}
+          label={item.label}
+          depth={depth}
+        />
+        <button
+          type="button"
+          disabled={isDisabled}
+          onClick={() => {
+            setNavContext({
+              ...navContext,
+              label: item.label,
+              description: item.description ?? navContext.description,
+              meta: item.meta ?? {},
+              contextInstructions:
+                [navContext.contextInstructions, item.contextInstructions]
+                  .filter(Boolean)
+                  .join("\n") || null,
+            });
+            navigate(item.to);
+          }}
+          className={cn(
+            "flex items-center gap-2 flex-1 min-w-0 py-1 text-left",
+            bodyPl,
+            "pr-3 transition-[padding] duration-150",
+            hasActions && NAV_ROW_ACTIONS_CLEARANCE,
+            SIDEBAR_GROUP_HEADER_LABEL_CLASS,
+            isDisabled
+              ? "text-sidebar-foreground/45 cursor-default"
+              : isActive
+                ? ACTIVE_NAV_TEXT_CLASS
+                : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
+          )}
+        >
+          <SidebarItemLabel label={item.label} />
+          {item.badge && (
+            <span
+              className={cn(
+                "shrink-0 rounded px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal",
+                isActive
+                  ? ACTIVE_NAV_BADGE_CLASS
+                  : "bg-sidebar-accent text-sidebar-accent-foreground",
+              )}
+            >
+              {item.badge}
+            </span>
+          )}
+          <NavStatusIcon statusIcon={item.statusIcon} />
+          <NavStatusDot statusDot={item.statusDot} />
+        </button>
+        {isFileDragOver && !isDisabled && (
+          <Upload
+            aria-hidden="true"
+            className="size-3.5 mr-2 shrink-0 text-primary pointer-events-none"
+          />
+        )}
+        <NavRowControls item={item} />
+      </div>
+      <NavBranchStatus item={item} depth={depth} bodyClassName={bodyPl} />
+      {children}
+      <NavBranchMore item={item} bodyClassName={bodyPl} />
+      {hasNavBranch(item) && item.dnd?.canDrop() && <ContainerDropZone dnd={item.dnd} />}
+    </div>
   );
 }
 
@@ -1205,6 +1346,17 @@ function NestedFolderItem({ item, depth }: { item: NavItem; depth: number }) {
             bodyClassName={getNavDepthOffsets(depth + 1).body}
           />
           {(item.children ?? []).map((child) => {
+            if (isNavSection(child)) {
+              return (
+                <NavSectionItem key={child.to + child.label} item={child} depth={depth + 1}>
+                  <SubNavItems
+                    items={child.children ?? []}
+                    parentPath={child.to}
+                    depth={depth + 1}
+                  />
+                </NavSectionItem>
+              );
+            }
             const hasNestedChildren = hasNavBranch(child) || Boolean(child.onExpandedChange);
             if (hasNestedChildren) {
               return (
@@ -1720,6 +1872,11 @@ function isNavContainer(item: NavItem): boolean {
   return !item.childrenHidden && Boolean(item.onExpandedChange);
 }
 
+/** See ``NavItem.section``. */
+function isNavSection(item: NavItem): boolean {
+  return Boolean(item.section && !item.childrenHidden);
+}
+
 function toggleGroupCollapsed(label: string, current: boolean): void {
   writeCollapseMap({ ...readCollapseMap(), [label]: !current });
 }
@@ -1787,6 +1944,26 @@ function NavGroupSection({ group }: { group: NavGroup }) {
   // the user never loses sight of "the active chat is inside this
   // minimised group". Only render when actually collapsed.
   const bubbledStatusDot = collapsed ? findFirstStatusDot(group.items) : undefined;
+  // A section's rows are the group's own rows under a label, so they keep the
+  // group's row metrics. A focused item is already drawn as a heading.
+  const renderRow = (item: NavItem): ReactNode =>
+    isNavSection(item) && !focused ? (
+      <NavSectionItem key={item.to + item.label} item={item} depth={0}>
+        {(item.children ?? []).map(renderRow)}
+      </NavSectionItem>
+    ) : (
+      <CollapsibleNavItem
+        key={item.to + item.label}
+        item={item}
+        // A leaf dot distinguishes "nothing under this" from a sibling
+        // that branches. Decided per GROUP: Workspaces has branches, so
+        // its leaves are marked; Chats has none, so a dot on every row
+        // would mark a distinction that does not exist.
+        inTree={group.tree ?? groupHasBranches}
+        heading={focused}
+        underHeader={!group.hideLabel}
+      />
+    );
 
   return (
     <div data-nav-group-label={group.label}>
@@ -1995,19 +2172,7 @@ function NavGroupSection({ group }: { group: NavGroup }) {
           )}
         >
           {group.loading && group.items.length === 0 && <NavLoadingSkeleton />}
-          {(focused ? [focusedItem] : group.items).map((item) => (
-            <CollapsibleNavItem
-              key={item.to + item.label}
-              item={item}
-              // A leaf dot distinguishes "nothing under this" from a sibling
-              // that branches. Decided per GROUP: Workspaces has branches, so
-              // its leaves are marked; Chats has none, so a dot on every row
-              // would mark a distinction that does not exist.
-              inTree={group.tree ?? groupHasBranches}
-              heading={focused}
-              underHeader={!group.hideLabel}
-            />
-          ))}
+          {focused ? renderRow(focusedItem) : group.items.map(renderRow)}
         </div>
       )}
     </div>
