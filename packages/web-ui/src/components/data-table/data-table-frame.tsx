@@ -16,6 +16,7 @@ import { FocusDialog } from "../focus-dialog.tsx";
 /** A stable portal host preserves filters, selection and drafts across focus transitions. */
 export interface DataTableFrameContextValue {
   focused: boolean;
+  dismissible?: boolean;
   setFocused: (focused: boolean) => void;
 }
 const DataTableFrameContext = createContext<DataTableFrameContextValue | null>(null);
@@ -26,11 +27,21 @@ export interface DataTableFrameProps extends Omit<HTMLAttributes<HTMLDivElement>
   children: ReactNode;
   focusClassName?: string;
   defaultFocused?: boolean;
+  /** Set false when the focused content owns its close and save action. */
+  dismissible?: boolean;
   onFocusChange?: (focused: boolean) => void;
 }
 export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
   function DataTableFrame(
-    { children, className, focusClassName, defaultFocused = false, onFocusChange, ...rest },
+    {
+      children,
+      className,
+      focusClassName,
+      defaultFocused = false,
+      dismissible = true,
+      onFocusChange,
+      ...rest
+    },
     ref,
   ) {
     const [focused, setFocused] = useState(defaultFocused);
@@ -41,13 +52,14 @@ export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
     const value = useMemo(
       () => ({
         focused,
+        dismissible,
         setFocused: (next: boolean) => {
           if (next && !focused) returnFocus.current = document.activeElement as HTMLElement | null;
           setFocused(next);
           onFocusChange?.(next);
         },
       }),
-      [focused, onFocusChange],
+      [focused, dismissible, onFocusChange],
     );
     const attach = (element: HTMLDivElement | null) => {
       if (element && host && host.parentElement !== element) {
@@ -78,10 +90,10 @@ export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
       <DataTableFrameContext.Provider value={value}>
         <TooltipProvider>
           <div ref={focused ? undefined : attach} className="contents" />
-          <Dialog open={focused} onOpenChange={value.setFocused}>
+          <Dialog open={focused} onOpenChange={dismissible ? value.setFocused : undefined}>
             <FocusDialog
               focused={focused}
-              setFocused={value.setFocused}
+              onDismiss={dismissible ? () => value.setFocused(false) : undefined}
               host={host}
               attach={attach}
               title={rest["aria-label"] || "Table focus"}

@@ -127,7 +127,7 @@ export function DataTableToolbar<T>({
   const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen);
   const frame = useDataTableFrame();
   const focusButton =
-    focus && frame ? (
+    focus && frame && (!frame.focused || frame.dismissible !== false) ? (
       <Button
         type="button"
         variant="outline"

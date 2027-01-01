@@ -8,14 +8,14 @@ import { FocusChatPane } from "./focus-chat-pane.tsx";
 import { FocusSourcePane } from "./focus-source-pane.tsx";
 export function FocusDialog({
   focused,
-  setFocused,
+  onDismiss,
   host,
   attach,
   title,
   onReturnFocus,
 }: {
   focused: boolean;
-  setFocused: (v: boolean) => void;
+  onDismiss?: () => void;
   host: HTMLElement | null;
   attach: (el: HTMLDivElement | null) => void;
   title: string;
@@ -121,7 +121,7 @@ export function FocusDialog({
       onEscapeKeyDown={(event) => {
         event.preventDefault();
         if (source) closeSource();
-        else setFocused(false);
+        else onDismiss?.();
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
@@ -136,7 +136,7 @@ export function FocusDialog({
           chatWidth={chatWidth}
           setChatWidth={setChatWidth}
           source={!!source}
-          onClose={() => setFocused(false)}
+          onClose={onDismiss}
         />
       )}
       <div
@@ -147,16 +147,18 @@ export function FocusDialog({
       >
         <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
           <DialogTitle className="min-w-0 flex-1 truncate text-sm">{title}</DialogTitle>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Close"
-            aria-label="Close"
-            className="size-8"
-            onClick={() => setFocused(false)}
-          >
-            <X size={18} />
-          </Button>
+          {onDismiss && (
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Close"
+              aria-label="Close"
+              className="size-8"
+              onClick={onDismiss}
+            >
+              <X size={18} />
+            </Button>
+          )}
         </div>
         <div ref={focused ? attach : undefined} className="flex min-h-0 min-w-0 flex-1 flex-col" />
       </div>

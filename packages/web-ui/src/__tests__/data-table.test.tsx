@@ -847,6 +847,43 @@ describe("useDataTable + DataTable", () => {
     );
   });
 
+  it("lets focused content own the close action", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    function Finish() {
+      const frame = useDataTableFrame()!;
+      return <button onClick={() => frame.setFocused(false)}>Done</button>;
+    }
+
+    act(() => {
+      root!.render(
+        <DataTableFrame dismissible={false}>
+          <Harness onTable={() => {}} />
+          <Finish />
+        </DataTableFrame>,
+      );
+    });
+
+    const dialog = () => document.body.querySelector('[role="dialog"]');
+    const open = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="Focus on the list"]',
+    )!;
+    act(() => open.click());
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(dialog()!.querySelector('button[aria-label="Leave focus mode"]')).toBeNull();
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(dialog()).not.toBeNull();
+    const done = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent === "Done",
+    )!;
+    act(() => done.click());
+    expect(dialog()).toBeNull();
+  });
+
   it("puts filters on their own row and collapses them behind the Filters toggle", () => {
     const h = mount({ facets: ["status", "priority"] });
     const filterRow = () => container!.querySelector("[data-filter-row]");

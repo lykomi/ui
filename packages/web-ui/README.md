@@ -204,6 +204,10 @@ both axes) instead of running down the page; inside a focused `DataTableFrame`
 it fills the layer. `spacer` (default) keeps columns at their natural width
 with the slack at the end, the way a spreadsheet looks.
 
+Use `dismissible={false}` when focused content needs to finish a save before
+closing. Its own action can close the frame through `useDataTableFrame()`
+once the save succeeds.
+
 ## Charts and management dashboards
 
 Import charts from `@lykomi/web-ui/chart`; this optional subpath
