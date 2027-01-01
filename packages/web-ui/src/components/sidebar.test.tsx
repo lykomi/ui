@@ -1161,7 +1161,10 @@ describe("Sidebar active state", () => {
       icon: FolderOpen,
       section: true,
       onExpandedChange,
-      actions: [{ label: "Rename", icon: FolderOpen, handler: vi.fn() }],
+      actions: [
+        { label: "Rename", icon: FolderOpen, handler: vi.fn(), separator: true },
+        { label: "Share", icon: FolderOpen, handler: vi.fn(), separator: true },
+      ],
       children: [
         {
           to: "/spaces/demo/files/first",
@@ -1209,6 +1212,10 @@ describe("Sidebar active state", () => {
     const heading = navRow(container, "Files")!;
     const body = heading.querySelector<HTMLElement>("button:not([data-nav-twisty])")!;
     expect(body.className).toMatch(/\buppercase\b/);
+    // The label starts at its rows' disclosure column, so they read as indented beneath it.
+    expect(body.className).toMatch(/\bpl-3\b/);
+    expect(columnOf(twistyCell(container, "First folder"))).toBe("3");
+    expect(section.className).toContain("[data-nav-depth='0']_[data-nav-leaf-dot]]:hidden");
     // Open without a control to close it, and the owner was asked for the rows.
     expect(twisty(container, "Files")).toBeUndefined();
     expect(onExpandedChange).toHaveBeenCalledWith(true);
@@ -1221,8 +1228,18 @@ describe("Sidebar active state", () => {
     // What follows the section is not one of its rows.
     expect(section.contains(navRow(container, "Second folder")!)).toBe(true);
     expect(section.contains(navRow(container, "Recycle bin")!)).toBe(false);
-    // Still a destination with its own actions.
-    expect(heading.querySelector('[aria-label="More actions"]')).toBeTruthy();
+    // Still a destination with its own actions; their menu starts with no separator.
+    const more = heading.querySelector<HTMLElement>('[aria-label="More actions"]')!;
+    await act(async () => {
+      more.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[role="menu"] [role="separator"]')).toHaveLength(1);
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
     await act(async () => body.click());
     expect(navRow(container, "Files")?.dataset.activeNavRow).toBe("true");
   });
@@ -1260,7 +1277,7 @@ describe("Sidebar active state", () => {
     expect(navRow(container, "Records")).toBeTruthy();
   });
 
-  it("marks a loading section in its gutter instead of drawing pretend rows", async () => {
+  it("marks a loading section beside its label instead of drawing pretend rows", async () => {
     const { Sidebar } = await import("./sidebar.tsx");
     const [files] = sectionItems();
     useNavStore.getState().setConfig([
