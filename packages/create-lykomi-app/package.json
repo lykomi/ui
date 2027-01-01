@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "tsdown": "^0.23.11",
+    "tsdown": "^0.23.12",
     "typescript": "~5.9.3",
     "vitest": "^4.1.12"
   }
