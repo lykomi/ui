@@ -1,5 +1,15 @@
 # @iloveagents/foundry-web-graph
 
+## 0.20.1
+
+### Patch Changes
+
+- Updated dependencies [af72819]
+- Updated dependencies [c9efd71]
+  - @lykomi/web-ui@0.62.0
+  - @lykomi/agent@0.62.0
+  - @lykomi/web-primitives@0.62.0
+
 ## 0.20.0
 
 ### Minor Changes

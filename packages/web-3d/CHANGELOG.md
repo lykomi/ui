@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-3d
 
+## 0.1.30
+
+### Patch Changes
+
+- 75ff2d6: Update the 3D renderer and its type declarations together to Three.js 0.188.0.
+  - @lykomi/agent@0.62.0
+  - @lykomi/web-primitives@0.62.0
+
 ## 0.1.29
 
 ### Patch Changes
