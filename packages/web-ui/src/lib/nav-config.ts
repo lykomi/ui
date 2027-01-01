@@ -21,7 +21,7 @@ export interface NavItemAction {
   icon: LucideIcon;
   label: string;
   handler: () => void | Promise<void>;
-  /** Render a separator line before this action. */
+  /** Render a separator line before this action, unless it is the first. */
   separator?: boolean;
   /** Style as destructive (red text). */
   destructive?: boolean;

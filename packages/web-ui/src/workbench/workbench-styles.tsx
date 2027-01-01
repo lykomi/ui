@@ -500,6 +500,13 @@ export function WorkbenchStyles() {
         [data-workspace-navigation] [data-sidebar-surface]:not([data-sidebar-collapsed]) [data-nav-group-label="Content"] [data-nav-depth] > [data-nav-twisty-cell] {
           left: calc(12px + var(--nav-depth, 0) * 16px);
         }
+        /* A section's label stands above its rows: smaller, and starting at
+           their disclosure column instead of their icons. */
+        .workbench-preview [data-sidebar-surface]:not([data-sidebar-collapsed]) [data-nav-group-label] div[data-nav-section-heading] > button:not([data-nav-twisty]) {
+          padding-left: calc(12px + var(--nav-depth, 0) * 16px);
+          font-size: 12px;
+          line-height: 16px;
+        }
 
         @media (pointer: fine) {
           .workbench-preview [data-sidebar-surface]:not([data-sidebar-collapsed]) [data-nav-depth]:not([data-nav-branch-status]) {

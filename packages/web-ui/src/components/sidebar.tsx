@@ -83,13 +83,17 @@ const ACTIVE_NAV_BADGE_CLASS =
 // Depth 0 sits at 12px so the twisty shares a column with the group-header
 // chevron; every further level adds 8px, which keeps deep trees readable
 // inside a ~260px sidebar.
+//
+// ``heading`` is ``column`` again, spelled as padding: a section's label
+// starts where its rows' disclosure cell does, so the rows read as indented
+// beneath it.
 const NAV_DEPTH_OFFSETS = [
-  { column: "left-3", body: "pl-8" },
-  { column: "left-5", body: "pl-10" },
-  { column: "left-7", body: "pl-12" },
-  { column: "left-9", body: "pl-14" },
-  { column: "left-11", body: "pl-16" },
-  { column: "left-13", body: "pl-18" },
+  { column: "left-3", body: "pl-8", heading: "pl-3" },
+  { column: "left-5", body: "pl-10", heading: "pl-5" },
+  { column: "left-7", body: "pl-12", heading: "pl-7" },
+  { column: "left-9", body: "pl-14", heading: "pl-9" },
+  { column: "left-11", body: "pl-16", heading: "pl-11" },
+  { column: "left-13", body: "pl-18", heading: "pl-13" },
 ] as const;
 // Fixed-width cell every nav row leads with, holding either a chevron
 // (branch) or a dot (leaf). Same width as ``SIDEBAR_ITEM_ICON_CLASS`` so
@@ -169,6 +173,18 @@ type NavStatusIcon = NonNullable<NavItem["statusIcon"]>;
  *  and the group reads as a group (user's test: Build's rows sat level
  *  with their header). */
 const NAV_FLAT_BODY_CLASS = "pl-3";
+
+/** Hides the leaf dots of a section's own rows, by the depth they share with it.
+ *  The gutter beneath a label then holds chevrons only; deeper rows keep their
+ *  dots. Spelled out because Tailwind reads class names from the source. */
+const NAV_SECTION_ROWS_CLASSES = [
+  "[&_[data-nav-depth='0']_[data-nav-leaf-dot]]:hidden",
+  "[&_[data-nav-depth='1']_[data-nav-leaf-dot]]:hidden",
+  "[&_[data-nav-depth='2']_[data-nav-leaf-dot]]:hidden",
+  "[&_[data-nav-depth='3']_[data-nav-leaf-dot]]:hidden",
+  "[&_[data-nav-depth='4']_[data-nav-leaf-dot]]:hidden",
+  "[&_[data-nav-depth='5']_[data-nav-leaf-dot]]:hidden",
+] as const;
 
 function getNavDepthOffsets(depth: number) {
   return NAV_DEPTH_OFFSETS[depth] ?? NAV_DEPTH_OFFSETS[NAV_DEPTH_OFFSETS.length - 1];
@@ -746,9 +762,9 @@ function NavItemActions({ actions }: { actions: NonNullable<NavItem["actions"]> 
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        {actions.map((action) => (
+        {actions.map((action, index) => (
           <span key={action.label}>
-            {action.separator && <DropdownMenuSeparator />}
+            {action.separator && index > 0 && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={(e) => {
                 e.preventDefault();
@@ -1081,6 +1097,10 @@ function isSelectedNavItem(currentPage: string, item: NavItem): boolean {
  * A container drawn as a section label — see ``NavItem.section``. The caller
  * passes the rows, so they keep the metrics of the list the section stands in.
  *
+ * Three things rank the label above its rows: it is smaller and quieter than
+ * they are, it starts one cell further left, and the gap before a section is
+ * wider than any gap within it.
+ *
  * The margin also applies to whatever row follows: without it an ordinary row
  * after the last section would read as one of that section's rows.
  */
@@ -1118,11 +1138,12 @@ function NavSectionItem({
       aria-label={item.label}
       aria-busy={item.childrenLoading || undefined}
       data-nav-section
-      className="mt-3 [&+*]:mt-3"
+      className={cn("mt-5 [&+*]:mt-5", NAV_SECTION_ROWS_CLASSES[depth])}
       {...(isDisabled ? {} : dropTargetProps)}
     >
       <div
         data-active-nav-row={isActive ? "true" : undefined}
+        data-nav-section-heading
         data-nav-depth={depth}
         style={{ "--nav-depth": depth } as React.CSSProperties}
         {...(isDisabled ? {} : draggableProps)}
@@ -1143,13 +1164,6 @@ function NavSectionItem({
           item.dimmed && !isDisabled && "opacity-50",
         )}
       >
-        <NavTwisty
-          hasChildren={false}
-          childrenLoading={item.childrenLoading}
-          inTree={false}
-          label={item.label}
-          depth={depth}
-        />
         <button
           type="button"
           disabled={isDisabled}
@@ -1168,7 +1182,7 @@ function NavSectionItem({
           }}
           className={cn(
             "flex items-center gap-2 flex-1 min-w-0 py-1 text-left",
-            bodyPl,
+            getNavDepthOffsets(depth).heading,
             "pr-3 transition-[padding] duration-150",
             hasActions && NAV_ROW_ACTIONS_CLEARANCE,
             SIDEBAR_GROUP_HEADER_LABEL_CLASS,
@@ -1176,10 +1190,17 @@ function NavSectionItem({
               ? "text-sidebar-foreground/45 cursor-default"
               : isActive
                 ? ACTIVE_NAV_TEXT_CLASS
-                : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
+                : "text-sidebar-foreground/65 hover:text-sidebar-foreground",
           )}
         >
           <SidebarItemLabel label={item.label} />
+          {item.childrenLoading && (
+            <LoaderCircle
+              role="status"
+              aria-label={`Loading items in ${item.label}`}
+              className="size-3.5 shrink-0 motion-safe:animate-spin"
+            />
+          )}
           {item.badge && (
             <span
               className={cn(
