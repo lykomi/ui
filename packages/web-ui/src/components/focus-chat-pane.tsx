@@ -19,7 +19,7 @@ export function FocusChatPane({
   chatWidth?: number;
   setChatWidth: (v?: number) => void;
   source: boolean;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const pageLabel = useAppStore((state) => state.navContext.label);
   return (
@@ -49,16 +49,18 @@ export function FocusChatPane({
             >
               <PanelLeft size={18} />
             </TooltipIconButton>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Close"
-              aria-label="Close"
-              className="size-8 md:hidden"
-              onClick={() => onClose()}
-            >
-              <X size={18} />
-            </Button>
+            {onClose && (
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Close"
+                aria-label="Close"
+                className="size-8 md:hidden"
+                onClick={onClose}
+              >
+                <X size={18} />
+              </Button>
+            )}
           </>
         ) : (
           <TooltipIconButton

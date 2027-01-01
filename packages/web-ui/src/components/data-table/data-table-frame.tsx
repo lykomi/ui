@@ -26,11 +26,21 @@ export interface DataTableFrameProps extends Omit<HTMLAttributes<HTMLDivElement>
   children: ReactNode;
   focusClassName?: string;
   defaultFocused?: boolean;
+  /** Set false when the focused content owns its close and save action. */
+  dismissible?: boolean;
   onFocusChange?: (focused: boolean) => void;
 }
 export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
   function DataTableFrame(
-    { children, className, focusClassName, defaultFocused = false, onFocusChange, ...rest },
+    {
+      children,
+      className,
+      focusClassName,
+      defaultFocused = false,
+      dismissible = true,
+      onFocusChange,
+      ...rest
+    },
     ref,
   ) {
     const [focused, setFocused] = useState(defaultFocused);
@@ -78,10 +88,10 @@ export const DataTableFrame = forwardRef<HTMLDivElement, DataTableFrameProps>(
       <DataTableFrameContext.Provider value={value}>
         <TooltipProvider>
           <div ref={focused ? undefined : attach} className="contents" />
-          <Dialog open={focused} onOpenChange={value.setFocused}>
+          <Dialog open={focused} onOpenChange={dismissible ? value.setFocused : undefined}>
             <FocusDialog
               focused={focused}
-              setFocused={value.setFocused}
+              onDismiss={dismissible ? () => value.setFocused(false) : undefined}
               host={host}
               attach={attach}
               title={rest["aria-label"] || "Table focus"}

@@ -847,6 +847,34 @@ describe("useDataTable + DataTable", () => {
     );
   });
 
+  it("lets focused content own the close action", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    function Finish() {
+      const frame = useDataTableFrame()!;
+      return <button onClick={() => frame.setFocused(false)}>Done</button>;
+    }
+
+    act(() => {
+      root!.render(
+        <DataTableFrame defaultFocused dismissible={false}>
+          <Finish />
+        </DataTableFrame>,
+      );
+    });
+
+    const dialog = () => document.body.querySelector('[role="dialog"]');
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.querySelector('button[aria-label="Close"]')).toBeNull();
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(dialog()).not.toBeNull();
+    act(() => dialog()!.querySelector<HTMLButtonElement>("button")!.click());
+    expect(dialog()).toBeNull();
+  });
+
   it("puts filters on their own row and collapses them behind the Filters toggle", () => {
     const h = mount({ facets: ["status", "priority"] });
     const filterRow = () => container!.querySelector("[data-filter-row]");
