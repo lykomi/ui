@@ -54,9 +54,9 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "lucide-react": ">=0.400.0",
+    "lucide-react": ">=1.96.0",
     "@assistant-ui/react": "^0.15.1",
-    "zustand": "^5.0.0"
+    "zustand": "^5.1.1"
   },
   "peerDependenciesMeta": {
     "@assistant-ui/react": {
@@ -73,11 +73,11 @@
     "@assistant-ui/react": "^0.15.1",
     "@types/react": "^19.2.2",
     "jsdom": "^28.1.0",
-    "lucide-react": ">=0.400.0",
+    "lucide-react": ">=1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.12",
-    "zustand": "^5.0.0"
+    "zustand": "^5.1.1"
   }
 }
