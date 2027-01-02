@@ -336,6 +336,11 @@ Use a single native horizontal scrollport per table. Bounded tables place their 
 
 ### Sidebar sizing and names
 
+Home and All spaces use the same inset and row styling as flat sidebar items.
+The compact rail shows their icon with an accessible label. Grouped workspace
+rows keep their tree indent. A brand icon paired with visible brand text is
+decorative for assistive technology.
+
 The desktop sidebar can be widened by dragging its divider or using the
 separator's arrow keys. Fit it to the viewport while keeping room for the
 workspace and preserving the user's preferred width across window sizes. Show

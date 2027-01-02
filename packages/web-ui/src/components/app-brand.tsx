@@ -97,7 +97,7 @@ export function AppBrand({
       {lockup.markUrl ? (
         <img
           src={lockup.markUrl}
-          alt={lockup.name}
+          alt={lockup.showName ? "" : lockup.name}
           style={lockup.height ? { height: lockup.height } : undefined}
           className={cn(
             "object-contain",

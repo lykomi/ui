@@ -1,4 +1,7 @@
-import { Sidebar, UserMenu, ThemeToggle, type NavGroup } from "../index.ts";
+import { Sidebar } from "../components/sidebar.tsx";
+import { ThemeToggle } from "../components/theme-toggle.tsx";
+import { UserMenu } from "../components/user-menu.tsx";
+import type { NavGroup } from "../lib/nav-config.ts";
 import { useSidebarStore } from "../lib/sidebar-store.ts";
 import { NavLink, useLocation } from "react-router";
 import { ArrowLeft, House } from "lucide-react";
@@ -18,10 +21,7 @@ export function WorkbenchNavigation({
   const closeMobile = useSidebarStore((state) => state.closeMobile);
   const { pathname } = useLocation();
   const isHome = !workspace && !historyOpen && pathname === "/";
-  const activate = (action: () => void) => {
-    closeMobile();
-    action();
-  };
+  const label = workspace ? "All spaces" : "Home";
   return (
     <div className="relative flex shrink-0">
       <Sidebar
@@ -37,18 +37,32 @@ export function WorkbenchNavigation({
               to={workspace ? "/spaces" : "/"}
               state={{ preserveActiveChat: true }}
               end
-              className="flex min-h-9 items-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-selected aria-[current=page]:text-sidebar-selected-foreground"
+              className="relative flex w-full min-w-0 items-center gap-2 rounded-xl border border-transparent px-3 py-1.5 text-left text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/70 focus-visible:outline-2 focus-visible:outline-sidebar-ring aria-[current=page]:bg-sidebar-selected aria-[current=page]:text-sidebar-selected-foreground in-[[data-navigation-rail]]:size-9 in-[[data-navigation-rail]]:justify-center in-[[data-navigation-rail]]:p-0"
               data-space-exit={workspace || undefined}
-              aria-label={workspace ? "All spaces" : "Home"}
+              aria-label={label}
               aria-current={isHome ? "page" : false}
-              onClick={() => (workspace ? closeMobile() : activate(onHome))}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                closeMobile();
+                if (!workspace) onHome();
+              }}
             >
               {workspace ? (
                 <ArrowLeft className="size-4 shrink-0" aria-hidden />
               ) : (
                 <House className="size-4 shrink-0" aria-hidden />
               )}
-              <span data-action-label>{workspace ? "All spaces" : "Home"}</span>
+              <span className="truncate in-[[data-navigation-rail]]:sr-only" data-action-label>
+                {label}
+              </span>
             </NavLink>
           </div>
         }
