@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.62.3
+
+### Patch Changes
+
+- 2c26aec: Mark the rows of a sidebar section that hold nothing with the same dot as everywhere else in the tree. A section no longer hides it, so a row with an arrow and a row without one are told apart at a glance.
+  - @lykomi/agent@0.62.3
+  - @lykomi/web-primitives@0.62.3
+
 ## 0.62.2
 
 ### Patch Changes
