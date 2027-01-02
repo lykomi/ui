@@ -356,8 +356,8 @@ disclosure column so the rows read as indented beneath it, children at the
 container's own depth, a gap before whatever row follows. It remains a destination with its actions, status and drop target, so
 use it for real containers, not for decorative labels. Keep sections few and
 their names plain. A list that hides its records (`childrenHidden`) stays an
-ordinary row. A section has no disclosure button, and its own rows show no leaf
-dots. The named busy status stands beside the label while its children load.
+ordinary row. A section has no disclosure button. Its rows show a chevron or a
+leaf dot like any tree row. The named busy status stands beside the label.
 
 Use the shared navigation skeleton for the first sidebar load and compact rail.
 An individual branch can resolve to no visible children: show a small loading ring
