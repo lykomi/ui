@@ -7,8 +7,11 @@ import { useSidebarStore } from "../lib/sidebar-store.ts";
 import { TooltipProvider } from "../ui/tooltip.tsx";
 import { WorkbenchNavigation } from "./navigation.tsx";
 
-vi.mock("../components/theme-toggle.tsx", () => ({ ThemeToggle: () => null }));
-vi.mock("../components/user-menu.tsx", () => ({ UserMenu: () => null }));
+vi.mock("../index.ts", async () => ({
+  Sidebar: (await import("../components/sidebar.tsx")).Sidebar,
+  ThemeToggle: () => null,
+  UserMenu: () => null,
+}));
 vi.mock("../lib/use-new-conversation.ts", () => ({ useNewConversation: () => () => {} }));
 
 it.each([

@@ -1,7 +1,4 @@
-import { Sidebar } from "../components/sidebar.tsx";
-import { ThemeToggle } from "../components/theme-toggle.tsx";
-import { UserMenu } from "../components/user-menu.tsx";
-import type { NavGroup } from "../lib/nav-config.ts";
+import { Sidebar, UserMenu, ThemeToggle, type NavGroup } from "../index.ts";
 import { useSidebarStore } from "../lib/sidebar-store.ts";
 import { NavLink, useLocation } from "react-router";
 import { ArrowLeft, House } from "lucide-react";
