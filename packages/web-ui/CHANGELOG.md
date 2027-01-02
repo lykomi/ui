@@ -1,5 +1,13 @@
 # @iloveagents/foundry-web-ui
 
+## 0.62.2
+
+### Patch Changes
+
+- aee7c8d: Align Home and All spaces with flat sidebar rows and keep their icons and accessible names intact in the compact rail. Preserve the active chat when opening a navigation link in a new tab. Announce branded sidebar links once when an icon and visible name are both present.
+  - @lykomi/agent@0.62.2
+  - @lykomi/web-primitives@0.62.2
+
 ## 0.62.1
 
 ### Patch Changes
