@@ -1215,7 +1215,11 @@ describe("Sidebar active state", () => {
     // The label starts at its rows' disclosure column, so they read as indented beneath it.
     expect(body.className).toMatch(/\bpl-3\b/);
     expect(columnOf(twistyCell(container, "First folder"))).toBe("3");
-    expect(section.className).toContain("[data-nav-depth='0']_[data-nav-leaf-dot]]:hidden");
+    // A row with nothing beneath it says so here as anywhere else in the tree.
+    expect(section.className).not.toContain("hidden");
+    expect(
+      twistyCell(container, "Second folder")?.querySelector("[data-nav-leaf-dot]"),
+    ).toBeTruthy();
     // Open without a control to close it, and the owner was asked for the rows.
     expect(twisty(container, "Files")).toBeUndefined();
     expect(onExpandedChange).toHaveBeenCalledWith(true);

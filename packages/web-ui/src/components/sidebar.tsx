@@ -174,18 +174,6 @@ type NavStatusIcon = NonNullable<NavItem["statusIcon"]>;
  *  with their header). */
 const NAV_FLAT_BODY_CLASS = "pl-3";
 
-/** Hides the leaf dots of a section's own rows, by the depth they share with it.
- *  The gutter beneath a label then holds chevrons only; deeper rows keep their
- *  dots. Spelled out because Tailwind reads class names from the source. */
-const NAV_SECTION_ROWS_CLASSES = [
-  "[&_[data-nav-depth='0']_[data-nav-leaf-dot]]:hidden",
-  "[&_[data-nav-depth='1']_[data-nav-leaf-dot]]:hidden",
-  "[&_[data-nav-depth='2']_[data-nav-leaf-dot]]:hidden",
-  "[&_[data-nav-depth='3']_[data-nav-leaf-dot]]:hidden",
-  "[&_[data-nav-depth='4']_[data-nav-leaf-dot]]:hidden",
-  "[&_[data-nav-depth='5']_[data-nav-leaf-dot]]:hidden",
-] as const;
-
 function getNavDepthOffsets(depth: number) {
   return NAV_DEPTH_OFFSETS[depth] ?? NAV_DEPTH_OFFSETS[NAV_DEPTH_OFFSETS.length - 1];
 }
@@ -1138,7 +1126,7 @@ function NavSectionItem({
       aria-label={item.label}
       aria-busy={item.childrenLoading || undefined}
       data-nav-section
-      className={cn("mt-5 [&+*]:mt-5", NAV_SECTION_ROWS_CLASSES[depth])}
+      className="mt-5 [&+*]:mt-5"
       {...(isDisabled ? {} : dropTargetProps)}
     >
       <div
